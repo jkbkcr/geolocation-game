@@ -1,0 +1,19 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { applyOverrides } from '../core/labconfig.js';
+
+test('overrides merge objects, replace arrays, change game settings', () => {
+  const game = { settings: { revealDelaySec: 10 }, points: [{ id: 'a', radius: 8 }] };
+  const lab = { dark: { at: 5, every: 20, duration: 10, zones: ['x', 'y'] }, messages: [{ at: 1, text: 'a' }] };
+  const r = applyOverrides(game, lab, { game: { pointRadius: 12, revealDelaySec: 5 }, lab: { dark: { every: 15, zones: ['y'] }, messages: [] } });
+  assert.deepEqual(r.lab.dark, { at: 5, every: 15, duration: 10, zones: ['y'] });
+  assert.deepEqual(r.lab.messages, []);
+  assert.equal(r.game.points[0].radius, 12);
+  assert.equal(r.game.settings.revealDelaySec, 5);
+  assert.equal(game.points[0].radius, 8, 'defaults untouched');
+});
+
+test('clues override replaces the whole map', () => {
+  const r = applyOverrides({ settings: {}, points: [] }, { clues: { a: { type: 'fake' }, b: { type: 'riddle' } } }, { lab: { clues: { b: { type: 'fake' } } } });
+  assert.deepEqual(r.lab.clues, { b: { type: 'fake' } });
+});

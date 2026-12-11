@@ -124,5 +124,9 @@
     "at": "+90",
     "place": "Náměstí u morového sloupu",
     "text": "Konec hry! Vraťte se na náměstí k morovému sloupu."
+  },
+  "fog": {
+    "radius": 80,
+    "trail": 40
   }
 }

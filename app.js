@@ -7,6 +7,8 @@ import { SimulatedWalker } from './location/simulated.js';
 import { MapView } from './ui/canvas.js';
 import { Panel } from './ui/panel.js';
 import { loadLab } from './core/lab.js';
+import { applyOverrides } from './core/labconfig.js';
+import { LabSettings, loadOverrides } from './ui/labsettings.js';
 import { LabUI } from './ui/lab.js';
 
 const params = new URLSearchParams(location.search);
@@ -14,12 +16,18 @@ const SIM = params.has('sim');
 const LAB = params.has('lab') || location.pathname.includes('/lab/');   // test version (?lab, or served at /lab/)
 
 async function main() {
-  const data = await (await fetch('data/game.json')).json();
+  let data = await (await fetch('data/game.json')).json();
+  let labDefaults = null, labData = null;
+  if (LAB) {
+    // Lab: the organiser's settings (saved on this phone) over the defaults
+    labDefaults = await (await fetch('data/lab.json')).json();
+    ({ game: data, lab: labData } = applyOverrides(data, labDefaults, loadOverrides()));
+  }
   const game = loadGame(data);
   if (LAB) {
     // Local midnight of the game evening (after midnight we're still on yesterday's evening)
     const d = new Date(); if (d.getHours() < 12) d.setDate(d.getDate() - 1); d.setHours(0, 0, 0, 0);
-    loadLab(game, await (await fetch('data/lab.json')).json(), { dayStartMs: d.getTime() });
+    loadLab(game, labData, { dayStartMs: d.getTime() });
   }
   // Lab keeps its own saved progress, so testing never touches the real game's.
   const transport = new LocalTransport(game, LAB ? { key: `geogame-lab:${game.id}` } : {});
@@ -42,6 +50,7 @@ async function main() {
   const labUI = LAB ? new LabUI(game, (a) => transport.sendAction(a), { requestGps: () => requestGps?.() }) : null;
   let requestGps = null;
   if (labUI) panel.clueBody = (s, v) => labUI.clueBody(s, v);
+  if (LAB) new LabSettings(game, data, labData);
   transport.onState(render);
   // Countdown ticks without new state
   setInterval(() => { if (view(transport.getState(), game, Date.now()).focus?.status === 'pending') render(); }, 500);

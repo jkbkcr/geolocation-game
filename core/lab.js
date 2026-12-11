@@ -244,6 +244,7 @@ export function labView(state, game, now) {
   if (ended) messages.push({ id: `end-${lab.startedAt}`, text: L.end?.text ?? 'Hra skončila. Vraťte se na místo srazu.' });
 
   return {
+    fog: { radius: L.fog?.radius ?? 80, trail: L.fog?.trail ?? 40 },
     started: e != null, status, ended: !!ended, elapsedMs: e, enabled,
     dark,
     darkInfo: dn && { zone: dn.zone && zoneName(dn.zone), backInMs: dn.backInMs, next: dn.next.inMs != null ? { zone: zoneName(dn.next.zone), inMs: dn.next.inMs } : null },

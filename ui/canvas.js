@@ -257,8 +257,8 @@ export class MapView {
     };
     const t = this.state.trail;
     const step = Math.max(1, Math.floor(t.length / 400));
-    for (let i = 0; i < t.length; i += step) hole({ x: t[i][0], y: t[i][1] }, 40);
-    if (this.state.position) hole(this.state.position, 80);
+    for (let i = 0; i < t.length; i += step) hole({ x: t[i][0], y: t[i][1] }, this.view.lab.fog?.trail ?? 40);
+    if (this.state.position) hole(this.state.position, this.view.lab.fog?.radius ?? 80);
     this.ctx.save(); this.ctx.setTransform(1, 0, 0, 1, 0, 0); this.ctx.drawImage(f, 0, 0); this.ctx.restore();
   }
 
