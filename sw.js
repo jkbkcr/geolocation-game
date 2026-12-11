@@ -1,7 +1,7 @@
 // Offline-first service worker: precache the whole app on install,
 // serve from cache, update the cache in the background when online.
 // Bump VERSION whenever any file changes so phones pick up the update.
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = `geogame-${VERSION}`;
 const FILES = [
   './', 'index.html', 'app.js', 'manifest.webmanifest',
@@ -14,7 +14,11 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache, so a new version never
+  // precaches stale copies (GitHub Pages lets browsers cache files 10 min).
+  e.waitUntil(caches.open(CACHE)
+    .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -31,4 +35,8 @@ self.addEventListener('fetch', (e) => {
       return res;
     })),
   );
+});
+
+self.addEventListener('message', (e) => {
+  if (e.data === 'version') e.source?.postMessage({ version: VERSION });
 });

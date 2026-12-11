@@ -59,7 +59,36 @@ async function main() {
   addEventListener('pointerdown', keepAwake, { once: true });
 
   document.getElementById('ver').textContent = `Hra: ${game.id}${SIM ? ' · simulace' : ''}`;
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  setupUpdates();
+}
+
+// Service worker: offline cache + updates. When a new version takes over,
+// reload once so the new files are used straight away.
+function setupUpdates() {
+  if (!('serviceWorker' in navigator)) return;
+  const sw = navigator.serviceWorker;
+  const hadController = !!sw.controller;
+  let reloading = false;
+  sw.addEventListener('controllerchange', () => {
+    if (hadController && !reloading) { reloading = true; location.reload(); }
+  });
+  sw.addEventListener('message', (e) => {
+    if (e.data?.version) document.getElementById('ver').textContent += ` · ${e.data.version}`;
+  });
+  sw.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    sw.ready.then((r) => r.active?.postMessage('version'));
+    addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+
+  // Manual fallback: drop all caches and the worker, then reload from network.
+  document.getElementById('update').addEventListener('click', async () => {
+    document.getElementById('update').textContent = 'Aktualizuji…';
+    try {
+      for (const r of await sw.getRegistrations()) await r.unregister();
+      for (const k of await caches.keys()) await caches.delete(k);
+    } catch {}
+    location.reload();
+  });
 }
 
 // Keep the screen on while playing (Android Chrome supports this).
