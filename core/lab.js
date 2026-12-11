@@ -131,7 +131,38 @@ export function beaconAt(state, game, now) {
   if (!b || !on(state, 'beacon') || labStatus(state) === 'idle') return null;
   const o = occurrence({ at: b.at ?? 0, every: b.every ?? b.everyMin }, state, game, now);
   if (!o || o.k < 0) return null;
-  return { period: o.k, center: b.spots[o.k % b.spots.length], radius: b.radius, movesInMs: o.nextInMs };
+  return { period: o.k, center: beaconSpot(state, game, o.k), radius: b.radius, movesInMs: o.nextInMs };
+}
+
+// Where the beacon stands in occurrence k.
+//   mode "list" (default): the spots in order, round and round
+//   mode "random": a random place inside a random zone (from beacon.zones or all).
+//     With a seed, every phone with the same seed gets the same places;
+//     without one, each start of the game draws new places.
+export function beaconSpot(state, game, k) {
+  const b = game.lab.beacon;
+  if (b.mode !== 'random') return b.spots[k % b.spots.length];
+  const seed = b.seed ? String(b.seed) : String(state.lab?.startedAt ?? 0);
+  const rnd = rng(`${seed}:${k}`);
+  const zones = game.zones.filter((z) => !b.zones?.length || b.zones.includes(z.id));
+  const z = zones[Math.floor(rnd() * zones.length)];
+  const pts = z.shape.type === 'circle'
+    ? [{ x: z.shape.center.x - z.shape.radius, y: z.shape.center.y - z.shape.radius }, { x: z.shape.center.x + z.shape.radius, y: z.shape.center.y + z.shape.radius }]
+    : z.shape.points;
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  for (let i = 0; i < 60; i++) {
+    const p = { x: Math.min(...xs) + rnd() * (Math.max(...xs) - Math.min(...xs)), y: Math.min(...ys) + rnd() * (Math.max(...ys) - Math.min(...ys)) };
+    if (signedDistance(p, z.shape) <= 0) return p;
+  }
+  return z.shape.type === 'circle' ? z.shape.center : { x: xs.reduce((a, v) => a + v, 0) / xs.length, y: ys.reduce((a, v) => a + v, 0) / ys.length };
+}
+
+// Small seeded random generator (same seed -> same numbers on every phone).
+function rng(str) {
+  let h = 1779033703 ^ str.length;
+  for (const c of str) { h = Math.imul(h ^ c.charCodeAt(0), 3432918353); h = (h << 13) | (h >>> 19); }
+  let a = h >>> 0;
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
 // --- Codes -------------------------------------------------------------
@@ -198,7 +229,7 @@ function tick(state, game, t) {
   const b = beaconAt(state, game, t);
   if (b) {
     if (beaconPeriod >= 0 && b.period > beaconPeriod && state.position) {
-      const old = game.lab.beacon.spots[beaconPeriod % game.lab.beacon.spots.length];
+      const old = beaconSpot(state, game, beaconPeriod);
       const p = state.position;
       if (Math.hypot(p.x - old.x, p.y - old.y) <= b.radius + 5 && t - p.t < 20000) beaconHits += 1;
     }

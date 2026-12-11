@@ -115,3 +115,18 @@ test('dark rotation: one zone at a time, comes back', () => {
   assert.deepEqual(at(26).dark, ['north']);
   assert.deepEqual(at(66).dark, ['namesti'], 'cycles');
 });
+
+test('random beacon: inside a zone, same seed = same places, new start = new places', async () => {
+  const { beaconSpot } = await import('../core/lab.js');
+  const { signedDistance } = await import('../core/geo.js');
+  const g = loadGame(JSON.parse(readFileSync(new URL('./fixture-game.json', import.meta.url))));
+  loadLab(g, { beacon: { mode: 'random', seed: 'noc1', every: 5, radius: 25, spots: [] } });
+  const s = { lab: { startedAt: 1 } };
+  const a = [0, 1, 2, 3].map((k) => beaconSpot(s, g, k));
+  const b = [0, 1, 2, 3].map((k) => beaconSpot({ lab: { startedAt: 999 } }, g, k));
+  assert.deepEqual(a, b, 'seed wins over start time');
+  for (const p of a) assert.ok(g.zones.some((z) => signedDistance(p, z.shape) <= 0));
+  g.lab.beacon.seed = '';
+  const c = beaconSpot({ lab: { startedAt: 1 } }, g, 0), d = beaconSpot({ lab: { startedAt: 2 } }, g, 0);
+  assert.notDeepEqual(c, d);
+});

@@ -78,6 +78,11 @@ export class LabSettings {
       ${field('s_pClue', 'Za prozkoumanou indicii', P.perClue ?? 10, '', 'number')}
       ${field('s_pRiddle', 'Za vyřešenou hádanku', P.perRiddle ?? 15, '', 'number')}
       <h3>Maják</h3>
+      <label class="f"><span>Kde se objevuje</span><select id="s_bMode">
+        <option value="list" ${B.mode !== 'random' ? 'selected' : ''}>Pevná místa (po řadě)</option>
+        <option value="random" ${B.mode === 'random' ? 'selected' : ''}>Náhodně v zónách</option></select>
+        <small>Náhodně: vždy náhodné místo uvnitř některé zóny.</small></label>
+      ${field('s_bSeed', 'Náhodný klíč (seed)', B.seed, 'stejný klíč = stejná náhodná místa na všech telefonech; prázdné = při každém startu jiná')}
       ${field('s_bAt', 'Objeví se', B.at ?? 0, AT)}
       ${field('s_bEvery', 'Přesune se každých (min)', B.every ?? 5, '', 'number')}
       ${field('s_bRadius', 'Poloměr (m)', B.radius ?? 25, '', 'number')}
@@ -153,7 +158,7 @@ export class LabSettings {
           zones: [...document.querySelectorAll('[data-zone]')].filter((c) => c.checked).map((c) => c.dataset.zone) }),
         fog: clean({ radius: num(v('s_fogR')), trail: num(v('s_fogT')) }),
         points: clean({ perZoneMinute: num(v('s_pZone')), perClue: num(v('s_pClue')), perRiddle: num(v('s_pRiddle')) }),
-        beacon: clean({ at: parseAt(v('s_bAt')), every: num(v('s_bEvery')), radius: num(v('s_bRadius')), points: num(v('s_bPoints')) }),
+        beacon: clean({ mode: v('s_bMode'), seed: v('s_bSeed').trim(), at: parseAt(v('s_bAt')), every: num(v('s_bEvery')), radius: num(v('s_bRadius')), points: num(v('s_bPoints')) }),
         clues, codes, messages,
       },
     };
