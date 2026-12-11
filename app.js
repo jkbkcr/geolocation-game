@@ -16,6 +16,7 @@ async function main() {
   const transport = new LocalTransport(game);
 
   const map = new MapView(document.getElementById('map'), game);
+  fetch('data/basemap.json').then((r) => r.json()).then((b) => map.setBasemap(b)).catch(() => {});
   const panel = new Panel(game, {
     onInvestigate: (pointId) => transport.sendAction({ type: 'investigate', pointId }),
     onReset: () => transport.sendAction({ type: 'reset' }),
