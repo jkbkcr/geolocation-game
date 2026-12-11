@@ -80,8 +80,10 @@ export class LabSettings {
       <h3>Maják</h3>
       <label class="f"><span>Kde se objevuje</span><select id="s_bMode">
         <option value="list" ${B.mode !== 'random' ? 'selected' : ''}>Pevná místa (po řadě)</option>
-        <option value="random" ${B.mode === 'random' ? 'selected' : ''}>Náhodně v zónách</option></select>
-        <small>Náhodně: vždy náhodné místo uvnitř některé zóny.</small></label>
+        <option value="random" ${B.mode === 'random' ? 'selected' : ''}>Náhodně v zónách</option>
+        <option value="area" ${B.mode === 'area' ? 'selected' : ''}>Náhodně kdekoli v okolí náměstí</option></select>
+        <small>V zónách: náhodné místo uvnitř některé zóny. V okolí: náhodné místo na ulici nebo cestě do zadané vzdálenosti od středu náměstí.</small></label>
+      ${field('s_bArea', 'Okolí náměstí – do vzdálenosti (m)', B.areaRadius ?? 300, 'jen pro „kdekoli v okolí“; mapa sahá asi 450 m', 'number')}
       ${field('s_bSeed', 'Náhodný klíč (seed)', B.seed, 'stejný klíč = stejná náhodná místa na všech telefonech; prázdné = při každém startu jiná')}
       ${field('s_bAt', 'Objeví se', B.at ?? 0, AT)}
       ${field('s_bEvery', 'Přesune se každých (min)', B.every ?? 5, '', 'number')}
@@ -158,7 +160,7 @@ export class LabSettings {
           zones: [...document.querySelectorAll('[data-zone]')].filter((c) => c.checked).map((c) => c.dataset.zone) }),
         fog: clean({ radius: num(v('s_fogR')), trail: num(v('s_fogT')) }),
         points: clean({ perZoneMinute: num(v('s_pZone')), perClue: num(v('s_pClue')), perRiddle: num(v('s_pRiddle')) }),
-        beacon: clean({ mode: v('s_bMode'), seed: v('s_bSeed').trim(), at: parseAt(v('s_bAt')), every: num(v('s_bEvery')), radius: num(v('s_bRadius')), points: num(v('s_bPoints')) }),
+        beacon: clean({ mode: v('s_bMode'), seed: v('s_bSeed').trim(), areaRadius: num(v('s_bArea')), at: parseAt(v('s_bAt')), every: num(v('s_bEvery')), radius: num(v('s_bRadius')), points: num(v('s_bPoints')) }),
         clues, codes, messages,
       },
     };

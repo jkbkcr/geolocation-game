@@ -12,7 +12,7 @@ const HELP = {
   dark: 'Každých 20 minut jedna zóna na 10 minut zhasne a pak se zase rozsvítí. Zhasnutá zóna je šedá, nedává body a její indicie jsou zamčené. Žlutý řádek ukazuje, která zhasne příště.',
   fog: 'Mapa je černá. Vidíš jen okolí kolem sebe a místa, kudy jsi už prošel.',
   score: 'Body (nahoře ve žlutém řádku): 1 bod za každou minutu v zóně, 10 za indicii, 15 za vyřešenou hádanku.',
-  beacon: 'Oranžový kruh ✦ na mapě se každých 5 minut přesune jinam. Kdo v něm stojí ve chvíli přesunu, dostane 20 bodů.',
+  beacon: 'Oranžový kruh ✦ na mapě se každých 5 minut přesune jinam. Kdo v něm stojí ve chvíli přesunu, dostane 20 bodů. Tlačítkem „Přesunout maják teď“ v menu ⋯ ho můžeš přesunout hned.',
   clues: 'Některé indicie jsou hádanky (napiš odpověď), jedna je falešná a některé dají kódové slovo do Deníku (tlačítko Indicie).',
   codes: 'Dole je tlačítko Kód. Klepni na něj a napiš kód, který dal rozhodčí nebo je na žetonu. Každý kód platí jednou. Testovací kódy: SVETLO, TICHO, ZETON.',
   messages: 'Občas vyskočí zpráva od vedoucího hry (telefon zavibruje). Zavřeš ji křížkem.',
@@ -85,11 +85,13 @@ export class LabUI {
       <section id="labmenu"><h3>Lab – testovací mechaniky</h3>
         <p id="labState" class="small"></p>
         <div class="row"><button id="labStart">Spustit</button><button id="labPause">Pauza</button><button id="labEnd">Ukončit</button></div>
+        <div class="row"><button id="labBeaconMove">✦ Přesunout maják teď</button></div>
         ${MECHANICS.map((m) => `<label><input type="checkbox" data-m="${m}"> ${LABELS[m]}</label>`).join('')}
       </section>`);
 
     $('labPause').addEventListener('click', () => send({ type: this.last?.[1].lab.status === 'paused' ? 'lab:resume' : 'lab:pause' }));
     $('labEnd').addEventListener('click', () => send({ type: 'lab:end' }));
+    $('labBeaconMove').addEventListener('click', () => { send({ type: 'lab:beaconMove' }); $('menu').close(); });
     $('labStart').addEventListener('click', () => {
       this.seen.clear(); this.saveSeen();
       send({ type: 'lab:start' }); $('menu').close();

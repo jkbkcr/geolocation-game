@@ -6,7 +6,7 @@ import { GeolocationProvider } from './location/gps.js';
 import { SimulatedWalker } from './location/simulated.js';
 import { MapView } from './ui/canvas.js';
 import { Panel } from './ui/panel.js';
-import { loadLab } from './core/lab.js';
+import { loadLab, attachRoads } from './core/lab.js';
 import { applyOverrides } from './core/labconfig.js';
 import { LabSettings, loadOverrides } from './ui/labsettings.js';
 import { LabUI } from './ui/lab.js';
@@ -33,7 +33,7 @@ async function main() {
   const transport = new LocalTransport(game, LAB ? { key: `geogame-lab:${game.id}` } : {});
 
   const map = new MapView(document.getElementById('map'), game);
-  fetch('data/basemap.json').then((r) => r.json()).then((b) => map.setBasemap(b)).catch(() => {});
+  fetch('data/basemap.json').then((r) => r.json()).then((b) => { map.setBasemap(b); if (LAB) attachRoads(game, b); }).catch(() => {});
   const panel = new Panel(game, {
     onInvestigate: (pointId) => transport.sendAction({ type: 'investigate', pointId }),
     onReset: () => transport.sendAction({ type: 'reset' }),

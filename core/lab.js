@@ -88,6 +88,7 @@ export function initialLab(enabled = {}) {
     zoneMs: {},        // zone id -> ms spent inside (only while lit and running)
     beaconPeriod: -1,  // last beacon occurrence checked
     beaconHits: 0,
+    beaconShift: 0,    // debug "move beacon now" presses
     codesUsed: [],     // code hashes
     answers: {},       // point id -> true (riddle solved)
     attempts: {},      // point id -> wrong answers
@@ -137,13 +138,17 @@ export function beaconAt(state, game, now) {
 // Where the beacon stands in occurrence k.
 //   mode "list" (default): the spots in order, round and round
 //   mode "random": a random place inside a random zone (from beacon.zones or all).
+//   mode "area": a random place on a street/path within areaRadius m of the
+//     square (game origin); without street data, anywhere in that circle.
 //     With a seed, every phone with the same seed gets the same places;
 //     without one, each start of the game draws new places.
 export function beaconSpot(state, game, k) {
   const b = game.lab.beacon;
-  if (b.mode !== 'random') return b.spots[k % b.spots.length];
+  const shift = state.lab?.beaconShift ?? 0; // "move now" button presses
+  if (b.mode !== 'random' && b.mode !== 'area') return b.spots[(k + shift) % b.spots.length];
   const seed = b.seed ? String(b.seed) : String(state.lab?.startedAt ?? 0);
-  const rnd = rng(`${seed}:${k}`);
+  const rnd = rng(`${seed}:${k}:${shift}`);
+  if (b.mode === 'area') return areaSpot(game, b.areaRadius ?? 300, rnd);
   const zones = game.zones.filter((z) => !b.zones?.length || b.zones.includes(z.id));
   const z = zones[Math.floor(rnd() * zones.length)];
   const pts = z.shape.type === 'circle'
@@ -155,6 +160,40 @@ export function beaconSpot(state, game, k) {
     if (signedDistance(p, z.shape) <= 0) return p;
   }
   return z.shape.type === 'circle' ? z.shape.center : { x: xs.reduce((a, v) => a + v, 0) / xs.length, y: ys.reduce((a, v) => a + v, 0) / ys.length };
+}
+
+function areaSpot(game, R, rnd) {
+  const segs = (game.lab.roadSegs ?? []).filter((g) => Math.hypot(g.mx, g.my) <= R);
+  const total = segs.reduce((a, g) => a + g.len, 0);
+  if (total > 0) {
+    let p;
+    for (let i = 0; i < 40; i++) { // long segments can stick out of the circle: retry
+      let r = rnd() * total;
+      const g = segs.find((s) => (r -= s.len) <= 0) ?? segs[segs.length - 1];
+      const t = rnd();
+      p = { x: g.ax + (g.bx - g.ax) * t, y: g.ay + (g.by - g.ay) * t };
+      if (Math.hypot(p.x, p.y) <= R) break;
+    }
+    return p;
+  }
+  const a = rnd() * 2 * Math.PI, d = R * Math.sqrt(rnd());
+  return { x: d * Math.cos(a), y: d * Math.sin(a) };
+}
+
+// Street/path segments from the offline basemap (same local coordinates),
+// so "area" beacons land where people can walk, not in houses or the river.
+export function attachRoads(game, basemap) {
+  if (!game.lab || !basemap?.roads) return game;
+  const segs = [];
+  for (const r of basemap.roads) {
+    for (let i = 0; i + 3 < r.p.length; i += 2) {
+      const [ax, ay, bx, by] = r.p.slice(i, i + 4);
+      const len = Math.hypot(bx - ax, by - ay);
+      if (len > 0) segs.push({ ax, ay, bx, by, len, mx: (ax + bx) / 2, my: (ay + by) / 2 });
+    }
+  }
+  game.lab.roadSegs = segs;
+  return game;
 }
 
 // Small seeded random generator (same seed -> same numbers on every phone).
@@ -183,6 +222,8 @@ export function reduceLab(state, action, game) {
       return { ...state, lab: { ...lab, enabled: { ...lab.enabled, [action.mechanic]: !!action.on } } };
     case 'lab:start': // also restart: clears time, points and codes
       return { ...state, lab: { ...initialLab(lab.enabled), startedAt: t, lastTick: t } };
+    case 'lab:beaconMove': // debug: jump the beacon to a new place right now
+      return { ...state, lab: { ...state.lab, beaconShift: (state.lab.beaconShift ?? 0) + 1 } };
     case 'lab:pause':
       return labStatus(state) === 'running' ? { ...state, lab: { ...lab, pausedAt: t } } : state;
     case 'lab:resume': // shift the start so game time continues where it stopped

@@ -130,3 +130,21 @@ test('random beacon: inside a zone, same seed = same places, new start = new pla
   const c = beaconSpot({ lab: { startedAt: 1 } }, g, 0), d = beaconSpot({ lab: { startedAt: 2 } }, g, 0);
   assert.notDeepEqual(c, d);
 });
+
+test('area beacon: on a street within the radius; move button jumps it', async () => {
+  const { beaconSpot, attachRoads, reduceLab } = await import('../core/lab.js');
+  const g = loadGame(JSON.parse(readFileSync(new URL('./fixture-game.json', import.meta.url))));
+  loadLab(g, { beacon: { mode: 'area', areaRadius: 200, seed: 'x', every: 5, radius: 25, spots: [] } });
+  // no street data: anywhere in the circle
+  for (let k = 0; k < 20; k++) { const p = beaconSpot({ lab: {} }, g, k); assert.ok(Math.hypot(p.x, p.y) <= 200); }
+  attachRoads(g, { roads: [{ p: [-500, 50, 500, 50] }, { p: [0, -1000, 0, -900] }] });
+  for (let k = 0; k < 20; k++) {
+    const p = beaconSpot({ lab: {} }, g, k);
+    assert.ok(Math.abs(p.y - 50) < 1e-9 && Math.hypot(p.x, p.y) <= 200, 'on the nearby street');
+  }
+  const s0 = { lab: { beaconShift: 0 } };
+  const { reduce } = await import('../core/state.js');
+  const s1 = reduce(s0, { type: 'lab:beaconMove' }, g);
+  assert.equal(s1.lab.beaconShift, 1);
+  assert.notDeepEqual(beaconSpot(s0, g, 3), beaconSpot(s1, g, 3));
+});
