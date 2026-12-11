@@ -3,7 +3,7 @@
 import { toLocal, toLatLon } from '../core/geo.js';
 
 export class SimulatedWalker {
-  constructor({ origin, route = [], speedMps = 1.4, noiseM = 6, intervalMs = 1000 }) {
+  constructor({ origin, route = [], speedMps = 1.4, noiseM = 6, intervalMs = 1000, pauseSec = 8 }) {
     this.name = 'SIM';
     this.origin = origin;
     this.route = route.map(([lat, lon]) => toLocal(origin, lat, lon));
@@ -14,6 +14,8 @@ export class SimulatedWalker {
     this.leg = 1;
     this.target = null;   // manual target from a tap overrides the route
     this.paused = false;
+    this.pauseSec = pauseSec; // stand still at each route point, like a player would
+    this.wait = 0;
     this.timer = null;
   }
 
@@ -38,13 +40,14 @@ export class SimulatedWalker {
   stop() { clearInterval(this.timer); this.timer = null; }
 
   step(dt) {
+    if (this.wait > 0) { this.wait -= dt; return; }
     let goal = this.target ?? this.route[this.leg];
     if (!goal) return;
     const dx = goal.x - this.pos.x, dy = goal.y - this.pos.y;
     const d = Math.hypot(dx, dy), move = this.speed * dt;
     if (d <= move) {
       this.pos = { ...goal };
-      if (!this.target && this.route.length > 1) this.leg = (this.leg + 1) % this.route.length;
+      if (!this.target && this.route.length > 1) { this.leg = (this.leg + 1) % this.route.length; this.wait = this.pauseSec; }
     } else {
       this.pos = { x: this.pos.x + (dx / d) * move, y: this.pos.y + (dy / d) * move };
     }

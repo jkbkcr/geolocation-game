@@ -7,6 +7,8 @@ import { canInvestigate } from './rules.js';
 
 export const TRAIL_MAX = 2000;     // points kept
 export const TRAIL_MIN_STEP = 3;   // metres between stored trail points
+export const SMOOTH_FIXES = 3;     // geofences use the mean of the last N fixes…
+export const SMOOTH_MAX_AGE = 15000; // …that are at most this old (ms)
 
 export function initialState(game) {
   const fences = (list) => Object.fromEntries(list.map((x) => [x.id, initialFence()]));
@@ -14,6 +16,7 @@ export function initialState(game) {
     gameId: game.id,
     position: null,               // { x, y, accuracy, t }
     trail: [],                    // [[x, y], ...]
+    recent: [],                   // last fixes for smoothing: [x, y, accuracy, t]
     zones: fences(game.zones),
     points: fences(game.points),
     investigations: {},           // id -> { startedAt, revealAt }
@@ -42,11 +45,18 @@ function onPosition(state, { fix, t }, game) {
     if (trail.length > TRAIL_MAX) trail = trail.slice(trail.length - TRAIL_MAX);
   }
 
+  // Average the last few good fixes: halves GPS jitter when standing still,
+  // so small (10 m) clue radii are reachable. Moving adds a few metres of lag.
+  const recent = [...(state.recent ?? []), [p.x, p.y, fix.accuracy ?? 0, t]]
+    .filter((r) => t - r[3] <= SMOOTH_MAX_AGE).slice(-SMOOTH_FIXES);
+  const n = recent.length;
+  const sp = { x: recent.reduce((a, r) => a + r[0], 0) / n, y: recent.reduce((a, r) => a + r[1], 0) / n };
+
   const log = [...state.log];
   const step = (list, prev, kind) => {
     const next = {};
     for (const item of list) {
-      const f = updateFence(prev[item.id] ?? initialFence(), signedDistance(p, item.shape), fix.accuracy, item.fence);
+      const f = updateFence(prev[item.id] ?? initialFence(), signedDistance(sp, item.shape), fix.accuracy, item.fence);
       if (f.inside !== prev[item.id]?.inside) log.push({ t, type: `${kind}:${f.inside ? 'enter' : 'exit'}`, id: item.id });
       next[item.id] = f;
     }
@@ -57,6 +67,7 @@ function onPosition(state, { fix, t }, game) {
     ...state,
     position,
     trail,
+    recent,
     zones: step(game.zones, state.zones, 'zone'),
     points: step(game.points, state.points, 'point'),
     log: log.slice(-200),

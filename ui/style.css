@@ -35,7 +35,9 @@ button:disabled { color: #333; border-color: #161616; }
 #investigate.pending { background: #1a1f1a; color: var(--accent); }
 
 #reveal { background: #0f130f; border: 1px solid #243024; border-radius: 10px; padding: 12px; color: #9aa89a; max-height: 30vh; overflow: auto; user-select: text; }
-#reveal h3 { margin: 0 0 6px; font-size: 15px; color: var(--accent); }
+#reveal { position: relative; }
+#reveal .close { position: absolute; top: 6px; right: 6px; padding: 6px 12px; font-size: 16px; background: #141a14; border-color: #243024; }
+#reveal h3 { padding-right: 44px;  margin: 0 0 6px; font-size: 15px; color: var(--accent); }
 
 #tools { display: flex; gap: 8px; }
 #tools button { flex: 1; font-size: 13px; padding: 8px; }

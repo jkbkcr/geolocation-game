@@ -17,7 +17,9 @@ export class MapView {
     this.onFollowChange = null;
     this.basemap = null;
     this.resize();
-    addEventListener('resize', () => this.resize());
+    // The canvas shrinks when the clue card opens (no window resize event),
+    // so watch the element itself; otherwise the drawing gets stretched.
+    new ResizeObserver(() => this.resize()).observe(canvas);
     this.bindGestures();
   }
 

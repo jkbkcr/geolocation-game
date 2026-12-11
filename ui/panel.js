@@ -6,6 +6,15 @@ export class Panel {
   constructor(game, { onInvestigate, onReset, onClearTrail }) {
     this.game = game;
     this.focusId = null;
+    // Closed clue cards (UI only; the clue stays in the Indicie list)
+    this.dismissKey = `geogame:${game.id}:dismissed`;
+    this.dismissed = new Set(JSON.parse(localStorage.getItem(this.dismissKey) || '[]'));
+    $('reveal').addEventListener('click', (e) => {
+      if (!e.target.closest('.close')) return;
+      this.dismissed.add(this.shownId);
+      localStorage.setItem(this.dismissKey, JSON.stringify([...this.dismissed]));
+      this.last && this.update(...this.last);
+    });
     $('investigate').addEventListener('click', () => this.focusId && onInvestigate(this.focusId));
     $('cluesBtn').addEventListener('click', () => $('clues').showModal());
     $('menuBtn').addEventListener('click', () => $('menu').showModal());
@@ -35,6 +44,8 @@ export class Panel {
   }
 
   update(state, view) {
+    this.last = [state, view];
+    if (!state.investigations || !Object.keys(state.investigations).length) this.dismissed.clear();
     const pos = state.position;
     const acc = $('acc');
     acc.textContent = pos ? `±${Math.round(pos.accuracy)} m` : '–';
@@ -61,11 +72,16 @@ export class Panel {
       btn.textContent = `Zkoumám… ${Math.ceil(f.remainingMs / 1000)} s`;
       hint.textContent = f.title;
       reveal.hidden = true;
+    } else if (this.dismissed.has(f.id)) {
+      btn.disabled = true; btn.textContent = 'Prozkoumáno';
+      hint.textContent = 'Indicii najdeš v seznamu Indicie.';
+      reveal.hidden = true;
     } else {
       btn.disabled = true; btn.textContent = 'Prozkoumáno';
       const clue = view.found.find((c) => c.id === f.id);
       hint.textContent = '';
-      reveal.innerHTML = `<h3>${esc(clue.title)}</h3>${esc(clue.text)}`;
+      this.shownId = f.id;
+      reveal.innerHTML = `<button class="close" aria-label="Zavřít">✕</button><h3>${esc(clue.title)}</h3>${esc(clue.text)}`;
       reveal.hidden = false;
     }
 

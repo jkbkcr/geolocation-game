@@ -25,10 +25,10 @@ test('LocalTransport persists investigations and restores them', () => {
 });
 
 test('SimulatedWalker moves along its route at walking speed', () => {
-  const w = new SimulatedWalker({ origin: game.origin, route: [[game.origin.lat, game.origin.lon], [toLatLon(game.origin, 100, 0).lat, toLatLon(game.origin, 100, 0).lon]], speedMps: 2 });
+  const w = new SimulatedWalker({ origin: game.origin, route: [[game.origin.lat, game.origin.lon], [toLatLon(game.origin, 100, 0).lat, toLatLon(game.origin, 100, 0).lon]], speedMps: 2, pauseSec: 0 });
   for (let i = 0; i < 10; i++) w.step(1);
   assert.ok(Math.abs(w.pos.x - 20) < 0.01);
-  w.goTo(0, 50);
+  w.goTo(0, 50); w.wait = 0;
   for (let i = 0; i < 100; i++) w.step(1);
   assert.deepEqual(w.pos, { x: 0, y: 50 });
 });

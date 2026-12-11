@@ -29,9 +29,10 @@ Multiplayer later: add `transport/websocket.js` with the same three methods; the
 
 ## Rules that handle GPS wobble (tunable per zone/point via `"fence": {...}`)
 
-- Enter after **2 fixes in a row** inside the radius.
+- Geofences use the **mean of the last 3 fixes** (≤15 s old), which halves jitter when standing still.
+- Enter after **2 fixes in a row** inside the radius (clues: radius + 3 m, `settings.pointFence`).
 - Leave only after 2 fixes more than **10 m outside** the edge.
-- Fixes with accuracy worse than **40 m** are ignored.
+- Fixes with accuracy worse than **40 m** (clues: **20 m**) are ignored. Clue radius is 10 m.
 - When standing still, the last GPS fix is repeated every 3 s (for up to 30 s) so the lock still happens.
 
 Investigate: unlocks inside a point's hidden radius → press → countdown (`revealDelaySec`, default 10 s) → text shown and saved. A started investigation finishes even if you walk away.
@@ -54,7 +55,7 @@ Polygons become zones, points become clues. Optional attribute fields: `zone_id`
 
 ## Clue search areas
 
-Each unfound clue shows a dashed circle (default 60 m, `settings.hintRadius`) that contains the whole unlock radius but is shifted off-centre, so the middle isn't the answer. Per point: `"hint": false` to hide it, or `"hint": {"radius": 80, "center": [lat, lon]}` to place it by hand.
+Each unfound clue shows a dashed circle (default 40 m, `settings.hintRadius`) that contains the whole unlock radius but is shifted off-centre, so the middle isn't the answer. Per point: `"hint": false` to hide it, or `"hint": {"radius": 80, "center": [lat, lon]}` to place it by hand.
 
 ## Editing the game
 

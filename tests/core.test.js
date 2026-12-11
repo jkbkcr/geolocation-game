@@ -44,9 +44,11 @@ test('investigate only unlocks inside the hidden radius, reveals after delay', (
   s = reduce(s, { type: 'investigate', pointId: 'p1', t: t0 }, game);
   assert.deepEqual(s.investigations, {}, 'refused when outside');
 
-  // p1 is at (-25, 5), radius 25
+  // p1 is at (-25, 5), radius 10. Positions are averaged over 3 fixes.
   s = reduce(s, { type: 'position', fix: fixAt(-20, 10), t: t0 + 1000 }, game);
-  s = reduce(s, { type: 'position', fix: fixAt(-22, 8), t: t0 + 2000 }, game);
+  s = reduce(s, { type: 'position', fix: fixAt(-22, 8), t: t0 + 1500 }, game);
+  s = reduce(s, { type: 'position', fix: fixAt(-27, 3), t: t0 + 1800 }, game);
+  s = reduce(s, { type: 'position', fix: fixAt(-24, 6), t: t0 + 2000 }, game);
   let v = view(s, game, t0 + 2000);
   assert.equal(v.focus.id, 'p1');
   assert.equal(v.focus.canInvestigate, true);
@@ -78,4 +80,21 @@ test('hint areas contain the whole unlock radius but are off-centre', () => {
     assert.ok(off + p.shape.radius <= a.radius, `${p.id} fully inside`);
     assert.ok(off > 5, `${p.id} shifted (${off.toFixed(1)} m)`);
   }
+});
+
+test('10 m clue: noisy fixes around the spot unlock and do not flicker', () => {
+  let s = initialState(game);
+  // p1 at (-25, 5). Simulate standing 4 m away with ±8 m jitter.
+  let rnd = 1; const r = () => ((rnd = (rnd * 16807) % 2147483647) / 2147483647 - 0.5) * 16;
+  const states = [];
+  for (let i = 0; i < 60; i++) {
+    s = reduce(s, { type: 'position', fix: fixAt(-21 + r(), 5 + r(), 8), t: i * 1000 }, game);
+    states.push(s.points.p1.inside);
+  }
+  const flips = states.slice(1).filter((v, i) => v !== states[i]).length;
+  assert.ok(states.filter(Boolean).length > 40, 'mostly unlocked');
+  assert.ok(flips <= 2, `flips: ${flips}`);
+  // Walking 25 m away locks it again
+  for (let i = 0; i < 6; i++) s = reduce(s, { type: 'position', fix: fixAt(0, 5, 8), t: 70000 + i * 1000 }, game);
+  assert.equal(s.points.p1.inside, false);
 });
