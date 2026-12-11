@@ -1,0 +1,34 @@
+// Offline-first service worker: precache the whole app on install,
+// serve from cache, update the cache in the background when online.
+// Bump VERSION whenever any file changes so phones pick up the update.
+const VERSION = 'v1';
+const CACHE = `geogame-${VERSION}`;
+const FILES = [
+  './', 'index.html', 'app.js', 'manifest.webmanifest',
+  'core/geo.js', 'core/geofence.js', 'core/game.js', 'core/state.js', 'core/rules.js',
+  'location/provider.js', 'location/gps.js', 'location/simulated.js',
+  'transport/transport.js', 'transport/local.js',
+  'ui/canvas.js', 'ui/panel.js', 'ui/style.css',
+  'ui/icons/icon-192.png', 'ui/icons/icon-512.png',
+  'data/game.json',
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys()
+    .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith(
+    caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then((res) => {
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
+      return res;
+    })),
+  );
+});
