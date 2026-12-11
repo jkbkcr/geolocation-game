@@ -8,11 +8,14 @@ export const MECHANICS = ['dark', 'fog', 'score', 'beacon', 'clues', 'codes', 'm
 export const TICK_MAX_MS = 30000; // longer gaps (phone asleep) don't earn zone time
 
 // --- Game clock --------------------------------------------------------
-// A time in lab.json ("at") is either
-//   - minutes after the start:  45  or  "+45"   (moves if the start slips)
-//   - a clock time on the phone: "21:30"        (fixed, Android network time)
-// Clock times before 12:00 count as after midnight (the next day).
-// `dayStartMs` = local midnight of the game evening, given by the app.
+// The organiser starts, pauses, resumes and ends the game (menu or codes).
+// "Game time" = minutes since the start, frozen while paused.
+//
+// Every timed thing in lab.json is a schedule: { at, every?, duration? }
+//   at:       45 or "+45"  = minutes of game time (shifts with start/pause)
+//             "21:30"      = fixed phone clock time (before 12:00 = after midnight)
+//   every:    repeat every N minutes after `at` (optional)
+//   duration: each occurrence lasts N minutes (optional, e.g. a dark zone)
 export function resolveAt(at, startedAt, dayStartMs) {
   if (at == null) return null;
   if (typeof at === 'number') return startedAt == null ? null : startedAt + at * 60000;
@@ -23,8 +26,43 @@ export function resolveAt(at, startedAt, dayStartMs) {
   const h = Number(m[1]);
   return dayStartMs + ((h < 12 ? h + 24 : h) * 60 + Number(m[2])) * 60000;
 }
-const atOf = (x) => x.at ?? x.atMin; // atMin = older name for minutes after start
-const when = (state, game, x) => resolveAt(atOf(x), state.lab?.startedAt ?? null, game.lab?.dayStartMs);
+
+const isFixed = (at) => typeof at === 'string' && /^\d{1,2}:\d{2}$/.test(at.trim());
+
+export function labStatus(state) {
+  const l = state.lab;
+  if (!l || l.startedAt == null) return 'idle';
+  if (l.endedAt != null) return 'ended';
+  if (l.pausedAt != null) return 'paused';
+  return 'running';
+}
+
+// Game time in ms since start (pause-aware), or null before the start.
+export function gameMs(state, now) {
+  const l = state.lab;
+  if (!l || l.startedAt == null) return null;
+  return Math.max(0, (l.endedAt ?? l.pausedAt ?? now) - l.startedAt);
+}
+
+// Where we are in a schedule: occurrence index k (-1 = not yet), whether one
+// is active (within `duration`), and ms until the next one / until it ends.
+export function occurrence(spec, state, game, now) {
+  if (!spec || spec.at == null) return null;
+  let pos, base;
+  if (isFixed(spec.at)) {
+    pos = now; base = resolveAt(spec.at, null, game.lab?.dayStartMs);
+  } else {
+    pos = gameMs(state, now); base = resolveAt(spec.at, 0, null);
+  }
+  if (pos == null || base == null) return null;
+  const every = spec.every ? spec.every * 60000 : null;
+  const dur = spec.duration ? spec.duration * 60000 : null;
+  if (pos < base) return { k: -1, active: false, nextInMs: base - pos };
+  const k = every ? Math.floor((pos - base) / every) : 0;
+  const last = base + k * (every ?? 0);
+  const active = dur != null && pos - last < dur;
+  return { k, active, endsInMs: active ? dur - (pos - last) : null, nextInMs: every ? last + every - pos : null };
+}
 
 // Attach lab config to a loaded game (local coordinates, clue→zone lookup).
 // opts.dayStartMs: local midnight of the game evening (for "21:30" times).
@@ -43,10 +81,12 @@ export function loadLab(game, data, { dayStartMs = null } = {}) {
 export function initialLab(enabled = {}) {
   return {
     startedAt: null,
+    pausedAt: null,
+    endedAt: null,
     enabled: Object.fromEntries(MECHANICS.map((m) => [m, !!enabled[m]])),
     lastTick: null,
-    zoneMs: {},        // zone id -> ms spent inside (only while not dark)
-    beaconPeriod: -1,  // last beacon period checked
+    zoneMs: {},        // zone id -> ms spent inside (only while lit and running)
+    beaconPeriod: -1,  // last beacon occurrence checked
     beaconHits: 0,
     codesUsed: [],     // code hashes
     answers: {},       // point id -> true (riddle solved)
@@ -55,18 +95,32 @@ export function initialLab(enabled = {}) {
 }
 
 const on = (state, m) => !!state.lab?.enabled?.[m];
-export const elapsedMs = (state, now) => (state.lab?.startedAt == null ? null : Math.max(0, now - state.lab.startedAt));
+export const elapsedMs = gameMs;
 
-// --- Shrinking light ---------------------------------------------------
-export function isZoneDark(state, game, zoneId, now) {
-  if (!game.lab || !on(state, 'dark')) return false;
-  const s = game.lab.dark?.find((d) => d.zone === zoneId);
-  const at = s && when(state, game, s);
-  return at != null && now >= at;
+// --- Zones going dark (rotation) -----------------------------------------
+// dark: { at, every, duration, zones: [...] }: every `every` minutes the next
+// zone in the list goes dark for `duration` minutes, then lights up again.
+export function darkNow(state, game, now) {
+  const d = game.lab?.dark;
+  if (!d || !on(state, 'dark') || labStatus(state) === 'idle') return null;
+  const o = occurrence(d, state, game, now);
+  if (!o) return null;
+  const zones = d.zones ?? game.zones.map((z) => z.id);
+  const nextK = o.k + 1;
+  return {
+    zone: o.active ? zones[o.k % zones.length] : null,
+    backInMs: o.endsInMs,
+    next: { zone: zones[nextK % zones.length], inMs: o.nextInMs },
+  };
 }
 
-// A clue inside a dark zone can't be investigated.
+export function isZoneDark(state, game, zoneId, now) {
+  return darkNow(state, game, now)?.zone === zoneId;
+}
+
+// A clue inside a dark zone (or after the game ended) can't be investigated.
 export function isPointLocked(state, game, pointId, now) {
+  if (game.lab && labStatus(state) === 'ended') return true;
   const z = game.lab?.pointZone?.[pointId];
   return !!z && isZoneDark(state, game, z, now);
 }
@@ -74,10 +128,10 @@ export function isPointLocked(state, game, pointId, now) {
 // --- Beacon ------------------------------------------------------------
 export function beaconAt(state, game, now) {
   const b = game.lab?.beacon;
-  const e = elapsedMs(state, now);
-  if (!b || !on(state, 'beacon') || e == null) return null;
-  const period = Math.floor(e / (b.everyMin * 60000));
-  return { period, center: b.spots[period % b.spots.length], radius: b.radius, movesInMs: (period + 1) * b.everyMin * 60000 - e };
+  if (!b || !on(state, 'beacon') || labStatus(state) === 'idle') return null;
+  const o = occurrence({ at: b.at ?? 0, every: b.every ?? b.everyMin }, state, game, now);
+  if (!o || o.k < 0) return null;
+  return { period: o.k, center: b.spots[o.k % b.spots.length], radius: b.radius, movesInMs: o.nextInMs };
 }
 
 // --- Codes -------------------------------------------------------------
@@ -96,8 +150,15 @@ export function reduceLab(state, action, game) {
   switch (action.type) {
     case 'lab:toggle':
       return { ...state, lab: { ...lab, enabled: { ...lab.enabled, [action.mechanic]: !!action.on } } };
-    case 'lab:start':
+    case 'lab:start': // also restart: clears time, points and codes
       return { ...state, lab: { ...initialLab(lab.enabled), startedAt: t, lastTick: t } };
+    case 'lab:pause':
+      return labStatus(state) === 'running' ? { ...state, lab: { ...lab, pausedAt: t } } : state;
+    case 'lab:resume': // shift the start so game time continues where it stopped
+      return labStatus(state) === 'paused'
+        ? { ...state, lab: { ...lab, startedAt: lab.startedAt + (t - lab.pausedAt), pausedAt: null, lastTick: t } } : state;
+    case 'lab:end':
+      return labStatus(state) === 'running' || labStatus(state) === 'paused' ? { ...state, lab: { ...lab, endedAt: lab.pausedAt ?? t, pausedAt: null } } : state;
     // Start code read out at the briefing: starts the game clock on this phone.
     case 'lab:startCode': {
       if (!game.lab?.startCode || hashCode(action.code) !== game.lab.startCode) return state;
@@ -124,7 +185,7 @@ export function reduceLab(state, action, game) {
 
 function tick(state, game, t) {
   const lab = state.lab;
-  if (!game.lab || !lab || lab.startedAt == null) return state;
+  if (!game.lab || labStatus(state) !== 'running') return state;
   const dt = lab.lastTick == null ? 0 : Math.min(Math.max(0, t - lab.lastTick), TICK_MAX_MS);
   const zoneMs = { ...lab.zoneMs };
   if (on(state, 'score')) {
@@ -155,11 +216,12 @@ export function labView(state, game, now) {
   const enabled = lab.enabled;
   const P = L.points ?? {};
 
-  const dark = game.zones.filter((z) => isZoneDark(state, game, z.id, now)).map((z) => z.id);
-  const timed = (list) => (list ?? []).map((x, i) => ({ ...x, id: `m${i}`, atMs: when(state, game, x) })).filter((x) => x.atMs != null);
-  const nextDark = !enabled.dark ? null : timed(L.dark).filter((d) => d.atMs > now).sort((a, b) => a.atMs - b.atMs)[0];
-  const endMs = L.end ? when(state, game, L.end) : null;
-
+  const status = labStatus(state);
+  const dn = darkNow(state, game, now);
+  const dark = dn?.zone ? [dn.zone] : [];
+  const zoneName = (id) => game.zones.find((z) => z.id === id)?.name ?? id;
+  const endO = L.end ? occurrence(L.end, state, game, now) : null;
+  const ended = status === 'ended' || (endO && endO.k >= 0);
   const revealed = game.points.filter((p) => state.investigations[p.id] && now >= state.investigations[p.id].revealAt);
   const codesFound = (L.codes ?? []).filter((c) => lab.codesUsed.includes(c.hash));
   const journal = [];
@@ -173,13 +235,19 @@ export function labView(state, game, now) {
     + (enabled.beacon ? lab.beaconHits * (L.beacon?.points ?? 20) : 0)
     + (enabled.codes ? codesFound.reduce((a, c) => a + (c.points ?? 0), 0) : 0));
 
-  const messages = !enabled.messages ? [] : timed(L.messages).filter((m) => now >= m.atMs);
-  if (endMs != null && now >= endMs) messages.push({ id: 'end', text: L.end.text ?? 'Hra skončila. Vraťte se na místo srazu.' });
+  // Messages: every occurrence pops up once (id includes the repetition).
+  const messages = [];
+  if (enabled.messages) (L.messages ?? []).forEach((m, i) => {
+    const o = occurrence(m, state, game, now);
+    if (o && o.k >= 0) messages.push({ id: `m${i}-${o.k}`, text: m.text });
+  });
+  if (ended) messages.push({ id: `end-${lab.startedAt}`, text: L.end?.text ?? 'Hra skončila. Vraťte se na místo srazu.' });
 
   return {
-    started: e != null, elapsedMs: e, enabled,
-    dark, nextDark: nextDark && { zone: game.zones.find((z) => z.id === nextDark.zone)?.name, inMs: nextDark.atMs - now },
-    end: endMs == null ? null : { inMs: endMs - now, place: L.end.place },
+    started: e != null, status, ended: !!ended, elapsedMs: e, enabled,
+    dark,
+    darkInfo: dn && { zone: dn.zone && zoneName(dn.zone), backInMs: dn.backInMs, next: dn.next.inMs != null ? { zone: zoneName(dn.next.zone), inMs: dn.next.inMs } : null },
+    end: endO && endO.k < 0 ? { inMs: endO.nextInMs, place: L.end.place } : null,
     hasStartCode: !!L.startCode,
     beacon: beaconAt(state, game, now), beaconHits: lab.beaconHits,
     score, zoneMin, journal, codesFound, messages,

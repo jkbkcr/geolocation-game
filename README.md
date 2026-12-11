@@ -65,7 +65,7 @@ Config: `data/lab.json` (placeholders). Logic: `core/lab.js` (pure, tested), UI:
 
 | Mechanic | What it does | Config |
 |---|---|---|
-| Zhasínání zón | zones go dark at set minutes; dark zones give no points, their clues lock | `dark: [{zone, atMin}]` |
+| Zhasínání zón | every 20 min the next zone goes dark for 10 min, then comes back; dark zones give no points, their clues lock | `dark: {at, every, duration, zones}` |
 | Mlha | map black except 80 m around you and 40 m around your trail | – |
 | Body | 1 point per minute inside a zone, 10 per clue, 15 per riddle | `points` |
 | Maják | bonus circle moves every N min; inside it when it moves = points | `beacon` |
@@ -74,7 +74,7 @@ Config: `data/lab.json` (placeholders). Logic: `core/lab.js` (pure, tested), UI:
 | Zprávy | pre-written messages pop up at set times | `messages: [{at, text}]` |
 | Hodiny | start code from the briefing starts the clock on each phone; hard end time with countdown | `startCode` (hash), `end: {at, place, text}` |
 
-Times (`at`): a number or `"+45"` = minutes after the start (shifts if the start slips); `"21:30"` = fixed phone clock time (before 12:00 = after midnight).
+Schedules `{at, every?, duration?}`: `at` = a number or `"+45"` (minutes of game time; shifts with start and pause) or `"21:30"` (fixed phone clock time, before 12:00 = after midnight); `every` repeats, `duration` = how long each lasts. Game control (start / pause / end / restart) is in ⋯ › Lab.
 
 ## Editing the game
 

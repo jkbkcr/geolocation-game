@@ -1,46 +1,27 @@
 {
-  "_note": "TEST VERSION ONLY. All texts, codes and timings are placeholders. \"at\": number or \"+45\" = minutes after the start (moves with the start); \"21:30\" = fixed clock time on the phone (before 12:00 = after midnight). Start code and other codes are hashed: make new ones with node tools/lab-code.mjs WORD.",
+  "_note": "TEST VERSION ONLY. All texts, codes and timings are placeholders. Schedules: {at, every?, duration?}. at: number or \"+45\" = minutes of game time (shifts with start/pause); \"21:30\" = fixed phone clock time (before 12:00 = after midnight). every = repeat every N minutes, duration = how long each lasts. Codes are hashed: node tools/lab-code.mjs WORD.",
   "points": {
     "perZoneMinute": 1,
     "perClue": 10,
     "perRiddle": 15
   },
-  "dark": [
-    {
-      "at": 3,
-      "zone": "sv-vojtech"
-    },
-    {
-      "at": 6,
-      "zone": "reka"
-    },
-    {
-      "at": 9,
-      "zone": "trhova-ulice"
-    },
-    {
-      "at": 12,
-      "zone": "zahrada"
-    },
-    {
-      "at": 15,
-      "zone": "masne-kramy"
-    },
-    {
-      "at": 18,
-      "zone": "cervena-brana"
-    },
-    {
-      "at": 21,
-      "zone": "parkan"
-    },
-    {
-      "at": 24,
-      "zone": "zamek"
-    }
-  ],
+  "dark": {
+    "at": 5,
+    "every": 20,
+    "duration": 10,
+    "zones": [
+      "zamek",
+      "reka",
+      "cervena-brana",
+      "trhova-ulice",
+      "zahrada",
+      "masne-kramy",
+      "parkan",
+      "sv-vojtech",
+      "namesti"
+    ]
+  },
   "beacon": {
-    "everyMin": 5,
     "radius": 25,
     "points": 20,
     "spots": [
@@ -64,7 +45,9 @@
         49.320273,
         13.69963
       ]
-    ]
+    ],
+    "at": 0,
+    "every": 5
   },
   "clues": {
     "morovy-sloup": {
@@ -124,24 +107,21 @@
     },
     {
       "at": 5,
-      "text": "Maják se poprvé přesunul. Sledujte oranžový kruh."
+      "text": "První zóna zhasla. Za chvíli se zase rozsvítí."
     },
     {
-      "at": 12,
-      "text": "Z věže se ozvalo zvonění. Někdo tam byl před vámi."
+      "at": 10,
+      "every": 15,
+      "text": "Maják se pořád stěhuje. Kdo ho chytí, dostane body."
     },
     {
       "at": 20,
-      "text": "Zbývá málo světla. Míří všichni na náměstí?"
-    },
-    {
-      "at": 25,
-      "text": "Poslední světlo svítí jen na náměstí. Finále!"
+      "text": "Z věže se ozvalo zvonění. Někdo tam byl před vámi."
     }
   ],
   "startCode": "14bk1oq",
   "end": {
-    "at": "+30",
+    "at": "+90",
     "place": "Náměstí u morového sloupu",
     "text": "Konec hry! Vraťte se na náměstí k morovému sloupu."
   }

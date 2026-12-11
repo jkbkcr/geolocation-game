@@ -9,12 +9,12 @@ const mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${M
 
 // What each mechanic does, shown on the start screen and in the ? help.
 const HELP = {
-  dark: 'Zóny postupně zhasínají (každé 3 min jedna). Zhasnutá zóna je šedá, nedává body a její indicie jsou zamčené. Nakonec svítí jen Náměstí.',
+  dark: 'Každých 20 minut jedna zóna na 10 minut zhasne a pak se zase rozsvítí. Zhasnutá zóna je šedá, nedává body a její indicie jsou zamčené. Žlutý řádek ukazuje, která zhasne příště.',
   fog: 'Mapa je černá. Vidíš jen okolí kolem sebe a místa, kudy jsi už prošel.',
   score: 'Body (nahoře ve žlutém řádku): 1 bod za každou minutu v zóně, 10 za indicii, 15 za vyřešenou hádanku.',
   beacon: 'Oranžový kruh ✦ na mapě se každých 5 minut přesune jinam. Kdo v něm stojí ve chvíli přesunu, dostane 20 bodů.',
   clues: 'Některé indicie jsou hádanky (napiš odpověď), jedna je falešná a některé dají kódové slovo do Deníku (tlačítko Indicie).',
-  codes: 'Pod tlačítkem Prozkoumat je políčko na kód. Kód dává rozhodčí nebo je napsaný na žetonu. Testovací kódy: SVETLO, TICHO, ZETON.',
+  codes: 'Dole je tlačítko Kód. Klepni na něj a napiš kód, který dal rozhodčí nebo je na žetonu. Každý kód platí jednou. Testovací kódy: SVETLO, TICHO, ZETON.',
   messages: 'Občas vyskočí zpráva od vedoucího hry (telefon zavibruje). Zavřeš ji křížkem.',
 };
 
@@ -43,7 +43,8 @@ export class LabUI {
           <li>Zadej <b>kód ze zahájení</b> (při testu: NOC), nebo klepni na <b>Začít test</b>. Zapnou se všechny mechaniky a Chrome se zeptá na polohu – <b>povol ji</b>.</li>
           <li>Nahoře uvidíš <b>GPS</b> (skutečná poloha). Klepnutím na GPS/SIM přepneš na simulaci a zpět.</li>
           <li>Žlutý řádek ukazuje čas, body a co se stane dál. <b>?</b> vpravo vysvětlí vše znovu.</li>
-          <li>Jednotlivé mechaniky vypneš v ⋯ › Lab.</li>
+          <li>Kód od rozhodčího nebo ze žetonu zadáš tlačítkem <b>Kód</b> dole.</li>
+          <li>Hru pozastavíš, ukončíš nebo spustíš znovu v ⋯ › Lab. Tam taky vypneš jednotlivé mechaniky.</li>
         </ol>
         <form id="labStartCode"><input id="labStartCodeIn" placeholder="Kód ze zahájení hry" autocomplete="off" autocapitalize="characters"><button>Spustit</button></form>
         <p id="labStartCodeMsg" class="small"></p>
@@ -71,13 +72,24 @@ export class LabUI {
       if (!begin({ type: 'lab:startCode', code: $('labStartCodeIn').value })) $('labStartCodeMsg').textContent = '✗ Špatný kód.';
     });
     $('investigate').insertAdjacentHTML('afterend',
-      '<form id="labcode" hidden><input id="labcodeIn" placeholder="Kód od rozhodčího / ze žetonu" autocomplete="off" autocapitalize="characters"><button>OK</button></form><div id="labcodeMsg"></div>');
+      '');
+    $('cluesBtn').insertAdjacentHTML('afterend', '<button id="labCodeBtn" hidden>Kód</button>');
+    document.body.insertAdjacentHTML('beforeend', `
+      <dialog id="labcodeDlg"><h2>Zadat kód</h2>
+        <p class="small">Kód dostanete od rozhodčího (světelný signál, tichá zóna…) nebo je napsaný na svítícím žetonu.</p>
+        <form id="labcode"><input id="labcodeIn" placeholder="např. SVETLO" autocomplete="off" autocapitalize="characters"><button>OK</button></form>
+        <p id="labcodeMsg"></p><button data-close>Zavřít</button></dialog>`);
+    $('labCodeBtn').addEventListener('click', () => { $('labcodeMsg').textContent = ''; $('labcodeDlg').showModal(); $('labcodeIn').focus(); });
+    $('labcodeDlg').querySelector('[data-close]').addEventListener('click', () => $('labcodeDlg').close());
     $('menu').querySelector('h2').insertAdjacentHTML('afterend', `
       <section id="labmenu"><h3>Lab – testovací mechaniky</h3>
-        <button id="labStart">Spustit testovací hru</button>
+        <p id="labState" class="small"></p>
+        <div class="row"><button id="labStart">Spustit</button><button id="labPause">Pauza</button><button id="labEnd">Ukončit</button></div>
         ${MECHANICS.map((m) => `<label><input type="checkbox" data-m="${m}"> ${LABELS[m]}</label>`).join('')}
       </section>`);
 
+    $('labPause').addEventListener('click', () => send({ type: this.last?.[1].lab.status === 'paused' ? 'lab:resume' : 'lab:pause' }));
+    $('labEnd').addEventListener('click', () => send({ type: 'lab:end' }));
     $('labStart').addEventListener('click', () => {
       this.seen.clear(); this.saveSeen();
       send({ type: 'lab:start' }); $('menu').close();
@@ -100,7 +112,7 @@ export class LabUI {
         ? `✓ ${after[after.length - 1].message ?? 'Kód přijat.'} (+${after[after.length - 1].points ?? 0} b)`
         : '✗ Neplatný nebo už použitý kód.';
       $('labcodeIn').value = '';
-      setTimeout(() => { $('labcodeMsg').textContent = ''; }, 6000);
+
     });
     $('reveal').addEventListener('submit', (e) => {
       if (!e.target.matches('.riddle')) return;
@@ -129,18 +141,26 @@ export class LabUI {
     this.last = [state, view];
     const L = view.lab;
     for (const cb of document.querySelectorAll('#labmenu input')) cb.checked = !!L.enabled[cb.dataset.m];
-    $('labStart').textContent = L.started ? 'Restartovat testovací hru' : 'Spustit testovací hru';
+    const ST = { idle: 'Hra neběží.', running: 'Hra běží.', paused: 'Hra je pozastavená (čas stojí).', ended: 'Hra skončila.' };
+    $('labState').textContent = ST[L.status] + (L.started ? ` Herní čas ${mmss(L.elapsedMs)}.` : '');
+    $('labStart').textContent = L.started ? 'Znovu od začátku' : 'Spustit';
+    $('labPause').textContent = L.status === 'paused' ? 'Pokračovat' : 'Pauza';
+    $('labPause').disabled = !(L.status === 'running' || L.status === 'paused');
+    $('labEnd').disabled = !(L.status === 'running' || L.status === 'paused');
 
     // Status bar
     const bits = [];
     if (!L.started) bits.push('nespuštěno – klepni na ?');
     else {
-      bits.push(`⏱ ${mmss(L.elapsedMs)}`);
+      bits.push(`${L.status === 'paused' ? '⏸' : L.status === 'ended' ? '■' : '⏱'} ${mmss(L.elapsedMs)}`);
       if (L.score != null) bits.push(`<b>${L.score} b</b>`);
-      if (L.nextDark) bits.push(`${esc(L.nextDark.zone)} zhasne za ${mmss(L.nextDark.inMs)}`);
-      if (L.beacon) bits.push(`maják se přesune za ${mmss(L.beacon.movesInMs)}`);
+      if (L.ended) bits.push('hra skončila');
+      const D = L.ended ? null : L.darkInfo;
+      if (D?.zone) bits.push(`🌑 ${esc(D.zone)} – tma ještě ${mmss(D.backInMs)}`);
+      else if (D?.next) bits.push(`${esc(D.next.zone)} zhasne za ${mmss(D.next.inMs)}`);
+      if (L.beacon && !L.ended) bits.push(`maják se přesune za ${mmss(L.beacon.movesInMs)}`);
     }
-    if (L.end && L.end.inMs > 0) bits.push(`konec za ${mmss(L.end.inMs)}`);
+    if (L.end && L.end.inMs > 0 && !L.ended) bits.push(`konec za ${mmss(L.end.inMs)}`);
     $('labinfo').innerHTML = `<span class="ver">LAB ${esc(document.body.dataset.ver ?? '')}</span> · ` + bits.join(' · ');
     if (!L.started && !this.introShown) { this.introShown = true; $('labintro').showModal(); }
 
@@ -155,7 +175,7 @@ export class LabUI {
     }
 
     // Code entry
-    $('labcode').hidden = !(L.started && L.enabled.codes);
+    $('labCodeBtn').hidden = !L.enabled.codes;
 
     // Locked (dark) clue
     if (view.focus?.locked && view.focus.status === 'none') $('hint').textContent = 'Tahle zóna už zhasla – indicie je zamčená.';

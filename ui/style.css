@@ -86,3 +86,10 @@ dialog button { display: block; width: 100%; margin-top: 8px; }
 #labStartCode { display: flex; gap: 6px; }
 #labStartCode input { flex: 1; min-width: 0; background: #0a0a0a; color: var(--fg); border: 1px solid #2a2a2a; border-radius: 10px; padding: 10px; font: inherit; }
 #labintro .small { font-size: 13px; color: var(--dim); margin: 6px 0; }
+#labmenu .row { display: flex; gap: 6px; }
+#labmenu .row button { flex: 1; margin-top: 0; }
+#labmenu .small, #labcodeDlg .small { font-size: 13px; color: var(--dim); margin: 4px 0 8px; }
+#labCodeBtn { color: #c0a868; border-color: #4a3e1e; }
+#labCodeBtn[hidden] { display: none; }
+#labcodeDlg #labcode button { width: auto; margin-top: 0; }
+#labcodeMsg { font-size: 14px; min-height: 1.2em; }

@@ -10,8 +10,8 @@ import { view } from '../core/rules.js';
 const game = loadGame(JSON.parse(readFileSync(new URL('./fixture-game.json', import.meta.url))));
 loadLab(game, {
   points: { perZoneMinute: 1, perClue: 10, perRiddle: 15 },
-  dark: [{ zone: 'namesti', atMin: 2 }],
-  beacon: { everyMin: 1, radius: 25, points: 20, spots: [[game.origin.lat, game.origin.lon], [49.33, 13.71]] },
+  dark: { at: 2, every: 20, duration: 10, zones: ['namesti'] },
+  beacon: { every: 1, radius: 25, points: 20, spots: [[game.origin.lat, game.origin.lon], [49.33, 13.71]] },
   clues: { p1: { type: 'riddle', question: '?', answers: ['Měsíc'] } },
   codes: [{ hash: hashCode('SVETLO'), points: 15 }],
 });
@@ -81,5 +81,37 @@ test('clock: relative and fixed times, start code', async () => {
   assert.equal(v.lab.messages.length, 1);
   assert.equal(v.lab.end.inMs, 29 * 60000);
   v = view(s, g, 5000 + 31 * 60000);
-  assert.ok(v.lab.messages.some((m) => m.id === 'end'));
+  assert.ok(v.lab.messages.some((m) => m.id.startsWith('end')));
+  assert.equal(v.lab.ended, true);
+});
+
+test('clock: pause freezes game time, resume continues, end stops scoring', () => {
+  const g = loadGame(JSON.parse(readFileSync(new URL('./fixture-game.json', import.meta.url))));
+  loadLab(g, { messages: [{ at: 1, every: 2, text: 'opakuj' }] });
+  let s = reduce(initialState(g), { type: 'lab:toggle', mechanic: 'messages', on: true, t: 0 }, g);
+  s = reduce(s, { type: 'lab:start', t: 0 }, g);
+  s = reduce(s, { type: 'lab:pause', t: 60000 }, g);
+  assert.equal(view(s, g, 10 * 60000).lab.elapsedMs, 60000, 'frozen while paused');
+  s = reduce(s, { type: 'lab:resume', t: 10 * 60000 }, g);
+  assert.equal(view(s, g, 11 * 60000).lab.elapsedMs, 2 * 60000);
+  // messages repeat: at game minute 1, 3, 5 …
+  assert.deepEqual(view(s, g, 12.5 * 60000).lab.messages.map((m) => m.id), ['m0-1']);
+  s = reduce(s, { type: 'lab:end', t: 13 * 60000 }, g);
+  const v = view(s, g, 20 * 60000);
+  assert.equal(v.lab.status, 'ended');
+  assert.equal(v.lab.elapsedMs, 4 * 60000);
+});
+
+test('dark rotation: one zone at a time, comes back', () => {
+  const g = loadGame(JSON.parse(readFileSync(new URL('./fixture-game.json', import.meta.url))));
+  loadLab(g, { dark: { at: 5, every: 20, duration: 10, zones: ['namesti', 'north', 'east'] } });
+  let s = reduce(initialState(g), { type: 'lab:toggle', mechanic: 'dark', on: true, t: 0 }, g);
+  s = reduce(s, { type: 'lab:start', t: 0 }, g);
+  const at = (min) => view(s, g, min * 60000).lab;
+  assert.deepEqual(at(4).dark, []);
+  assert.equal(at(4).darkInfo.next.zone, 'Náměstí');
+  assert.deepEqual(at(6).dark, ['namesti']);
+  assert.deepEqual(at(16).dark, [], 'back after 10 min');
+  assert.deepEqual(at(26).dark, ['north']);
+  assert.deepEqual(at(66).dark, ['namesti'], 'cycles');
 });
