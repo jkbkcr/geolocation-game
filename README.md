@@ -1,0 +1,44 @@
+# Noční hra (night geolocation game) – MVP
+
+Offline PWA for a scout night game in the centre of Horažďovice. Plain HTML/JS, no build step, no dependencies.
+
+## Run it
+
+```sh
+python3 -m http.server 8080     # or: npm run serve
+```
+
+- Desk testing: open `http://localhost:8080/?sim` (walks the route from `data/game.json`).
+  `?sim&speed=5` walks 5× faster. In sim mode, **tap the map to walk there**.
+- Real GPS: open without `?sim`. On a phone, GPS and the service worker need **HTTPS**
+  (localhost is the only exception), so host it somewhere with HTTPS, open it once
+  online in Chrome on Android, then "Add to Home screen". After that it runs offline.
+- Tests: `npm test` (Node 20+, pure core/transport tests).
+
+## Structure
+
+| Folder | What | Browser code? |
+|---|---|---|
+| `core/` | geo math (lat/lon → metres around origin), hysteresis geofence, reducer `reduce(state, action, game)`, investigate rules, `view()` selector | no – runs in Node too |
+| `location/` | `GeolocationProvider` (real GPS), `SimulatedWalker` | yes |
+| `transport/` | `sendAction()` / `onState()` / `getState()`; `LocalTransport` runs the reducer locally and saves to localStorage | Local: yes |
+| `ui/` | canvas map, panel, CSS, icons | yes |
+| `data/game.json` | origin, zones (circle or polygon), hidden investigation points, sim route | – |
+
+Multiplayer later: add `transport/websocket.js` with the same three methods; the server imports `core/` and runs the same reducer.
+
+## Rules that handle GPS wobble (tunable per zone/point via `"fence": {...}`)
+
+- Enter after **2 fixes in a row** inside the radius.
+- Leave only after 2 fixes more than **10 m outside** the edge.
+- Fixes with accuracy worse than **40 m** are ignored.
+- When standing still, the last GPS fix is repeated every 3 s (for up to 30 s) so the lock still happens.
+
+Investigate: unlocks inside a point's hidden radius → press → countdown (`revealDelaySec`, default 10 s) → text shown and saved. A started investigation finishes even if you walk away.
+
+## Editing the game
+
+Edit `data/game.json`: `origin`, `zones[]` (`center`+`radius` or `polygon` of `[lat, lon]`), `points[]` (`at`, `radius`, `title`, `text`, optional `revealDelaySec`).
+**Then bump `VERSION` in `sw.js`**, or installed phones keep the old cached files.
+
+All coordinates and texts in the current file are **placeholders**.
