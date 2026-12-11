@@ -1,5 +1,5 @@
 {
-  "_note": "TEST VERSION ONLY (?lab). All texts, codes and timings are placeholders. Times are minutes after Start test game. Codes are hashed: make new ones with node tools/lab-code.mjs WORD.",
+  "_note": "TEST VERSION ONLY. All texts, codes and timings are placeholders. \"at\": number or \"+45\" = minutes after the start (moves with the start); \"21:30\" = fixed clock time on the phone (before 12:00 = after midnight). Start code and other codes are hashed: make new ones with node tools/lab-code.mjs WORD.",
   "points": {
     "perZoneMinute": 1,
     "perClue": 10,
@@ -7,36 +7,36 @@
   },
   "dark": [
     {
-      "zone": "sv-vojtech",
-      "atMin": 3
+      "at": 3,
+      "zone": "sv-vojtech"
     },
     {
-      "zone": "reka",
-      "atMin": 6
+      "at": 6,
+      "zone": "reka"
     },
     {
-      "zone": "trhova-ulice",
-      "atMin": 9
+      "at": 9,
+      "zone": "trhova-ulice"
     },
     {
-      "zone": "zahrada",
-      "atMin": 12
+      "at": 12,
+      "zone": "zahrada"
     },
     {
-      "zone": "masne-kramy",
-      "atMin": 15
+      "at": 15,
+      "zone": "masne-kramy"
     },
     {
-      "zone": "cervena-brana",
-      "atMin": 18
+      "at": 18,
+      "zone": "cervena-brana"
     },
     {
-      "zone": "parkan",
-      "atMin": 21
+      "at": 21,
+      "zone": "parkan"
     },
     {
-      "zone": "zamek",
-      "atMin": 24
+      "at": 24,
+      "zone": "zamek"
     }
   ],
   "beacon": {
@@ -119,24 +119,30 @@
   ],
   "messages": [
     {
-      "atMin": 0.5,
+      "at": 0.5,
       "text": "Hra začala. Světla ve městě začínají zhasínat…"
     },
     {
-      "atMin": 5,
+      "at": 5,
       "text": "Maják se poprvé přesunul. Sledujte oranžový kruh."
     },
     {
-      "atMin": 12,
+      "at": 12,
       "text": "Z věže se ozvalo zvonění. Někdo tam byl před vámi."
     },
     {
-      "atMin": 20,
+      "at": 20,
       "text": "Zbývá málo světla. Míří všichni na náměstí?"
     },
     {
-      "atMin": 25,
+      "at": 25,
       "text": "Poslední světlo svítí jen na náměstí. Finále!"
     }
-  ]
+  ],
+  "startCode": "14bk1oq",
+  "end": {
+    "at": "+30",
+    "place": "Náměstí u morového sloupu",
+    "text": "Konec hry! Vraťte se na náměstí k morovému sloupu."
+  }
 }

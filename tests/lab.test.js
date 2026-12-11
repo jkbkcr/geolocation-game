@@ -60,3 +60,26 @@ test('lab is inert without lab config', () => {
   const v = view(initialState(g2), g2, 0);
   assert.equal(v.lab, null);
 });
+
+test('clock: relative and fixed times, start code', async () => {
+  const { resolveAt } = await import('../core/lab.js');
+  const day = Date.UTC(2026, 11, 18); // stands in for local midnight
+  assert.equal(resolveAt(45, 1000, day), 1000 + 45 * 60000);
+  assert.equal(resolveAt('+45', 1000, day), 1000 + 45 * 60000);
+  assert.equal(resolveAt('+45', null, day), null, 'relative needs a start');
+  assert.equal(resolveAt('21:30', null, day), day + (21 * 60 + 30) * 60000, 'fixed works before start');
+  assert.equal(resolveAt('00:15', null, day), day + (24 * 60 + 15) * 60000, 'after midnight');
+
+  const g = loadGame(JSON.parse(readFileSync(new URL('./fixture-game.json', import.meta.url))));
+  loadLab(g, { startCode: hashCode('NOC'), end: { at: '+30' }, messages: [{ at: '+1', text: 'a' }] }, { dayStartMs: day });
+  let s = reduce(initialState(g), { type: 'lab:toggle', mechanic: 'messages', on: true, t: 0 }, g);
+  s = reduce(s, { type: 'lab:startCode', code: 'spatne', t: 0 }, g);
+  assert.equal(s.lab.startedAt, null);
+  s = reduce(s, { type: 'lab:startCode', code: 'noc', t: 5000 }, g);
+  assert.equal(s.lab.startedAt, 5000);
+  let v = view(s, g, 5000 + 60000);
+  assert.equal(v.lab.messages.length, 1);
+  assert.equal(v.lab.end.inMs, 29 * 60000);
+  v = view(s, g, 5000 + 31 * 60000);
+  assert.ok(v.lab.messages.some((m) => m.id === 'end'));
+});

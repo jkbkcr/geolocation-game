@@ -71,7 +71,10 @@ Config: `data/lab.json` (placeholders). Logic: `core/lab.js` (pure, tested), UI:
 | Maják | bonus circle moves every N min; inside it when it moves = points | `beacon` |
 | Typy indicií | riddle with answer box, fake clue, code word into the Deník | `clues: {pointId: …}` |
 | Kódy | typed codes from judges / glow tokens, once each | `codes: [{hash, label, points, message}]`, hash via `node tools/lab-code.mjs WORD` |
-| Zprávy | pre-written messages pop up at set minutes | `messages: [{atMin, text}]` |
+| Zprávy | pre-written messages pop up at set times | `messages: [{at, text}]` |
+| Hodiny | start code from the briefing starts the clock on each phone; hard end time with countdown | `startCode` (hash), `end: {at, place, text}` |
+
+Times (`at`): a number or `"+45"` = minutes after the start (shifts if the start slips); `"21:30"` = fixed phone clock time (before 12:00 = after midnight).
 
 ## Editing the game
 

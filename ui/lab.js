@@ -40,11 +40,14 @@ export class LabUI {
         <h2>Testovací verze hry</h2>
         <p>Tady si můžeš vyzkoušet nové herní mechaniky. Běžná hra se tím nijak nemění.</p>
         <ol class="steps">
-          <li>Klepni na <b>Začít test</b>. Zapnou se všechny mechaniky a Chrome se zeptá na polohu – <b>povol ji</b>.</li>
+          <li>Zadej <b>kód ze zahájení</b> (při testu: NOC), nebo klepni na <b>Začít test</b>. Zapnou se všechny mechaniky a Chrome se zeptá na polohu – <b>povol ji</b>.</li>
           <li>Nahoře uvidíš <b>GPS</b> (skutečná poloha). Klepnutím na GPS/SIM přepneš na simulaci a zpět.</li>
           <li>Žlutý řádek ukazuje čas, body a co se stane dál. <b>?</b> vpravo vysvětlí vše znovu.</li>
           <li>Jednotlivé mechaniky vypneš v ⋯ › Lab.</li>
         </ol>
+        <form id="labStartCode"><input id="labStartCodeIn" placeholder="Kód ze zahájení hry" autocomplete="off" autocapitalize="characters"><button>Spustit</button></form>
+        <p id="labStartCodeMsg" class="small"></p>
+        <p class="small">Nebo bez kódu:</p>
         <button id="labGo" class="big">Začít test</button>
         <details><summary>Co která mechanika dělá</summary><ul class="help">${helpList}</ul></details>
         <button data-close>Jen se rozhlédnout</button>
@@ -52,12 +55,20 @@ export class LabUI {
       <dialog id="labhelp"><h2>Jak to funguje</h2><ul class="help">${helpList}</ul><button data-close>Zavřít</button></dialog>`);
     for (const b of document.querySelectorAll('#labintro [data-close], #labhelp [data-close]')) b.addEventListener('click', () => b.closest('dialog').close());
     $('labHelpBtn').addEventListener('click', () => (this.last?.[1].lab.started ? $('labhelp') : $('labintro')).showModal());
-    $('labGo').addEventListener('click', () => {
+    const begin = (action) => {
+      const before = this.last?.[0].lab?.startedAt;
+      send(action);
+      if (this.last?.[0].lab?.startedAt == null || this.last[0].lab.startedAt === before) return false;
       for (const m of MECHANICS) send({ type: 'lab:toggle', mechanic: m, on: true });
       this.seen.clear(); this.saveSeen();
-      send({ type: 'lab:start' });
       this.requestGps?.();   // inside the tap, so Chrome shows its location question
       $('labintro').close();
+      return true;
+    };
+    $('labGo').addEventListener('click', () => begin({ type: 'lab:start' }));
+    $('labStartCode').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!begin({ type: 'lab:startCode', code: $('labStartCodeIn').value })) $('labStartCodeMsg').textContent = '✗ Špatný kód.';
     });
     $('investigate').insertAdjacentHTML('afterend',
       '<form id="labcode" hidden><input id="labcodeIn" placeholder="Kód od rozhodčího / ze žetonu" autocomplete="off" autocapitalize="characters"><button>OK</button></form><div id="labcodeMsg"></div>');
@@ -129,6 +140,7 @@ export class LabUI {
       if (L.nextDark) bits.push(`${esc(L.nextDark.zone)} zhasne za ${mmss(L.nextDark.inMs)}`);
       if (L.beacon) bits.push(`maják se přesune za ${mmss(L.beacon.movesInMs)}`);
     }
+    if (L.end && L.end.inMs > 0) bits.push(`konec za ${mmss(L.end.inMs)}`);
     $('labinfo').innerHTML = `<span class="ver">LAB ${esc(document.body.dataset.ver ?? '')}</span> · ` + bits.join(' · ');
     if (!L.started && !this.introShown) { this.introShown = true; $('labintro').showModal(); }
 

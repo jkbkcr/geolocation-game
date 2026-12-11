@@ -7,12 +7,33 @@ import { toLocal, signedDistance } from './geo.js';
 export const MECHANICS = ['dark', 'fog', 'score', 'beacon', 'clues', 'codes', 'messages'];
 export const TICK_MAX_MS = 30000; // longer gaps (phone asleep) don't earn zone time
 
+// --- Game clock --------------------------------------------------------
+// A time in lab.json ("at") is either
+//   - minutes after the start:  45  or  "+45"   (moves if the start slips)
+//   - a clock time on the phone: "21:30"        (fixed, Android network time)
+// Clock times before 12:00 count as after midnight (the next day).
+// `dayStartMs` = local midnight of the game evening, given by the app.
+export function resolveAt(at, startedAt, dayStartMs) {
+  if (at == null) return null;
+  if (typeof at === 'number') return startedAt == null ? null : startedAt + at * 60000;
+  const s = String(at).trim();
+  if (s.startsWith('+')) return startedAt == null ? null : startedAt + Number(s.slice(1)) * 60000;
+  const m = s.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m || dayStartMs == null) return null;
+  const h = Number(m[1]);
+  return dayStartMs + ((h < 12 ? h + 24 : h) * 60 + Number(m[2])) * 60000;
+}
+const atOf = (x) => x.at ?? x.atMin; // atMin = older name for minutes after start
+const when = (state, game, x) => resolveAt(atOf(x), state.lab?.startedAt ?? null, game.lab?.dayStartMs);
+
 // Attach lab config to a loaded game (local coordinates, clue→zone lookup).
-export function loadLab(game, data) {
+// opts.dayStartMs: local midnight of the game evening (for "21:30" times).
+export function loadLab(game, data, { dayStartMs = null } = {}) {
   const loc = ([lat, lon]) => toLocal(game.origin, lat, lon);
   const zoneOf = (pt) => game.zones.find((z) => signedDistance(pt, z.shape) <= 0)?.id ?? null;
   game.lab = {
     ...data,
+    dayStartMs,
     beacon: data.beacon && { ...data.beacon, spots: data.beacon.spots.map(loc) },
     pointZone: Object.fromEntries(game.points.map((p) => [p.id, zoneOf(p.shape.center)])),
   };
@@ -39,9 +60,9 @@ export const elapsedMs = (state, now) => (state.lab?.startedAt == null ? null : 
 // --- Shrinking light ---------------------------------------------------
 export function isZoneDark(state, game, zoneId, now) {
   if (!game.lab || !on(state, 'dark')) return false;
-  const e = elapsedMs(state, now);
   const s = game.lab.dark?.find((d) => d.zone === zoneId);
-  return e != null && !!s && e >= s.atMin * 60000;
+  const at = s && when(state, game, s);
+  return at != null && now >= at;
 }
 
 // A clue inside a dark zone can't be investigated.
@@ -77,6 +98,11 @@ export function reduceLab(state, action, game) {
       return { ...state, lab: { ...lab, enabled: { ...lab.enabled, [action.mechanic]: !!action.on } } };
     case 'lab:start':
       return { ...state, lab: { ...initialLab(lab.enabled), startedAt: t, lastTick: t } };
+    // Start code read out at the briefing: starts the game clock on this phone.
+    case 'lab:startCode': {
+      if (!game.lab?.startCode || hashCode(action.code) !== game.lab.startCode) return state;
+      return reduceLab(state, { type: 'lab:start', t }, game);
+    }
     case 'lab:code': {
       const h = hashCode(action.code);
       const c = game.lab?.codes?.find((x) => x.hash === h);
@@ -130,8 +156,9 @@ export function labView(state, game, now) {
   const P = L.points ?? {};
 
   const dark = game.zones.filter((z) => isZoneDark(state, game, z.id, now)).map((z) => z.id);
-  const nextDark = e == null || !enabled.dark ? null
-    : (L.dark ?? []).filter((d) => d.atMin * 60000 > e).sort((a, b) => a.atMin - b.atMin)[0];
+  const timed = (list) => (list ?? []).map((x, i) => ({ ...x, id: `m${i}`, atMs: when(state, game, x) })).filter((x) => x.atMs != null);
+  const nextDark = !enabled.dark ? null : timed(L.dark).filter((d) => d.atMs > now).sort((a, b) => a.atMs - b.atMs)[0];
+  const endMs = L.end ? when(state, game, L.end) : null;
 
   const revealed = game.points.filter((p) => state.investigations[p.id] && now >= state.investigations[p.id].revealAt);
   const codesFound = (L.codes ?? []).filter((c) => lab.codesUsed.includes(c.hash));
@@ -146,11 +173,14 @@ export function labView(state, game, now) {
     + (enabled.beacon ? lab.beaconHits * (L.beacon?.points ?? 20) : 0)
     + (enabled.codes ? codesFound.reduce((a, c) => a + (c.points ?? 0), 0) : 0));
 
-  const messages = !enabled.messages || e == null ? [] : (L.messages ?? []).map((m, i) => ({ ...m, id: `m${i}` })).filter((m) => e >= m.atMin * 60000);
+  const messages = !enabled.messages ? [] : timed(L.messages).filter((m) => now >= m.atMs);
+  if (endMs != null && now >= endMs) messages.push({ id: 'end', text: L.end.text ?? 'Hra skončila. Vraťte se na místo srazu.' });
 
   return {
     started: e != null, elapsedMs: e, enabled,
-    dark, nextDark: nextDark && { zone: game.zones.find((z) => z.id === nextDark.zone)?.name, inMs: nextDark.atMin * 60000 - e },
+    dark, nextDark: nextDark && { zone: game.zones.find((z) => z.id === nextDark.zone)?.name, inMs: nextDark.atMs - now },
+    end: endMs == null ? null : { inMs: endMs - now, place: L.end.place },
+    hasStartCode: !!L.startCode,
     beacon: beaconAt(state, game, now), beaconHits: lab.beaconHits,
     score, zoneMin, journal, codesFound, messages,
   };

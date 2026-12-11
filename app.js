@@ -16,7 +16,11 @@ const LAB = params.has('lab') || location.pathname.includes('/lab/');   // test 
 async function main() {
   const data = await (await fetch('data/game.json')).json();
   const game = loadGame(data);
-  if (LAB) loadLab(game, await (await fetch('data/lab.json')).json());
+  if (LAB) {
+    // Local midnight of the game evening (after midnight we're still on yesterday's evening)
+    const d = new Date(); if (d.getHours() < 12) d.setDate(d.getDate() - 1); d.setHours(0, 0, 0, 0);
+    loadLab(game, await (await fetch('data/lab.json')).json(), { dayStartMs: d.getTime() });
+  }
   // Lab keeps its own saved progress, so testing never touches the real game's.
   const transport = new LocalTransport(game, LAB ? { key: `geogame-lab:${game.id}` } : {});
 

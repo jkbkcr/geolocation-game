@@ -83,3 +83,6 @@ dialog button { display: block; width: 100%; margin-top: 8px; }
 .help li { margin-bottom: 10px; font-size: 14px; }
 .help b { color: #c0a868; }
 #src { cursor: pointer; border: 1px solid #2a2a2a; border-radius: 6px; padding: 0 6px; }
+#labStartCode { display: flex; gap: 6px; }
+#labStartCode input { flex: 1; min-width: 0; background: #0a0a0a; color: var(--fg); border: 1px solid #2a2a2a; border-radius: 10px; padding: 10px; font: inherit; }
+#labintro .small { font-size: 13px; color: var(--dim); margin: 6px 0; }
