@@ -1,5 +1,7 @@
 // Investigate rules and read-only views of the state (selectors).
 
+export const RECENT_REVEAL_MS = 60000;
+
 // GUESS: once started, an investigation finishes even if you walk away.
 export function canInvestigate(state, game, pointId) {
   const point = game.points.find((p) => p.id === pointId);
@@ -19,10 +21,15 @@ export function investigationStatus(state, pointId, now) {
 export function view(state, game, now) {
   const activeZones = game.zones.filter((z) => state.zones[z.id]?.inside).map((z) => z.id);
 
-  // The point you're standing in (if any), else one still counting down.
+  // The point you're standing in, else one still counting down, else one
+  // revealed in the last minute (so the text doesn't vanish if you walked on).
   const here = game.points.find((p) => state.points[p.id]?.inside);
   const pending = game.points.find((p) => investigationStatus(state, p.id, now).status === 'pending');
-  const focus = here ?? pending ?? null;
+  const recent = game.points.find((p) => {
+    const inv = state.investigations[p.id];
+    return inv && now >= inv.revealAt && now - inv.revealAt < RECENT_REVEAL_MS;
+  });
+  const focus = here ?? pending ?? recent ?? null;
 
   const found = game.points
     .filter((p) => investigationStatus(state, p.id, now).status === 'revealed')
