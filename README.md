@@ -36,6 +36,16 @@ Multiplayer later: add `transport/websocket.js` with the same three methods; the
 
 Investigate: unlocks inside a point's hidden radius → press → countdown (`revealDelaySec`, default 10 s) → text shown and saved. A started investigation finishes even if you walk away.
 
+## Basemap
+
+`data/basemap.json` holds OpenStreetMap streets, buildings, water and parks in local metres, drawn dimly under the game.
+Build it once with `node tools/fetch-basemap.mjs` (needs internet, Node 18+), commit it, bump `VERSION` in `sw.js`.
+Data © OpenStreetMap contributors (ODbL); the attribution is drawn on the map.
+
+## Clue search areas
+
+Each unfound clue shows a dashed circle (default 60 m, `settings.hintRadius`) that contains the whole unlock radius but is shifted off-centre, so the middle isn't the answer. Per point: `"hint": false` to hide it, or `"hint": {"radius": 80, "center": [lat, lon]}` to place it by hand.
+
 ## Editing the game
 
 Edit `data/game.json`: `origin`, `zones[]` (`center`+`radius` or `polygon` of `[lat, lon]`), `points[]` (`at`, `radius`, `title`, `text`, optional `revealDelaySec`).
