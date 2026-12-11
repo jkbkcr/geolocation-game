@@ -1,8 +1,8 @@
 /* Night UI: black background, dim low-contrast text, no bright surfaces. */
 :root {
   --bg: #000;
-  --fg: #8c8c8c;
-  --dim: #4a4a4a;
+  --fg: #a6a6a6;
+  --dim: #707070;
   --panel: #0b0b0b;
   --line: #1c1c1c;
   --accent: #6f8f6f;
@@ -12,8 +12,6 @@
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
   font: 15px/1.35 system-ui, sans-serif; overflow: hidden; overscroll-behavior: none; user-select: none; }
 body { display: flex; flex-direction: column; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
-/* Red mode: keeps night vision; applies to everything incl. canvas */
-body.red { filter: sepia(1) saturate(6) hue-rotate(-50deg) brightness(0.7); }
 
 #status { display: flex; gap: 12px; padding: 6px 10px; font-size: 13px; color: var(--dim); border-bottom: 1px solid var(--line); }
 #status #zone { flex: 1; text-align: center; color: var(--fg); }
@@ -51,8 +49,6 @@ dialog button { display: block; width: 100%; margin-top: 8px; }
 #reset.armed { color: #b06050; border-color: #b06050; }
 
 /* Lab (test version) */
-#labbar { padding: 4px 10px; font-size: 12px; color: #8a7a4a; border-bottom: 1px solid var(--line); min-height: 1.4em; }
-#labbar b { color: #b8a060; }
 #labmsg { position: relative; margin: 6px 8px 0; padding: 10px 44px 10px 12px; background: #1a160c; border: 1px solid #4a3e1e; border-radius: 10px; color: #c0a868; font-size: 14px; }
 #labmsg .close, #reveal .close { position: absolute; top: 6px; right: 6px; padding: 6px 12px; }
 #labcode { display: flex; gap: 6px; }
@@ -64,17 +60,12 @@ dialog button { display: block; width: 100%; margin-top: 8px; }
 #reveal .word { color: #c0a868; letter-spacing: 2px; }
 #labmenu { border: 1px solid #2a2410; border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; }
 #labmenu h3 { margin: 0 0 6px; font-size: 14px; color: #8a7a4a; }
-#labmenu label { display: flex; gap: 8px; align-items: center; padding: 6px 0; font-size: 14px; }
 #labmenu input { width: 20px; height: 20px; accent-color: #6f8f6f; }
 #clueList .journal { color: #a09060; }
 #locmenu { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; }
 #locmenu h3 { margin: 0 0 4px; font-size: 14px; }
 #locmenu p { margin: 0 0 4px; font-size: 13px; }
 #locmenu button[hidden] { display: none; }
-#labbar { display: flex; align-items: center; gap: 8px; }
-#labinfo { flex: 1; }
-#labbar .ver { color: #6a5a30; }
-#labHelpBtn { padding: 2px 12px; font-size: 14px; color: #c0a868; border-color: #4a3e1e; }
 #labintro, #labhelp { max-height: 90vh; overflow: auto; }
 #labintro p, #labintro ol { font-size: 14px; }
 #labintro .steps li { margin-bottom: 8px; }
@@ -93,7 +84,7 @@ dialog button { display: block; width: 100%; margin-top: 8px; }
 #labCodeBtn[hidden] { display: none; }
 #labcodeDlg #labcode button { width: auto; margin-top: 0; }
 #labcodeMsg { font-size: 14px; min-height: 1.2em; }
-#labset { max-height: 92vh; overflow: auto; }
+#labset { max-height: 92vh; overflow: auto; padding-bottom: 0; }
 #labset h3 { font-size: 14px; color: #c0a868; margin: 16px 0 6px; border-top: 1px solid var(--line); padding-top: 10px; }
 #labset .small { font-size: 12px; color: var(--dim); }
 #labset .f { display: grid; grid-template-columns: 1fr 110px; gap: 2px 8px; align-items: center; margin: 6px 0; font-size: 14px; }
@@ -108,3 +99,60 @@ dialog button { display: block; width: 100%; margin-top: 8px; }
 #labset [data-clue] [data-k] { display: none; }
 #labset [data-type="riddle"] [data-k="question"], #labset [data-type="riddle"] [data-k="answers"],
 #labset [data-type="fake"] [data-k="text"], #labset [data-type="codeword"] [data-k="text"], #labset [data-type="codeword"] [data-k="word"] { display: block; }
+
+/* Lab layout (HUD, zone bar, overview dialogs) */
+#hud { display: flex; align-items: center; gap: 10px; padding: 4px 8px 2px 10px; }
+#hud .clk { font-size: 15px; color: #c8b78a; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#hud #hudReal { color: #9a9a9a; }
+#hud .clk.paused { color: #d08a50; }
+#hudScore { margin-left: auto; padding: 4px 14px; font-size: 20px; font-weight: 700; color: #f0d890; background: #1c170a; border-color: #5a4a20; border-radius: 20px; font-variant-numeric: tabular-nums; }
+#hudScore.up { animation: up 1.2s; } #hudScore.down { animation: down 1.2s; }
+@keyframes up { 0% { background: #4a6a2a; color: #fff; } 100% { background: #1c170a; } }
+@keyframes down { 0% { background: #7a2a2a; color: #fff; } 100% { background: #1c170a; } }
+#labHelpBtn { padding: 4px 12px; font-size: 15px; color: #c0a868; border-color: #4a3e1e; }
+#hudNext { padding: 0 10px 4px; font-size: 12px; color: #b09a60; border-bottom: 1px solid var(--line); min-height: 1.3em; }
+#hudNext .ver { color: #6a5a30; }
+#mapwrap { flex: 1; min-height: 0; position: relative; display: flex; }
+#mapwrap #map { flex: 1; }
+#zonebar { position: absolute; top: 8px; left: 8px; right: 64px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+#zonebar .zb { background: rgba(10,10,10,.88); border: 1px solid #2a2a2a; border-left: 5px solid var(--zc, #6f8f6f); border-radius: 10px; padding: 7px 10px; font-size: 14px; color: #c8c8c8; }
+#zonebar .zb b { color: #fff; }
+#zonebar .zb i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #555; margin-right: 7px; }
+#zonebar .zb.earning i { background: #8fd07a; animation: blink 1.6s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+#zonebar .zb.dark { color: #888; border-left-color: #444; }
+#zonebar .zb.danger { background: rgba(70,10,10,.92); border-color: #a03a2a; border-left-color: #e05a3a; color: #ffd0c0; animation: pulse 1.4s infinite; }
+#zonebar .zb.warn { background: rgba(60,45,5,.92); border-color: #8a6a20; border-left-color: #e0b040; color: #ffe8b0; }
+@keyframes pulse { 50% { border-color: #ff7050; } }
+#labmsg small, #labmsgs small, .log small { color: var(--dim); font-size: 12px; }
+#labmsg img, #labmsgs img { display: block; max-width: 100%; max-height: 40vh; border-radius: 8px; margin: 6px 0; filter: brightness(.85); }
+#labmsg p, #labmsgs p { margin: 4px 0 0; }
+#labMsgsBtn { position: relative; }
+#msgBadge { position: absolute; top: -6px; right: -4px; background: #b0502a; color: #fff; border-radius: 10px; padding: 0 6px; font-size: 12px; }
+#msgBadge[hidden], #labMsgsBtn[hidden] { display: none; }
+#labpoints, #labmsgs, #labend { max-height: 88vh; overflow: auto; }
+#labpoints h3, #labend h3 { font-size: 14px; color: #c0a868; margin: 14px 0 4px; }
+.total { font-size: 34px; font-weight: 700; color: #f0d890; text-align: center; margin: 4px 0 8px; }
+table.pts { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.pts td { padding: 5px 2px; border-bottom: 1px solid var(--line); }
+table.pts .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.log, .msgs { list-style: none; padding: 0; margin: 0; }
+.log li, .msgs li { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; user-select: text; }
+.log .ok { color: #8fd07a; font-weight: 700; } .log .bad { color: #e07a5a; font-weight: 700; }
+.dim { color: var(--dim); }
+#labmenu h3 { margin: 12px 0 4px; } #labmenu h3:first-child { margin-top: 0; }
+#labmenu h3 .small { font-weight: normal; color: var(--dim); font-size: 12px; }
+#labMechs .mech { display: flex; align-items: center; gap: 6px; }
+#labMechs label { flex: 1; display: flex; gap: 8px; align-items: center; padding: 6px 0; font-size: 14px; }
+#labMechs button { width: auto; margin: 0; padding: 4px 12px; }
+#menu { max-height: 90vh; overflow: auto; }
+#appmenu { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-bottom: 4px; }
+#appmenu summary { font-size: 14px; font-weight: 600; }
+#appmenu .small { font-size: 12px; color: var(--dim); margin: 6px 0 0; }
+form.inline { display: flex; gap: 6px; }
+form.inline button { width: auto; margin-top: 0; }
+#labset details { border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; }
+#labset summary { padding: 12px 10px; font-size: 15px; font-weight: 600; color: #c0a868; }
+#labset .sec { padding: 0 10px 10px; }
+#labset .actions { position: sticky; bottom: 0; display: flex; gap: 8px; background: var(--panel); padding: 10px 0; border-top: 1px solid var(--line); }
+#labset .actions button { flex: 1; margin: 0; }

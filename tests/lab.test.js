@@ -95,7 +95,7 @@ test('clock: pause freezes game time, resume continues, end stops scoring', () =
   s = reduce(s, { type: 'lab:resume', t: 10 * 60000 }, g);
   assert.equal(view(s, g, 11 * 60000).lab.elapsedMs, 2 * 60000);
   // messages repeat: at game minute 1, 3, 5 …
-  assert.deepEqual(view(s, g, 12.5 * 60000).lab.messages.map((m) => m.id), ['m0-1']);
+  assert.deepEqual(view(s, g, 12.5 * 60000).lab.messages.map((m) => m.id), ['m0-0', 'm0-1'], 'history keeps every repetition');
   s = reduce(s, { type: 'lab:end', t: 13 * 60000 }, g);
   const v = view(s, g, 20 * 60000);
   assert.equal(v.lab.status, 'ended');
@@ -147,4 +147,30 @@ test('area beacon: on a street within the radius; move button jumps it', async (
   const s1 = reduce(s0, { type: 'lab:beaconMove' }, g);
   assert.equal(s1.lab.beaconShift, 1);
   assert.notDeepEqual(beaconSpot(s0, g, 3), beaconSpot(s1, g, 3));
+});
+
+test('points overview: log + zones + clues; fixed start waits; one seed for all', async () => {
+  const { pointsOverview, addPoints, gameRng } = await import('../core/lab.js');
+  const g = loadGame(JSON.parse(readFileSync(new URL('./fixture-game.json', import.meta.url))));
+  loadLab(g, { seed: 'abc', points: { perZoneMinute: 2 }, beacon: { mode: 'area', count: 3, every: 0.5, radius: 25, spots: [] } });
+  let s = reduce(initialState(g), { type: 'lab:toggle', mechanic: 'score', on: true, t: 0 }, g);
+  s = reduce(s, { type: 'lab:start', t: 0 }, g);
+  s = { ...s, lab: { ...s.lab, zoneMs: { namesti: 150000 } } };
+  s = addPoints(s, 'outage', -10, 'Porucha', 1000);
+  const o = pointsOverview(s, g, 5000);
+  assert.equal(o.total, -5);  // 2.5 min * 2 b = 5, porucha -10
+  assert.deepEqual(o.bySrc.map((b) => b.src).sort(), ['outage', 'zone']);
+  assert.equal(o.log[0].label, 'Porucha');
+  // same seed -> same numbers, whatever the start time
+  const a = gameRng(s, g, 'x')(), b = gameRng({ lab: { startedAt: 99 } }, g, 'x')();
+  assert.equal(a, b);
+  // three beacons at once, every 30 s
+  s = reduce(s, { type: 'lab:toggle', mechanic: 'beacon', on: true, t: 0 }, g);
+  const v = view(s, g, 40000).lab.beacon;
+  assert.equal(v.centers.length, 3); assert.equal(v.period, 1);
+  // fixed start time in the future: waiting, game time 0
+  g.lab.startAt = '23:00'; g.lab.dayStartMs = 0;
+  const s2 = reduce(initialState(g), { type: 'lab:start', t: 22 * 3600000 }, g);
+  assert.equal(view(s2, g, 22.5 * 3600000).lab.waitingMs, 1800000);
+  assert.equal(view(s2, g, 23.5 * 3600000).lab.elapsedMs, 1800000);
 });

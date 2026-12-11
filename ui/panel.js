@@ -19,11 +19,7 @@ export class Panel {
     $('investigate').addEventListener('click', () => this.focusId && onInvestigate(this.focusId));
     $('cluesBtn').addEventListener('click', () => $('clues').showModal());
     $('menuBtn').addEventListener('click', () => $('menu').showModal());
-    $('redBtn').addEventListener('click', () => {
-      document.body.classList.toggle('red');
-      localStorage.setItem('geogame:red', document.body.classList.contains('red') ? '1' : '');
-    });
-    if (localStorage.getItem('geogame:red')) document.body.classList.add('red');
+    localStorage.removeItem('geogame:red'); // red mode was removed
     for (const b of document.querySelectorAll('[data-close]')) b.addEventListener('click', () => b.closest('dialog').close());
     $('clearTrail').addEventListener('click', () => { onClearTrail(); $('menu').close(); });
     // Two-tap confirm instead of a blocking confirm() dialog
