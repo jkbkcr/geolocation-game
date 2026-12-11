@@ -5,6 +5,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export class Panel {
   constructor(game, { onInvestigate, onReset, onClearTrail }) {
     this.game = game;
+    this.clueBody = null; // optional (state, view) => html for the card body (lab clue types)
     this.focusId = null;
     // Closed clue cards (UI only; the clue stays in the Indicie list)
     this.dismissKey = `geogame:${game.id}:dismissed`;
@@ -81,7 +82,10 @@ export class Panel {
       const clue = view.found.find((c) => c.id === f.id);
       hint.textContent = '';
       this.shownId = f.id;
-      reveal.innerHTML = `<button class="close" aria-label="Zavřít">✕</button><h3>${esc(clue.title)}</h3>${esc(clue.text)}`;
+      const body = this.clueBody?.(state, view) ?? esc(clue.text);
+      const html = `<button class="close" aria-label="Zavřít">✕</button><h3>${esc(clue.title)}</h3>${body}`;
+      // Only touch the DOM when the content changes (keeps typed answers)
+      if (reveal.dataset.html !== html) { reveal.innerHTML = html; reveal.dataset.html = html; }
       reveal.hidden = false;
     }
 

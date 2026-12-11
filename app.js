@@ -6,13 +6,17 @@ import { GeolocationProvider } from './location/gps.js';
 import { SimulatedWalker } from './location/simulated.js';
 import { MapView } from './ui/canvas.js';
 import { Panel } from './ui/panel.js';
+import { loadLab } from './core/lab.js';
+import { LabUI } from './ui/lab.js';
 
 const params = new URLSearchParams(location.search);
 const SIM = params.has('sim');
+const LAB = params.has('lab');   // test version with experimental mechanics
 
 async function main() {
   const data = await (await fetch('data/game.json')).json();
   const game = loadGame(data);
+  if (LAB) loadLab(game, await (await fetch('data/lab.json')).json());
   const transport = new LocalTransport(game);
 
   const map = new MapView(document.getElementById('map'), game);
@@ -28,10 +32,18 @@ async function main() {
     const v = view(s, game, Date.now());
     map.update(s, v);
     panel.update(s, v);
+    labUI?.update(s, v);
   };
+  const labUI = LAB ? new LabUI(game, (a) => transport.sendAction(a)) : null;
+  if (labUI) panel.clueBody = (s, v) => labUI.clueBody(s, v);
   transport.onState(render);
   // Countdown ticks without new state
   setInterval(() => { if (view(transport.getState(), game, Date.now()).focus?.status === 'pending') render(); }, 500);
+  // Lab: game clock (zone time, beacon) every 5 s, status bar every second
+  if (LAB) {
+    setInterval(() => { if (transport.getState().lab?.startedAt != null) transport.sendAction({ type: 'tick' }); }, 5000);
+    setInterval(() => { if (transport.getState().lab?.startedAt != null) render(); }, 1000);
+  }
 
   // Map controls
   const followBtn = document.getElementById('follow');
@@ -58,7 +70,7 @@ async function main() {
   addEventListener('pagehide', () => transport.flush());
   addEventListener('pointerdown', keepAwake, { once: true });
 
-  document.getElementById('ver').textContent = `Hra: ${game.id}${SIM ? ' · simulace' : ''}`;
+  document.getElementById('ver').textContent = `Hra: ${game.id}${SIM ? ' · simulace' : ''}${LAB ? ' · LAB' : ''}`;
   setupUpdates();
 }
 

@@ -57,6 +57,22 @@ Polygons become zones, points become clues. Optional attribute fields: `zone_id`
 
 Each unfound clue shows a dashed circle (default 40 m, `settings.hintRadius`) that contains the whole unlock radius but is shifted off-centre, so the middle isn't the answer. Per point: `"hint": false` to hide it, or `"hint": {"radius": 80, "center": [lat, lon]}` to place it by hand.
 
+## Lab: test version with experimental mechanics
+
+Open with `?lab` (e.g. `https://…/geolocation-game/?lab`). The normal address is unchanged.
+⋯ menu › Lab: one switch per mechanic and **Spustit testovací hru**; all timings count from that button.
+Config: `data/lab.json` (placeholders). Logic: `core/lab.js` (pure, tested), UI: `ui/lab.js`.
+
+| Mechanic | What it does | Config |
+|---|---|---|
+| Zhasínání zón | zones go dark at set minutes; dark zones give no points, their clues lock | `dark: [{zone, atMin}]` |
+| Mlha | map black except 80 m around you and 40 m around your trail | – |
+| Body | 1 point per minute inside a zone, 10 per clue, 15 per riddle | `points` |
+| Maják | bonus circle moves every N min; inside it when it moves = points | `beacon` |
+| Typy indicií | riddle with answer box, fake clue, code word into the Deník | `clues: {pointId: …}` |
+| Kódy | typed codes from judges / glow tokens, once each | `codes: [{hash, label, points, message}]`, hash via `node tools/lab-code.mjs WORD` |
+| Zprávy | pre-written messages pop up at set minutes | `messages: [{atMin, text}]` |
+
 ## Editing the game
 
 Edit `data/game.json`: `origin`, `zones[]` (`center`+`radius` or `polygon` of `[lat, lon]`), `points[]` (`at`, `radius`, `title`, `text`, optional `revealDelaySec`).

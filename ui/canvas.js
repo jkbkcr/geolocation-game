@@ -87,10 +87,13 @@ export class MapView {
     this.drawBasemap();
     this.drawGrid();
     const active = new Set(this.view?.activeZones ?? []);
-    for (const z of this.game.zones) this.drawZone(z, active.has(z.id));
+    const dark = new Set(this.view?.lab?.dark ?? []);
+    for (const z of this.game.zones) this.drawZone(z, active.has(z.id), dark.has(z.id));
     this.drawAttribution();
     if (!this.state) return;
     this.drawHints();
+    this.drawBeacon();
+    if (this.view?.lab?.enabled.fog) this.drawFog();
     this.drawTrail();
     this.drawFound();
     this.drawPosition();
@@ -165,8 +168,9 @@ export class MapView {
     }
   }
 
-  drawZone(z, active) {
+  drawZone(z, active, dark) {
     const { ctx } = this;
+    if (dark) z = { ...z, color: '#2a2a2a', name: `${z.name} (tma)` };
     this.shapePath(z.shape);
     ctx.globalAlpha = active ? 0.45 : 0.22; ctx.fillStyle = z.color ?? '#446'; ctx.fill();
     ctx.globalAlpha = 1; ctx.strokeStyle = z.color ?? '#446'; ctx.lineWidth = active ? 3 : 2; ctx.stroke();
@@ -206,6 +210,50 @@ export class MapView {
       ctx.fillText('?', x, y);
     }
     ctx.restore();
+  }
+
+  // Lab: bonus circle that moves on a schedule
+  drawBeacon() {
+    const b = this.view?.lab?.beacon;
+    if (!b) return;
+    const { ctx } = this;
+    const [x, y] = this.toScreen(b.center);
+    const pulse = 0.5 + 0.5 * Math.sin(Date.now() / 400);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(x, y, b.radius * this.scale, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(200,120,40,${0.08 + 0.08 * pulse})`; ctx.fill();
+    ctx.strokeStyle = '#c07828'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#c07828'; ctx.font = '16px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('✦', x, y);
+    ctx.restore();
+  }
+
+  // Lab: fog of war. Black everywhere except 80 m around you and 40 m
+  // around every point of your trail.
+  drawFog() {
+    const { w, h } = this;
+    const dpr = devicePixelRatio || 1;
+    if (!this.fog) this.fog = document.createElement('canvas');
+    const f = this.fog;
+    if (f.width !== this.c.width || f.height !== this.c.height) { f.width = this.c.width; f.height = this.c.height; }
+    const g = f.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = 'rgba(0,0,0,0.96)'; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'destination-out';
+    const hole = (p, r) => {
+      const [x, y] = this.toScreen(p), R = r * this.scale;
+      if (x < -R || y < -R || x > w + R || y > h + R) return;
+      const grad = g.createRadialGradient(x, y, R * 0.6, x, y, R);
+      grad.addColorStop(0, 'rgba(0,0,0,1)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = grad; g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2); g.fill();
+    };
+    const t = this.state.trail;
+    const step = Math.max(1, Math.floor(t.length / 400));
+    for (let i = 0; i < t.length; i += step) hole({ x: t[i][0], y: t[i][1] }, 40);
+    if (this.state.position) hole(this.state.position, 80);
+    this.ctx.save(); this.ctx.setTransform(1, 0, 0, 1, 0, 0); this.ctx.drawImage(f, 0, 0); this.ctx.restore();
   }
 
   drawFound() {
