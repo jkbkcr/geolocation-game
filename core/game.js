@@ -12,7 +12,7 @@ export function loadGame(data) {
       : { type: 'circle', center: loc(z.center), radius: z.radius },
   }));
 
-  const settings = { revealDelaySec: 10, hintRadius: 40, ...data.settings };
+  const settings = { revealDelaySec: 10, hintRadius: 15, ...data.settings };
 
   const points = data.points.map((p) => {
     const center = loc(p.at);

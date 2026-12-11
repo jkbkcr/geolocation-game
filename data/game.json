@@ -7,7 +7,7 @@
   },
   "settings": {
     "revealDelaySec": 10,
-    "hintRadius": 40,
+    "hintRadius": 15,
     "pointFence": {
       "enterMargin": 3,
       "exitMargin": 8,
@@ -52,7 +52,7 @@
         ]
       ],
       "name": "Náměstí",
-      "color": "#3a5f8a"
+      "color": "#4f7fb8"
     },
     {
       "id": "zamek",
@@ -83,7 +83,7 @@
         ]
       ],
       "name": "Zámek",
-      "color": "#5a7a3a"
+      "color": "#6f9a48"
     },
     {
       "id": "cervena-brana",
@@ -106,7 +106,7 @@
         ]
       ],
       "name": "Červená brána",
-      "color": "#7a4a6a"
+      "color": "#a0609a"
     },
     {
       "id": "zahrada",
@@ -129,7 +129,7 @@
         ]
       ],
       "name": "Zahrada",
-      "color": "#8a6a3a"
+      "color": "#b08a48"
     },
     {
       "id": "reka",
@@ -152,7 +152,7 @@
         ]
       ],
       "name": "Řeka",
-      "color": "#3a7a7a"
+      "color": "#48a0a0"
     },
     {
       "id": "parkan",
@@ -183,7 +183,7 @@
         ]
       ],
       "name": "Parkán",
-      "color": "#6a4a8a"
+      "color": "#8a62b8"
     },
     {
       "id": "masne-kramy",
@@ -210,7 +210,7 @@
         ]
       ],
       "name": "Masné krámy",
-      "color": "#7a3a3a"
+      "color": "#b05454"
     },
     {
       "id": "sv-vojtech",
@@ -245,7 +245,7 @@
         ]
       ],
       "name": "Sv. vojtěch",
-      "color": "#4a6a5a"
+      "color": "#5a9a7a"
     },
     {
       "id": "trhova-ulice",
@@ -268,7 +268,7 @@
         ]
       ],
       "name": "Trhová ulice",
-      "color": "#6a6a3a"
+      "color": "#9a9a48"
     }
   ],
   "points": [

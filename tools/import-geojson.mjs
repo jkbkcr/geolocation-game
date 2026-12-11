@@ -32,7 +32,7 @@ const ring = (coords) => {
   return pts;
 };
 const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const PALETTE = ['#3a5f8a', '#5a7a3a', '#7a4a6a', '#8a6a3a', '#3a7a7a', '#6a4a8a', '#7a3a3a', '#4a6a5a', '#6a6a3a', '#3a4a7a'];
+const PALETTE = ['#4f7fb8', '#6f9a48', '#a0609a', '#b08a48', '#48a0a0', '#8a62b8', '#b05454', '#5a9a7a', '#9a9a48'];
 const cap = (s) => s && s[0].toLocaleUpperCase('cs') + s.slice(1);
 if (replace) {
   console.log(`--replace: removing ${game.zones.length} zones and ${game.points.length} clues`);

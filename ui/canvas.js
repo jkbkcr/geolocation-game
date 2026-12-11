@@ -168,14 +168,15 @@ export class MapView {
   drawZone(z, active) {
     const { ctx } = this;
     this.shapePath(z.shape);
-    ctx.globalAlpha = active ? 0.35 : 0.1; ctx.fillStyle = z.color ?? '#446'; ctx.fill();
-    ctx.globalAlpha = active ? 0.9 : 0.35; ctx.strokeStyle = z.color ?? '#446'; ctx.lineWidth = active ? 2 : 1; ctx.stroke();
+    ctx.globalAlpha = active ? 0.45 : 0.22; ctx.fillStyle = z.color ?? '#446'; ctx.fill();
+    ctx.globalAlpha = 1; ctx.strokeStyle = z.color ?? '#446'; ctx.lineWidth = active ? 3 : 2; ctx.stroke();
+    if (active) { ctx.globalAlpha = 0.5; ctx.strokeStyle = '#aaa'; ctx.lineWidth = 1; ctx.stroke(); }
     ctx.globalAlpha = 1;
     // Label just inside the top edge, so it doesn't sit under the position dot
     const c = z.shape.type === 'circle' ? z.shape.center : centroid(z.shape.points);
     const top = z.shape.type === 'circle' ? c.y + z.shape.radius : Math.max(...z.shape.points.map((p) => p.y));
     const [x] = this.toScreen(c), [, y] = this.toScreen({ x: 0, y: top });
-    ctx.fillStyle = active ? '#9a9a9a' : '#3a3a3a'; ctx.font = '12px system-ui'; ctx.textAlign = 'center';
+    ctx.fillStyle = active ? '#b0b0b0' : '#707070'; ctx.font = (active ? 'bold ' : '') + '12px system-ui'; ctx.textAlign = 'center';
     ctx.fillText(z.name, x, y + 16);
   }
 
