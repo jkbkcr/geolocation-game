@@ -1,0 +1,22 @@
+/* Lab mechanics: outage, contamination, journal (loaded by ui/mech.js) */
+#mechAlerts { display: flex; flex-direction: column; gap: 6px; margin: 6px 8px 0; }
+#mechAlerts:empty { display: none; }
+.malert { padding: 8px 12px; border-radius: 10px; font-size: 14px; border: 1px solid; }
+.malert small { display: block; opacity: .8; font-size: 12px; }
+.malert.outage { background: #1e0f0a; border-color: #6a2a18; color: #e08a60; }
+.malert.outage .bar { height: 5px; background: #2a1710; border-radius: 3px; margin-top: 5px; overflow: hidden; }
+.malert.outage .bar i { display: block; height: 100%; background: #e08a60; }
+.malert.ok { background: #0c1a0c; border-color: #2a5a2a; color: #8ac08a; }
+.malert.contam { background: #12160a; border-color: #4a5a18; color: #b8c860; }
+.malert.contam.inside { background: #2a2a00; border-color: #e0e040; color: #f0f060; font-weight: bold; font-size: 16px; animation: mechPulse 1s ease-in-out infinite; }
+body.contaminated::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+  box-shadow: inset 0 0 0 6px rgba(220,220,40,.75), inset 0 0 60px 20px rgba(200,200,0,.35); animation: mechPulse 1s ease-in-out infinite; }
+@keyframes mechPulse { 50% { opacity: .45; } }
+#journal ol { list-style: none; padding: 0; margin: 0 0 10px; }
+#journal li { border-bottom: 1px solid var(--line); padding: 8px 0; white-space: pre-wrap; }
+#journal li .meta { font-size: 11px; color: var(--dim); display: flex; justify-content: space-between; align-items: center; }
+#journal li b { color: var(--accent); }
+#journal li.note { color: #a8a8c8; }
+#journal li .del { display: inline; width: auto; margin: 0; padding: 2px 8px; font-size: 11px; }
+#journal textarea { width: 100%; box-sizing: border-box; min-height: 70px; background: #0a0a0a; color: var(--fg); border: 1px solid #2a2a2a; border-radius: 10px; padding: 10px; font: inherit; }
+#mechToast { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); z-index: 60; background: #0a1a1c; color: #70c8d0; border: 1px solid #2a6a70; border-radius: 12px; padding: 14px 18px; font-size: 15px; max-width: 80vw; text-align: center; }
