@@ -266,11 +266,6 @@ export function reduceLab(state, action, game) {
         ? { ...state, lab: { ...lab, startedAt: lab.startedAt + (t - lab.pausedAt), pausedAt: null, lastTick: t } } : state;
     case 'lab:end':
       return labStatus(state) === 'running' || labStatus(state) === 'paused' ? { ...state, lab: { ...lab, endedAt: lab.pausedAt ?? t, pausedAt: null } } : state;
-    // Start code read out at the briefing: starts the game clock on this phone.
-    case 'lab:startCode': {
-      if (!game.lab?.startCode || hashCode(action.code) !== game.lab.startCode) return state;
-      return reduceLab(state, { type: 'lab:start', t }, game);
-    }
     case 'lab:code': {
       const h = hashCode(action.code);
       const c = game.lab?.codes?.find((x) => x.hash === h);
@@ -418,7 +413,6 @@ export function labView(state, game, now) {
     dark,
     darkInfo: dn && { zone: dn.zone && zoneName(dn.zone), backInMs: dn.backInMs, next: dn.next.inMs != null ? { zone: zoneName(dn.next.zone), inMs: dn.next.inMs } : null },
     end: endO && endO.k < 0 ? { inMs: endO.nextInMs, place: L.end.place } : null,
-    hasStartCode: !!L.startCode,
     beacon: beaconAt(state, game, now), beaconHits: lab.beaconHits,
     score, zoneMin, codesFound, messages, mech,
   };

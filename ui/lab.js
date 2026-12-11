@@ -65,13 +65,11 @@ export class LabUI {
         <h2>Testovací verze hry</h2>
         <p>Tady si můžeš vyzkoušet nové herní mechaniky. Běžná hra se tím nijak nemění.</p>
         <ol class="steps">
-          <li>Zadej <b>kód ze zahájení</b> (při testu: NOC), nebo klepni na <b>Začít test</b>. Chrome se zeptá na polohu – <b>povol ji</b>.</li>
+          <li>Klepni na <b>Zahájit hru</b> – začne běžet herní čas. Chrome se zeptá na polohu – <b>povol ji</b>.</li>
           <li>Nahoře je <b>herní čas</b> ⏱, <b>skutečný čas</b> 🕐 a <b>body</b> (klepnutím uvidíš, za co jsou).</li>
-          <li>Hru ovládáš v <b>⋯</b>: start, pauza, konec, zapnutí a nastavení každé mechaniky.</li>
+          <li>Hru ovládáš v <b>⋯</b>: zahájit, pauza, ukončit, vynulovat, zapnutí a nastavení každé mechaniky.</li>
         </ol>
-        <form id="labStartCode" class="inline"><input id="labStartCodeIn" placeholder="Kód ze zahájení hry" autocomplete="off" autocapitalize="characters"><button>Spustit</button></form>
-        <p id="labStartCodeMsg" class="small"></p>
-        <button id="labGo" class="big">Začít test</button>
+        <button id="labGo" class="big">Zahájit hru</button>
         <details><summary>Co která mechanika dělá</summary><ul class="help" data-help></ul></details>
         <button data-close>Jen se rozhlédnout</button>
       </dialog>
@@ -96,21 +94,19 @@ export class LabUI {
     });
 
     // --- Start ---
-    const begin = (action) => {
-      const before = this.last?.[0].lab?.startedAt;
-      send(action);
-      if (this.last?.[0].lab?.startedAt == null || this.last[0].lab.startedAt === before) return false;
-      for (const m of this.mechanics()) send({ type: 'lab:toggle', mechanic: m, on: true });
+    // Zahájit: only from "not started" (Vynulovat first to play again).
+    // If no mechanic is switched on yet, all of them are.
+    this.begin = () => {
+      if (this.last?.[0].lab?.startedAt != null) return;
+      if (!Object.values(this.last?.[0].lab?.enabled ?? {}).some(Boolean)) {
+        for (const m of this.mechanics()) send({ type: 'lab:toggle', mechanic: m, on: true });
+      }
       this.seen.clear(); this.saveSeen();
+      send({ type: 'lab:start' });
       this.requestGps?.();   // inside the tap, so Chrome shows its location question
-      $('labintro').close();
-      return true;
+      $('labintro').close(); $('menu').close();
     };
-    $('labGo').addEventListener('click', () => begin({ type: 'lab:start' }));
-    $('labStartCode').addEventListener('submit', (e) => {
-      e.preventDefault();
-      if (!begin({ type: 'lab:startCode', code: $('labStartCodeIn').value })) $('labStartCodeMsg').textContent = '✗ Špatný kód.';
-    });
+    $('labGo').addEventListener('click', () => this.begin());
 
     // --- Code entry ---
     $('labCodeBtn').addEventListener('click', () => { $('labcodeMsg').textContent = ''; $('labcodeDlg').showModal(); $('labcodeIn').focus(); });
@@ -132,7 +128,8 @@ export class LabUI {
       <section id="labmenu">
         <h3>Hra</h3>
         <p id="labState" class="small"></p>
-        <div class="row"><button id="labStart">Spustit</button><button id="labPause">Pauza</button><button id="labEnd">Ukončit</button></div>
+        <div class="row"><button id="labStart">▶ Zahájit</button><button id="labPause">Pauza</button><button id="labEnd">Ukončit</button></div>
+        <button id="labReset">Vynulovat (zpět před začátek)</button>
         <h3>Mechaniky <span class="small">zapnout · ⚙ nastavit</span></h3>
         <div id="labMechs"></div>
         <h3>Testování</h3>
@@ -142,9 +139,20 @@ export class LabUI {
     $('labPause').addEventListener('click', () => send({ type: this.last?.[1].lab.status === 'paused' ? 'lab:resume' : 'lab:pause' }));
     $('labEnd').addEventListener('click', () => send({ type: 'lab:end' }));
     $('labBeaconMove').addEventListener('click', () => { send({ type: 'lab:beaconMove' }); $('menu').close(); });
-    $('labStart').addEventListener('click', () => {
+    $('labStart').addEventListener('click', () => this.begin());
+    // Two taps, so it can't happen by accident
+    const reset = $('labReset');
+    reset.addEventListener('click', () => {
+      if (!reset.classList.contains('armed')) {
+        reset.classList.add('armed'); reset.textContent = 'Opravdu vynulovat? Klepni znovu';
+        setTimeout(() => { reset.classList.remove('armed'); reset.textContent = 'Vynulovat (zpět před začátek)'; }, 4000);
+        return;
+      }
+      reset.classList.remove('armed'); reset.textContent = 'Vynulovat (zpět před začátek)';
       this.seen.clear(); this.saveSeen();
-      send({ type: 'lab:start' }); $('menu').close();
+      localStorage.removeItem(`geogame:${this.game.id}:labend`);
+      localStorage.removeItem(`geogame:${this.game.id}:dismissed`);
+      send({ type: 'lab:reset' }); $('menu').close();
     });
     $('labmenu').addEventListener('change', (e) => {
       if (e.target.dataset.m) send({ type: 'lab:toggle', mechanic: e.target.dataset.m, on: e.target.checked });
@@ -215,7 +223,8 @@ export class LabUI {
     const ST = { idle: 'Hra neběží.', running: 'Hra běží.', paused: 'Hra je pozastavená (čas stojí).', ended: 'Hra skončila.' };
     $('labState').textContent = (L.waitingMs ? `Hra začne v ${clock(now + L.waitingMs)} (za ${dur(L.waitingMs)}).` : ST[L.status])
       + (L.started && !L.waitingMs ? ` Herní čas ${dur(L.elapsedMs)}.` : '') + (L.seed ? ` Herní klíč: ${L.seed}.` : '');
-    $('labStart').textContent = L.started ? 'Znovu od začátku' : 'Spustit';
+    $('labStart').disabled = L.started;
+    $('labReset').disabled = !L.started;
     $('labPause').textContent = L.status === 'paused' ? 'Pokračovat' : 'Pauza';
     $('labPause').disabled = !(L.status === 'running' || L.status === 'paused');
     $('labEnd').disabled = !(L.status === 'running' || L.status === 'paused');
@@ -242,7 +251,7 @@ export class LabUI {
       if (L.beacon?.movesInMs != null) next.push(`✦ přesun za ${dur(L.beacon.movesInMs)}`);
       if (L.end && L.end.inMs > 0) next.push(`konec za ${dur(L.end.inMs)}`);
     }
-    $('hudNext').innerHTML = `<span class="ver">LAB ${esc(document.body.dataset.ver ?? '')}</span>${next.length ? ' · ' + next.join(' · ') : !L.started ? ' · klepni na ? a spusť hru' : ''}`;
+    $('hudNext').innerHTML = `<span class="ver">LAB ${esc(document.body.dataset.ver ?? '')}</span>${next.length ? ' · ' + next.join(' · ') : !L.started ? ' · hru zahájíš v ⋯' : ''}`;
     if (!L.started && !this.introShown) { this.introShown = true; $('labintro').showModal(); }
 
     // Zone bar over the map: where you are + warnings from mechanics

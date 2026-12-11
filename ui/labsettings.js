@@ -39,13 +39,11 @@ registerSection({
   html: ({ L }) => `
     ${field('s_seed', 'Herní klíč (seed)', L.seed ?? L.beacon?.seed ?? '', 'všechna náhoda ve hře (místa majáku, pořadí zón…). Stejný klíč = stejná hra na všech telefonech. Prázdné = při každém startu jiná.')}
     ${field('s_startAt', 'Začátek hry v', L.startAt ?? '', 'např. 19:00 – herní hodiny všech telefonů se rozběhnou ve stejnou chvíli (podle hodin v telefonu). Prázdné = při stisku Spustit.')}
-    ${field('s_start', 'Startovní kód', '', L.startCode ? 'nastavený – napiš nový pro změnu' : 'zatím není')}
     ${field('s_endAt', 'Konec hry', L.end?.at, AT)}
     ${field('s_endPlace', 'Místo srazu', L.end?.place)}
     ${field('s_endText', 'Zpráva na konci', L.end?.text)}`,
   collect: ({ L }) => ({ lab: {
     seed: v('s_seed').trim(), startAt: v('s_startAt').trim(),
-    startCode: v('s_start').trim() ? hashCode(v('s_start')) : L.startCode,
     end: clean({ at: parseAt(v('s_endAt')), place: v('s_endPlace').trim(), text: v('s_endText').trim() }),
   } }),
 });

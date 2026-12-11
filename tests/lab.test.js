@@ -68,11 +68,17 @@ test('clock: relative and fixed times, start code', async () => {
   assert.equal(resolveAt('00:15', null, day), day + (24 * 60 + 15) * 60000, 'after midnight');
 
   const g = loadGame(JSON.parse(readFileSync(new URL('./fixture-game.json', import.meta.url))));
-  loadLab(g, { startCode: hashCode('NOC'), end: { at: '+30' }, messages: [{ at: '+1', text: 'a' }] }, { dayStartMs: day });
+  loadLab(g, { end: { at: '+30' }, messages: [{ at: '+1', text: 'a' }] }, { dayStartMs: day });
   let s = reduce(initialState(g), { type: 'lab:toggle', mechanic: 'messages', on: true, t: 0 }, g);
-  s = reduce(s, { type: 'lab:startCode', code: 'spatne', t: 0 }, g);
+  s = reduce(s, { type: 'lab:start', t: 1000 }, g);
+  s = reduce(s, { type: 'investigate', pointId: g.points[0].id, t: 2000 }, g);
+  s = { ...s, trail: [[0, 0], [5, 5]] };
+  // Vynulovat: back to "not started", progress gone, switches kept
+  s = reduce(s, { type: 'lab:reset', t: 3000 }, g);
   assert.equal(s.lab.startedAt, null);
-  s = reduce(s, { type: 'lab:startCode', code: 'noc', t: 5000 }, g);
+  assert.equal(s.lab.enabled.messages, true);
+  assert.deepEqual(s.investigations, {}); assert.deepEqual(s.trail, []);
+  s = reduce(s, { type: 'lab:start', t: 5000 }, g);
   assert.equal(s.lab.startedAt, 5000);
   let v = view(s, g, 5000 + 60000);
   assert.equal(v.lab.messages.length, 1);

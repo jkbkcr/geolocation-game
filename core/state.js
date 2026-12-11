@@ -4,7 +4,7 @@
 import { toLocal, signedDistance } from './geo.js';
 import { initialFence, updateFence } from './geofence.js';
 import { canInvestigate } from './rules.js';
-import { reduceLab } from './lab.js';
+import { reduceLab, initialLab } from './lab.js';
 
 export const TRAIL_MAX = 2000;     // points kept
 export const TRAIL_MIN_STEP = 3;   // metres between stored trail points
@@ -36,7 +36,11 @@ export function reduce(state, action, game) {
       return { ...state, position: null, trail: [], recent: [], zones: fresh.zones, points: fresh.points };
     }
     case 'reset': return initialState(game);
-    case 'tick': case 'lab:toggle': case 'lab:start': case 'lab:code': case 'lab:note': case 'lab:noteDelete': case 'lab:startCode': case 'lab:pause': case 'lab:resume': case 'lab:end': case 'lab:beaconMove':
+    // Lab "Vynulovat": back to before the start (time, points, clues, trail),
+    // keeps where you stand and which mechanics are switched on.
+    case 'lab:reset':
+      return { ...initialState(game), position: state.position, recent: state.recent, zones: state.zones, lab: initialLab(state.lab?.enabled) };
+    case 'tick': case 'lab:toggle': case 'lab:start': case 'lab:code': case 'lab:note': case 'lab:noteDelete': case 'lab:pause': case 'lab:resume': case 'lab:end': case 'lab:beaconMove':
       return reduceLab(state, action, game);
     default: return state;
   }
