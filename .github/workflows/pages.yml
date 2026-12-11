@@ -2,21 +2,32 @@
 #   main branch -> https://jkbkcr.github.io/geolocation-game/
 #   lab branch  -> https://jkbkcr.github.io/geolocation-game/lab/   (test version)
 # Needs: Settings › Pages › Build and deployment › Source = "GitHub Actions".
+# GitHub only lets main deploy, so a push to lab just re-runs this on main.
 name: Publish to GitHub Pages
 on:
   push:
     branches: [main, lab]
   workflow_dispatch:
-permissions:
-  contents: read
-  pages: write
-  id-token: write
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  deploy:
+  rerun-on-main:
+    if: github.ref == 'refs/heads/lab'
     runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
