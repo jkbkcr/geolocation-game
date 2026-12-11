@@ -5,6 +5,7 @@
 //   node tools/fetch-basemap.mjs                 # download via Overpass API
 //   node tools/fetch-basemap.mjs --input osm.json  # convert a saved Overpass response
 //   node tools/fetch-basemap.mjs --half 600        # area: origin ± 600 m (default 450)
+//   node tools/fetch-basemap.mjs --query           # print the Overpass query (e.g. for curl behind a proxy)
 //
 // Data © OpenStreetMap contributors, ODbL. The app shows this attribution.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -31,6 +32,8 @@ const query = `[out:json][timeout:60];
   way["natural"="wood"](${bb});
 );
 out geom;`;
+
+if (args.includes('--query')) { console.log(query); process.exit(0); }
 
 let osm;
 if (arg('--input')) {

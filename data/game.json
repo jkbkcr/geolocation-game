@@ -1,9 +1,9 @@
 {
   "id": "hd-night-mvp",
-  "_note": "PLACEHOLDER DATA. Origin is a guess for Mirove namesti, Horazdovice. Replace zones, points and texts with real ones walked on site.",
+  "_note": "PLACEHOLDER DATA. Origin = centre of Mírové náměstí per OpenStreetMap. Zones, points and texts are made up: replace with real ones walked on site.",
   "origin": {
-    "lat": 49.32066,
-    "lon": 13.70105
+    "lat": 49.321,
+    "lon": 13.7004
   },
   "settings": {
     "revealDelaySec": 10
@@ -15,20 +15,20 @@
       "color": "#3a5f8a",
       "polygon": [
         [
-          49.320345,
-          13.700084
+          49.320685,
+          13.699434
         ],
         [
-          49.320345,
-          13.702016
+          49.320685,
+          13.701366
         ],
         [
-          49.320975,
-          13.702016
+          49.321315,
+          13.701366
         ],
         [
-          49.320975,
-          13.700084
+          49.321315,
+          13.699434
         ]
       ]
     },
@@ -37,8 +37,8 @@
       "name": "Severní ulice",
       "color": "#5a7a3a",
       "center": [
-        49.321919,
-        13.70105
+        49.322259,
+        13.7004
       ],
       "radius": 40
     },
@@ -47,8 +47,8 @@
       "name": "Východ",
       "color": "#7a4a6a",
       "center": [
-        49.32048,
-        13.703395
+        49.32082,
+        13.702745
       ],
       "radius": 45
     }
@@ -58,8 +58,8 @@
       "id": "p1",
       "title": "Kašna",
       "at": [
-        49.320705,
-        13.700705
+        49.321045,
+        13.700055
       ],
       "radius": 25,
       "text": "Placeholder: Pod kašnou je vyryté číslo 7."
@@ -68,8 +68,8 @@
       "id": "p2",
       "title": "Brána",
       "at": [
-        49.322009,
-        13.70105
+        49.322349,
+        13.7004
       ],
       "radius": 25,
       "text": "Placeholder: Hledej znamení u staré brány."
@@ -78,8 +78,8 @@
       "id": "p3",
       "title": "Zahrada",
       "at": [
-        49.320435,
-        13.703464
+        49.320775,
+        13.702814
       ],
       "radius": 30,
       "text": "Placeholder: Druhá indicie je ukryta tady."
@@ -88,8 +88,8 @@
       "id": "p4",
       "title": "Roh",
       "at": [
-        49.319851,
-        13.699532
+        49.320191,
+        13.698882
       ],
       "radius": 25,
       "text": "Placeholder: Poslední stopa vede zpět na náměstí."
@@ -98,40 +98,40 @@
   "sim": {
     "route": [
       [
-        49.32012,
-        13.701878
+        49.32046,
+        13.701228
       ],
       [
-        49.320705,
-        13.700705
+        49.321045,
+        13.700055
       ],
       [
-        49.3212,
-        13.700636
+        49.32154,
+        13.699986
       ],
       [
-        49.322009,
-        13.70105
+        49.322349,
+        13.7004
       ],
       [
-        49.321469,
-        13.701878
+        49.321809,
+        13.701228
       ],
       [
-        49.320435,
-        13.703464
+        49.320775,
+        13.702814
       ],
       [
-        49.32012,
-        13.701878
+        49.32046,
+        13.701228
       ],
       [
-        49.319851,
-        13.699532
+        49.320191,
+        13.698882
       ],
       [
-        49.3203,
-        13.70105
+        49.32064,
+        13.7004
       ]
     ],
     "speedMps": 1.4,
