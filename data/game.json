@@ -1,0 +1,140 @@
+{
+  "id": "hd-night-mvp",
+  "_note": "PLACEHOLDER DATA. Origin is a guess for Mirove namesti, Horazdovice. Replace zones, points and texts with real ones walked on site.",
+  "origin": {
+    "lat": 49.32066,
+    "lon": 13.70105
+  },
+  "settings": {
+    "revealDelaySec": 10
+  },
+  "zones": [
+    {
+      "id": "square",
+      "name": "Náměstí",
+      "color": "#3a5f8a",
+      "polygon": [
+        [
+          49.320345,
+          13.700084
+        ],
+        [
+          49.320345,
+          13.702016
+        ],
+        [
+          49.320975,
+          13.702016
+        ],
+        [
+          49.320975,
+          13.700084
+        ]
+      ]
+    },
+    {
+      "id": "north",
+      "name": "Severní ulice",
+      "color": "#5a7a3a",
+      "center": [
+        49.321919,
+        13.70105
+      ],
+      "radius": 40
+    },
+    {
+      "id": "east",
+      "name": "Východ",
+      "color": "#7a4a6a",
+      "center": [
+        49.32048,
+        13.703395
+      ],
+      "radius": 45
+    }
+  ],
+  "points": [
+    {
+      "id": "p1",
+      "title": "Kašna",
+      "at": [
+        49.320705,
+        13.700705
+      ],
+      "radius": 25,
+      "text": "Placeholder: Pod kašnou je vyryté číslo 7."
+    },
+    {
+      "id": "p2",
+      "title": "Brána",
+      "at": [
+        49.322009,
+        13.70105
+      ],
+      "radius": 25,
+      "text": "Placeholder: Hledej znamení u staré brány."
+    },
+    {
+      "id": "p3",
+      "title": "Zahrada",
+      "at": [
+        49.320435,
+        13.703464
+      ],
+      "radius": 30,
+      "text": "Placeholder: Druhá indicie je ukryta tady."
+    },
+    {
+      "id": "p4",
+      "title": "Roh",
+      "at": [
+        49.319851,
+        13.699532
+      ],
+      "radius": 25,
+      "text": "Placeholder: Poslední stopa vede zpět na náměstí."
+    }
+  ],
+  "sim": {
+    "route": [
+      [
+        49.32066,
+        13.70105
+      ],
+      [
+        49.320705,
+        13.700705
+      ],
+      [
+        49.3212,
+        13.700636
+      ],
+      [
+        49.322009,
+        13.70105
+      ],
+      [
+        49.321469,
+        13.701878
+      ],
+      [
+        49.320435,
+        13.703464
+      ],
+      [
+        49.32012,
+        13.701878
+      ],
+      [
+        49.319851,
+        13.699532
+      ],
+      [
+        49.32066,
+        13.70105
+      ]
+    ],
+    "speedMps": 1.4,
+    "noiseM": 6
+  }
+}

@@ -1,0 +1,77 @@
+// Game state and the single reducer every change goes through.
+// Pure: no Date.now(), no storage. Time comes in on the action (`action.t`, ms).
+// The same reducer will run on the server in the multiplayer version.
+import { toLocal, signedDistance } from './geo.js';
+import { initialFence, updateFence } from './geofence.js';
+import { canInvestigate } from './rules.js';
+
+export const TRAIL_MAX = 2000;     // points kept
+export const TRAIL_MIN_STEP = 3;   // metres between stored trail points
+
+export function initialState(game) {
+  const fences = (list) => Object.fromEntries(list.map((x) => [x.id, initialFence()]));
+  return {
+    gameId: game.id,
+    position: null,               // { x, y, accuracy, t }
+    trail: [],                    // [[x, y], ...]
+    zones: fences(game.zones),
+    points: fences(game.points),
+    investigations: {},           // id -> { startedAt, revealAt }
+    log: [],                      // [{ t, type, id }]
+  };
+}
+
+export function reduce(state, action, game) {
+  switch (action.type) {
+    case 'position': return onPosition(state, action, game);
+    case 'investigate': return onInvestigate(state, action, game);
+    case 'clearTrail': return { ...state, trail: [] };
+    case 'reset': return initialState(game);
+    default: return state;
+  }
+}
+
+function onPosition(state, { fix, t }, game) {
+  const p = toLocal(game.origin, fix.lat, fix.lon);
+  const position = { x: p.x, y: p.y, accuracy: fix.accuracy, t };
+
+  let trail = state.trail;
+  const last = trail[trail.length - 1];
+  if (!last || Math.hypot(p.x - last[0], p.y - last[1]) >= TRAIL_MIN_STEP) {
+    trail = [...trail, [round(p.x), round(p.y)]];
+    if (trail.length > TRAIL_MAX) trail = trail.slice(trail.length - TRAIL_MAX);
+  }
+
+  const log = [...state.log];
+  const step = (list, prev, kind) => {
+    const next = {};
+    for (const item of list) {
+      const f = updateFence(prev[item.id] ?? initialFence(), signedDistance(p, item.shape), fix.accuracy, item.fence);
+      if (f.inside !== prev[item.id]?.inside) log.push({ t, type: `${kind}:${f.inside ? 'enter' : 'exit'}`, id: item.id });
+      next[item.id] = f;
+    }
+    return next;
+  };
+
+  return {
+    ...state,
+    position,
+    trail,
+    zones: step(game.zones, state.zones, 'zone'),
+    points: step(game.points, state.points, 'point'),
+    log: log.slice(-200),
+  };
+}
+
+function onInvestigate(state, { pointId, t }, game) {
+  if (!canInvestigate(state, game, pointId)) return state;
+  const point = game.points.find((p) => p.id === pointId);
+  const delay = (point.revealDelaySec ?? game.settings.revealDelaySec) * 1000;
+  return {
+    ...state,
+    investigations: { ...state.investigations, [pointId]: { startedAt: t, revealAt: t + delay } },
+    log: [...state.log, { t, type: 'investigate', id: pointId }].slice(-200),
+  };
+}
+
+const round = (v) => Math.round(v * 10) / 10;
