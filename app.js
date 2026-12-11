@@ -1,0 +1,76 @@
+// Wires everything together. The only file that knows about all layers.
+import { loadGame } from './core/game.js';
+import { view } from './core/rules.js';
+import { LocalTransport } from './transport/local.js';
+import { GeolocationProvider } from './location/gps.js';
+import { SimulatedWalker } from './location/simulated.js';
+import { MapView } from './ui/canvas.js';
+import { Panel } from './ui/panel.js';
+
+const params = new URLSearchParams(location.search);
+const SIM = params.has('sim');
+
+async function main() {
+  const data = await (await fetch('data/game.json')).json();
+  const game = loadGame(data);
+  const transport = new LocalTransport(game);
+
+  const map = new MapView(document.getElementById('map'), game);
+  const panel = new Panel(game, {
+    onInvestigate: (pointId) => transport.sendAction({ type: 'investigate', pointId }),
+    onReset: () => transport.sendAction({ type: 'reset' }),
+    onClearTrail: () => transport.sendAction({ type: 'clearTrail' }),
+  });
+
+  const render = () => {
+    const s = transport.getState();
+    const v = view(s, game, Date.now());
+    map.update(s, v);
+    panel.update(s, v);
+  };
+  transport.onState(render);
+  // Countdown ticks without new state
+  setInterval(() => { if (view(transport.getState(), game, Date.now()).focus?.status === 'pending') render(); }, 500);
+
+  // Map controls
+  const followBtn = document.getElementById('follow');
+  map.onFollowChange = (on) => followBtn.classList.toggle('on', on);
+  followBtn.addEventListener('click', () => map.setFollow(true));
+  document.getElementById('zin').addEventListener('click', () => map.zoom(1.4));
+  document.getElementById('zout').addEventListener('click', () => map.zoom(1 / 1.4));
+
+  // Location
+  // ?sim walks the route in data/game.json; ?sim&speed=5 walks 5x faster
+  const speed = Number(params.get('speed')) || 1;
+  const provider = SIM
+    ? new SimulatedWalker({ origin: game.origin, ...data.sim, speedMps: (data.sim?.speedMps ?? 1.4) * speed })
+    : new GeolocationProvider();
+  if (SIM) map.onTap = (x, y) => provider.goTo(x, y);   // tap the map to walk there
+  panel.setSource(provider.name);
+  provider.start(
+    (fix) => { panel.setSource(provider.name); transport.sendAction({ type: 'position', fix }); },
+    (err) => panel.setSource('GPS!', gpsError(err)),
+  );
+
+  // Save on hide (Android may kill the tab in the background)
+  addEventListener('visibilitychange', () => { if (document.hidden) transport.flush(); else keepAwake(); });
+  addEventListener('pagehide', () => transport.flush());
+  addEventListener('pointerdown', keepAwake, { once: true });
+
+  document.getElementById('ver').textContent = `Hra: ${game.id}${SIM ? ' · simulace' : ''}`;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// Keep the screen on while playing (Android Chrome supports this).
+let wakeLock = null;
+async function keepAwake() {
+  try { if (!wakeLock && 'wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch {}
+}
+
+function gpsError(err) {
+  if (err?.code === 1) return 'Povol přístup k poloze v nastavení prohlížeče.';
+  if (err?.code === 3) return 'GPS neodpovídá, zkus vyjít na otevřené místo.';
+  return 'Poloha není dostupná.';
+}
+
+main().catch((e) => { document.getElementById('hint').textContent = `Chyba: ${e.message}`; console.error(e); });

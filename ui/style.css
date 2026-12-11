@@ -1,0 +1,49 @@
+/* Night UI: black background, dim low-contrast text, no bright surfaces. */
+:root {
+  --bg: #000;
+  --fg: #8c8c8c;
+  --dim: #4a4a4a;
+  --panel: #0b0b0b;
+  --line: #1c1c1c;
+  --accent: #6f8f6f;
+  --accent-fg: #0a0a0a;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+  font: 15px/1.35 system-ui, sans-serif; overflow: hidden; overscroll-behavior: none; user-select: none; }
+body { display: flex; flex-direction: column; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+/* Red mode: keeps night vision; applies to everything incl. canvas */
+body.red { filter: sepia(1) saturate(6) hue-rotate(-50deg) brightness(0.7); }
+
+#status { display: flex; gap: 12px; padding: 6px 10px; font-size: 13px; color: var(--dim); border-bottom: 1px solid var(--line); }
+#status #zone { flex: 1; text-align: center; color: var(--fg); }
+#status .warn { color: #8a5a3a; }
+
+#map { flex: 1; width: 100%; min-height: 0; display: block; touch-action: none; }
+
+#mapctl { position: fixed; right: 10px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px; }
+#mapctl button { width: 44px; height: 44px; font-size: 20px; }
+#mapctl button.on { color: var(--accent); border-color: var(--accent); }
+
+#panel { background: var(--panel); border-top: 1px solid var(--line); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+#hint { font-size: 13px; color: var(--dim); text-align: center; min-height: 1.2em; }
+
+button { background: #111; color: var(--fg); border: 1px solid #222; border-radius: 10px; padding: 10px 12px; font: inherit; }
+button:disabled { color: #333; border-color: #161616; }
+#investigate { font-size: 20px; padding: 16px; }
+#investigate:not(:disabled) { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+#investigate.pending { background: #1a1f1a; color: var(--accent); }
+
+#reveal { background: #0f130f; border: 1px solid #243024; border-radius: 10px; padding: 12px; color: #9aa89a; max-height: 30vh; overflow: auto; user-select: text; }
+#reveal h3 { margin: 0 0 6px; font-size: 15px; color: var(--accent); }
+
+#tools { display: flex; gap: 8px; }
+#tools button { flex: 1; font-size: 13px; padding: 8px; }
+
+dialog { background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 12px; width: min(92vw, 480px); max-height: 80vh; }
+dialog::backdrop { background: rgba(0,0,0,.8); }
+dialog h2 { font-size: 16px; margin: 0 0 10px; }
+dialog button { display: block; width: 100%; margin-top: 8px; }
+#clueList li { margin-bottom: 10px; user-select: text; }
+#clueList b { color: var(--accent); }
+#reset.armed { color: #b06050; border-color: #b06050; }

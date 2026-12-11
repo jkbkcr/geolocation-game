@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <title>Noční hra</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="ui/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="ui/icons/icon-192.png">
+  <link rel="stylesheet" href="ui/style.css">
+</head>
+<body>
+  <header id="status">
+    <span id="src">…</span>
+    <span id="acc">–</span>
+    <span id="zone">mimo zóny</span>
+    <span id="count">0/0</span>
+  </header>
+
+  <canvas id="map"></canvas>
+
+  <div id="mapctl">
+    <button id="zin" aria-label="Přiblížit">+</button>
+    <button id="zout" aria-label="Oddálit">−</button>
+    <button id="follow" aria-label="Sledovat polohu" class="on">◎</button>
+  </div>
+
+  <footer id="panel">
+    <div id="hint">Hledej místo k prozkoumání…</div>
+    <button id="investigate" disabled>Prozkoumat</button>
+    <div id="reveal" hidden></div>
+    <div id="tools">
+      <button id="cluesBtn">Indicie</button>
+      <button id="redBtn">Červený režim</button>
+      <button id="menuBtn">⋯</button>
+    </div>
+  </footer>
+
+  <dialog id="clues"><h2>Nalezené indicie</h2><ol id="clueList"></ol><button data-close>Zavřít</button></dialog>
+  <dialog id="menu">
+    <h2>Nastavení</h2>
+    <p id="ver"></p>
+    <button id="clearTrail">Smazat stopu</button>
+    <button id="reset">Smazat veškerý postup</button>
+    <button data-close>Zavřít</button>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
