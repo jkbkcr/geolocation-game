@@ -37,10 +37,13 @@ export class Panel {
     });
   }
 
-  setSource(name, error) {
-    $('src').textContent = name;
-    $('src').className = error ? 'warn' : '';
-    if (error) $('hint').textContent = error;
+  // Location source in the status bar. `waiting`: no fix from this source yet.
+  setSource(name, { error = null, waiting = false } = {}) {
+    this.gpsError = error;
+    this.gpsWaiting = waiting;
+    $('src').textContent = error ? `${name}!` : waiting ? `${name}…` : name;
+    $('src').className = error || waiting ? 'warn' : '';
+    this.last && this.update(...this.last);
   }
 
   update(state, view) {
@@ -57,6 +60,7 @@ export class Panel {
 
     const btn = $('investigate'), hint = $('hint'), reveal = $('reveal');
     const f = view.focus;
+    if (this.gpsError || this.gpsWaiting) acc.textContent = '–';
     this.focusId = f?.id ?? null;
     btn.classList.remove('pending');
     if (!f) {
@@ -84,6 +88,9 @@ export class Panel {
       reveal.innerHTML = `<button class="close" aria-label="Zavřít">✕</button><h3>${esc(clue.title)}</h3>${esc(clue.text)}`;
       reveal.hidden = false;
     }
+
+    if (this.gpsError) hint.textContent = this.gpsError;
+    else if (this.gpsWaiting && !f) hint.textContent = 'Čekám na polohu z GPS…';
 
     $('clueList').innerHTML = view.found.length
       ? view.found.map((c) => `<li><b>${esc(c.title)}</b><br>${esc(c.text)}</li>`).join('')

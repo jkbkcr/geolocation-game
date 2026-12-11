@@ -98,3 +98,13 @@ test('10 m clue: noisy fixes around the spot unlock and do not flicker', () => {
   for (let i = 0; i < 6; i++) s = reduce(s, { type: 'position', fix: fixAt(0, 5, 8), t: 70000 + i * 1000 }, game);
   assert.equal(s.points.p1.inside, false);
 });
+
+test('resetPosition forgets position and fences but keeps progress', () => {
+  let s = initialState(game);
+  for (let i = 0; i < 4; i++) s = reduce(s, { type: 'position', fix: fixAt(-25, 5), t: i * 1000 }, game);
+  s = reduce(s, { type: 'investigate', pointId: 'p1', t: 5000 }, game);
+  s = reduce(s, { type: 'resetPosition', t: 6000 }, game);
+  assert.equal(s.position, null);
+  assert.equal(s.points.p1.inside, false);
+  assert.ok(s.investigations.p1);
+});

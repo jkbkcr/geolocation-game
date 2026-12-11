@@ -47,11 +47,18 @@ async function main() {
     ? new SimulatedWalker({ origin: game.origin, ...data.sim, speedMps: (data.sim?.speedMps ?? 1.4) * speed })
     : new GeolocationProvider();
   if (SIM) map.onTap = (x, y) => provider.goTo(x, y);   // tap the map to walk there
-  panel.setSource(provider.name);
-  provider.start(
+  // A new location source (GPS <-> simulation) must not show the old position.
+  if (localStorage.getItem('geogame:source') !== provider.name) {
+    transport.sendAction({ type: 'resetPosition' });
+    localStorage.setItem('geogame:source', provider.name);
+  }
+  panel.setSource(provider.name, { waiting: true });
+  const startProvider = () => provider.start(
     (fix) => { panel.setSource(provider.name); transport.sendAction({ type: 'position', fix }); },
-    (err) => panel.setSource('GPS!', gpsError(err)),
+    (err) => panel.setSource(provider.name, { error: gpsError(err) }),
   );
+  startProvider();
+  setupLocationMenu(provider, startProvider, panel);
 
   // Save on hide (Android may kill the tab in the background)
   addEventListener('visibilitychange', () => { if (document.hidden) transport.flush(); else keepAwake(); });
@@ -97,8 +104,28 @@ async function keepAwake() {
   try { if (!wakeLock && 'wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch {}
 }
 
+// ⋯ menu › Poloha: switch GPS/simulation (reloads with or without ?sim),
+// show the browser's permission state, and ask for location on a tap.
+function setupLocationMenu(provider, startProvider, panel) {
+  const $ = (id) => document.getElementById(id);
+  const go = (sim) => { const p = new URLSearchParams(location.search); sim ? p.set('sim', '') : p.delete('sim'); p.delete('speed'); const q = p.toString().replace(/=(&|$)/g, '$1'); location.href = location.pathname + (q ? `?${q}` : ''); };
+  $('useGps').addEventListener('click', () => go(false));
+  $('useSim').addEventListener('click', () => go(true));
+  $('useGps').hidden = !SIM; $('useSim').hidden = SIM; $('askGps').hidden = SIM;
+  const show = async () => {
+    let perm = '';
+    try { perm = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch {}
+    const P = { granted: 'povolena', denied: 'ZAKÁZÁNA – povol ji v Chrome: ⋮ › Nastavení › Nastavení webu › Poloha', prompt: 'zatím nepovolena (Chrome se zeptá)' };
+    $('locstate').textContent = SIM ? 'Teď: simulace (falešná poloha).' : `Teď: skutečné GPS. Oprávnění: ${P[perm] ?? (perm || 'neznámé')}.`;
+  };
+  $('menuBtn').addEventListener('click', show);
+  $('askGps').addEventListener('click', () => {
+    navigator.geolocation?.getCurrentPosition(() => { provider.stop(); startProvider(); show(); }, (err) => { panel.setSource(provider.name, { error: gpsError(err) }); show(); }, { enableHighAccuracy: true, timeout: 20000 });
+  });
+}
+
 function gpsError(err) {
-  if (err?.code === 1) return 'Povol přístup k poloze v nastavení prohlížeče.';
+  if (err?.code === 1) return 'Přístup k poloze je zakázaný. ⋯ › Poloha › Požádat o přístup, nebo povol v nastavení Chrome.';
   if (err?.code === 3) return 'GPS neodpovídá, zkus vyjít na otevřené místo.';
   return 'Poloha není dostupná.';
 }

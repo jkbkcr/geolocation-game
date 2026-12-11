@@ -49,3 +49,7 @@ dialog button { display: block; width: 100%; margin-top: 8px; }
 #clueList li { margin-bottom: 10px; user-select: text; }
 #clueList b { color: var(--accent); }
 #reset.armed { color: #b06050; border-color: #b06050; }
+#locmenu { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; }
+#locmenu h3 { margin: 0 0 4px; font-size: 14px; }
+#locmenu p { margin: 0 0 4px; font-size: 13px; }
+#locmenu button[hidden] { display: none; }
