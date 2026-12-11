@@ -70,3 +70,12 @@ test('trail thins points closer than 3 m and state is JSON-serialisable', () => 
   assert.ok(s.trail.length <= 4);
   assert.deepEqual(JSON.parse(JSON.stringify(s)), s);
 });
+
+test('hint areas contain the whole unlock radius but are off-centre', () => {
+  for (const p of game.points) {
+    const a = p.hintArea;
+    const off = Math.hypot(a.center.x - p.shape.center.x, a.center.y - p.shape.center.y);
+    assert.ok(off + p.shape.radius <= a.radius, `${p.id} fully inside`);
+    assert.ok(off > 5, `${p.id} shifted (${off.toFixed(1)} m)`);
+  }
+});

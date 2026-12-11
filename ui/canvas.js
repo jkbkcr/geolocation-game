@@ -15,6 +15,7 @@ export class MapView {
     this.view = null;
     this.onTap = null;         // (x, y) in metres
     this.onFollowChange = null;
+    this.basemap = null;
     this.resize();
     addEventListener('resize', () => this.resize());
     this.bindGestures();
@@ -81,21 +82,67 @@ export class MapView {
     const { ctx, w, h } = this;
     if (!w) return;
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+    this.drawBasemap();
     this.drawGrid();
     const active = new Set(this.view?.activeZones ?? []);
     for (const z of this.game.zones) this.drawZone(z, active.has(z.id));
+    this.drawAttribution();
     if (!this.state) return;
+    this.drawHints();
     this.drawTrail();
     this.drawFound();
     this.drawPosition();
     this.drawScale();
   }
 
+  setBasemap(b) { this.basemap = b; this.draw(); }
+
+  // Dim OpenStreetMap layer: just enough to recognise streets at night.
+  drawBasemap() {
+    const b = this.basemap;
+    if (!b) return;
+    const { ctx } = this;
+    const poly = (pts, close) => {
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i += 2) {
+        const [x, y] = this.toScreen({ x: pts[i], y: pts[i + 1] });
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      if (close) ctx.closePath();
+    };
+    ctx.save();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.fillStyle = '#07100a'; for (const p of b.green) { poly(p, true); ctx.fill(); }
+    ctx.fillStyle = '#08111c'; for (const p of b.water) { poly(p, true); ctx.fill(); }
+    ctx.strokeStyle = '#0d1a2a';
+    for (const w of b.waterways) { ctx.lineWidth = Math.max(1, (w.k === 'river' ? 12 : 3) * this.scale); poly(w.p); ctx.stroke(); }
+    if (this.scale > 0.6) {
+      ctx.fillStyle = '#101010'; ctx.strokeStyle = '#181818'; ctx.lineWidth = 1;
+      for (const p of b.buildings) { poly(p, true); ctx.fill(); ctx.stroke(); }
+    }
+    const W = { major: 9, minor: 6, service: 3.5, path: 2 };
+    const C = { major: '#262626', minor: '#1f1f1f', service: '#1a1a1a', path: '#191919' };
+    for (const k of ['path', 'service', 'minor', 'major']) {
+      ctx.strokeStyle = C[k]; ctx.lineWidth = Math.max(k === 'path' ? 0.7 : 1, W[k] * this.scale);
+      if (k === 'path') ctx.setLineDash([2, 3]);
+      for (const r of b.roads) if (r.k === k) { poly(r.p); ctx.stroke(); }
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+
+  drawAttribution() {
+    if (!this.basemap?.attribution) return;
+    const { ctx, w, h } = this;
+    ctx.fillStyle = '#333'; ctx.font = '10px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText(this.basemap.attribution, w - 6, h - 6);
+  }
+
   drawGrid() {
     const { ctx, w, h } = this;
     const step = this.scale < 0.8 ? 200 : 50;
     const tl = this.toWorld(0, 0), br = this.toWorld(w, h);
-    ctx.strokeStyle = '#0e0e0e'; ctx.lineWidth = 1; ctx.beginPath();
+    ctx.strokeStyle = this.basemap?.roads.length ? '#0a0a0a' : '#0e0e0e'; ctx.lineWidth = 1; ctx.beginPath();
     for (let x = Math.floor(tl.x / step) * step; x <= br.x; x += step) { const [sx] = this.toScreen({ x, y: 0 }); ctx.moveTo(sx, 0); ctx.lineTo(sx, h); }
     for (let y = Math.floor(br.y / step) * step; y <= tl.y; y += step) { const [, sy] = this.toScreen({ x: 0, y }); ctx.moveTo(0, sy); ctx.lineTo(w, sy); }
     ctx.stroke();
@@ -138,6 +185,24 @@ export class MapView {
     ctx.beginPath();
     t.forEach(([x, y], i) => { const [sx, sy] = this.toScreen({ x, y }); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
     ctx.stroke(); ctx.globalAlpha = 1;
+  }
+
+  // Dashed search areas for clues not yet found. The true point stays hidden.
+  drawHints() {
+    const { ctx } = this;
+    const found = new Set((this.view?.found ?? []).map((f) => f.id));
+    ctx.save();
+    ctx.setLineDash([6, 6]); ctx.lineWidth = 1.5; ctx.strokeStyle = '#8a7a4a'; ctx.fillStyle = '#8a7a4a';
+    for (const p of this.game.points) {
+      if (!p.hintArea || found.has(p.id)) continue;
+      this.shapePath(p.hintArea);
+      ctx.globalAlpha = 0.06; ctx.fill();
+      ctx.globalAlpha = 0.55; ctx.stroke();
+      const [x, y] = this.toScreen(p.hintArea.center);
+      ctx.globalAlpha = 0.6; ctx.font = '16px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('?', x, y);
+    }
+    ctx.restore();
   }
 
   drawFound() {
