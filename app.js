@@ -11,7 +11,7 @@ import { LabUI } from './ui/lab.js';
 
 const params = new URLSearchParams(location.search);
 const SIM = params.has('sim');
-const LAB = params.has('lab');   // test version with experimental mechanics
+const LAB = params.has('lab') || location.pathname.includes('/lab/');   // test version (?lab, or served at /lab/)
 
 async function main() {
   const data = await (await fetch('data/game.json')).json();
