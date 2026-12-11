@@ -42,6 +42,16 @@ Investigate: unlocks inside a point's hidden radius → press → countdown (`re
 Build it once with `node tools/fetch-basemap.mjs` (needs internet, Node 18+), commit it, bump `VERSION` in `sw.js`.
 Data © OpenStreetMap contributors (ODbL); the attribution is drawn on the map.
 
+## Importing zones and clues from QGIS
+
+Draw in QGIS in **WGS84 (EPSG:4326)**, export the layer as GeoJSON into `data/zones/`, then:
+
+```sh
+node tools/import-geojson.mjs data/zones/namesti.geojson --name "Náměstí"
+```
+
+Polygons become zones, points become clues. Optional attribute fields: `zone_id`, `name`, `color` (zones); `zone_id`, `name`, `text`, `radius` (clues). Re-importing a feature with the same id replaces it. Bump `VERSION` in `sw.js` afterwards.
+
 ## Clue search areas
 
 Each unfound clue shows a dashed circle (default 60 m, `settings.hintRadius`) that contains the whole unlock radius but is shifted off-centre, so the middle isn't the answer. Per point: `"hint": false` to hide it, or `"hint": {"radius": 80, "center": [lat, lon]}` to place it by hand.

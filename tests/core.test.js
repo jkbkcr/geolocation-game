@@ -50,7 +50,7 @@ test('investigate only unlocks inside the hidden radius, reveals after delay', (
   let v = view(s, game, t0 + 2000);
   assert.equal(v.focus.id, 'p1');
   assert.equal(v.focus.canInvestigate, true);
-  assert.ok(v.activeZones.includes('square'));
+  assert.ok(v.activeZones.includes('namesti'));
 
   s = reduce(s, { type: 'investigate', pointId: 'p1', t: t0 + 3000 }, game);
   v = view(s, game, t0 + 5000);
