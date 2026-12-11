@@ -278,7 +278,7 @@
         49.321006,
         13.700675
       ],
-      "radius": 5,
+      "radius": 8,
       "title": "Morový sloup",
       "text": "Morový sloup"
     },
@@ -288,7 +288,7 @@
         49.320771,
         13.699019
       ],
-      "radius": 5,
+      "radius": 8,
       "title": "Za kostelem",
       "text": "Za kostelem"
     },
@@ -298,7 +298,7 @@
         49.319621,
         13.699973
       ],
-      "radius": 5,
+      "radius": 8,
       "title": "Proud",
       "text": "Proud"
     },
@@ -308,7 +308,7 @@
         49.320375,
         13.702452
       ],
-      "radius": 5,
+      "radius": 8,
       "title": "Matějků",
       "text": "Matějků"
     },
@@ -318,7 +318,7 @@
         49.321204,
         13.702547
       ],
-      "radius": 5,
+      "radius": 8,
       "title": "Pekárna",
       "text": "Pekárna"
     },
@@ -328,7 +328,7 @@
         49.321681,
         13.699603
       ],
-      "radius": 5,
+      "radius": 8,
       "title": "Pivovar",
       "text": "Pivovar"
     },
@@ -338,7 +338,7 @@
         49.321078,
         13.699027
       ],
-      "radius": 5,
+      "radius": 8,
       "title": "Fara",
       "text": "Fara"
     },
@@ -348,7 +348,7 @@
         49.321916,
         13.698267
       ],
-      "radius": 5,
+      "radius": 8,
       "title": "Věž",
       "text": "Věž"
     }
