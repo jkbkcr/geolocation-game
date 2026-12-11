@@ -67,3 +67,7 @@ dialog button { display: block; width: 100%; margin-top: 8px; }
 #labmenu label { display: flex; gap: 8px; align-items: center; padding: 6px 0; font-size: 14px; }
 #labmenu input { width: 20px; height: 20px; accent-color: #6f8f6f; }
 #clueList .journal { color: #a09060; }
+#locmenu { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; }
+#locmenu h3 { margin: 0 0 4px; font-size: 14px; }
+#locmenu p { margin: 0 0 4px; font-size: 13px; }
+#locmenu button[hidden] { display: none; }

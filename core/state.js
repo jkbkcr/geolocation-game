@@ -30,6 +30,11 @@ export function reduce(state, action, game) {
     case 'position': return onPosition(state, action, game);
     case 'investigate': return onInvestigate(state, action, game);
     case 'clearTrail': return { ...state, trail: [] };
+    // Switching between GPS and simulation: forget where we were (progress stays).
+    case 'resetPosition': {
+      const fresh = initialState(game);
+      return { ...state, position: null, trail: [], recent: [], zones: fresh.zones, points: fresh.points };
+    }
     case 'reset': return initialState(game);
     case 'tick': case 'lab:toggle': case 'lab:start': case 'lab:code': case 'lab:answer':
       return reduceLab(state, action, game);
