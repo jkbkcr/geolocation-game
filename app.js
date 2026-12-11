@@ -34,7 +34,8 @@ async function main() {
     panel.update(s, v);
     labUI?.update(s, v);
   };
-  const labUI = LAB ? new LabUI(game, (a) => transport.sendAction(a)) : null;
+  const labUI = LAB ? new LabUI(game, (a) => transport.sendAction(a), { requestGps: () => requestGps?.() }) : null;
+  let requestGps = null;
   if (labUI) panel.clueBody = (s, v) => labUI.clueBody(s, v);
   transport.onState(render);
   // Countdown ticks without new state
@@ -70,7 +71,7 @@ async function main() {
     (err) => panel.setSource(provider.name, { error: gpsError(err) }),
   );
   startProvider();
-  setupLocationMenu(provider, startProvider, panel);
+  requestGps = setupLocationMenu(provider, startProvider, panel);
 
   // Save on hide (Android may kill the tab in the background)
   addEventListener('visibilitychange', () => { if (document.hidden) transport.flush(); else keepAwake(); });
@@ -92,7 +93,7 @@ function setupUpdates() {
     if (hadController && !reloading) { reloading = true; location.reload(); }
   });
   sw.addEventListener('message', (e) => {
-    if (e.data?.version) document.getElementById('ver').textContent += ` · ${e.data.version}`;
+    if (e.data?.version) { document.getElementById('ver').textContent += ` · ${e.data.version}`; document.body.dataset.ver = e.data.version; }
   });
   sw.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
     sw.ready.then((r) => r.active?.postMessage('version'));
@@ -121,6 +122,8 @@ async function keepAwake() {
 function setupLocationMenu(provider, startProvider, panel) {
   const $ = (id) => document.getElementById(id);
   const go = (sim) => { const p = new URLSearchParams(location.search); sim ? p.set('sim', '') : p.delete('sim'); p.delete('speed'); const q = p.toString().replace(/=(&|$)/g, '$1'); location.href = location.pathname + (q ? `?${q}` : ''); };
+  // Tap GPS/SIM in the status bar to switch
+  $('src').addEventListener('click', () => go(!SIM));
   $('useGps').addEventListener('click', () => go(false));
   $('useSim').addEventListener('click', () => go(true));
   $('useGps').hidden = !SIM; $('useSim').hidden = SIM; $('askGps').hidden = SIM;
@@ -131,9 +134,13 @@ function setupLocationMenu(provider, startProvider, panel) {
     $('locstate').textContent = SIM ? 'Teď: simulace (falešná poloha).' : `Teď: skutečné GPS. Oprávnění: ${P[perm] ?? (perm || 'neznámé')}.`;
   };
   $('menuBtn').addEventListener('click', show);
-  $('askGps').addEventListener('click', () => {
+  // Must run inside a tap so Chrome shows its location question.
+  const ask = () => {
+    if (SIM) return;
     navigator.geolocation?.getCurrentPosition(() => { provider.stop(); startProvider(); show(); }, (err) => { panel.setSource(provider.name, { error: gpsError(err) }); show(); }, { enableHighAccuracy: true, timeout: 20000 });
-  });
+  };
+  $('askGps').addEventListener('click', ask);
+  return ask;
 }
 
 function gpsError(err) {

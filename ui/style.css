@@ -71,3 +71,15 @@ dialog button { display: block; width: 100%; margin-top: 8px; }
 #locmenu h3 { margin: 0 0 4px; font-size: 14px; }
 #locmenu p { margin: 0 0 4px; font-size: 13px; }
 #locmenu button[hidden] { display: none; }
+#labbar { display: flex; align-items: center; gap: 8px; }
+#labinfo { flex: 1; }
+#labbar .ver { color: #6a5a30; }
+#labHelpBtn { padding: 2px 12px; font-size: 14px; color: #c0a868; border-color: #4a3e1e; }
+#labintro, #labhelp { max-height: 90vh; overflow: auto; }
+#labintro p, #labintro ol { font-size: 14px; }
+#labintro .steps li { margin-bottom: 8px; }
+#labintro .big { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-size: 20px; padding: 16px; margin: 12px 0; }
+#labintro details { margin: 8px 0; font-size: 14px; }
+.help li { margin-bottom: 10px; font-size: 14px; }
+.help b { color: #c0a868; }
+#src { cursor: pointer; border: 1px solid #2a2a2a; border-radius: 6px; padding: 0 6px; }
