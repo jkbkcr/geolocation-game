@@ -1,0 +1,142 @@
+{
+  "_note": "TEST VERSION ONLY (?lab). All texts, codes and timings are placeholders. Times are minutes after Start test game. Codes are hashed: make new ones with node tools/lab-code.mjs WORD.",
+  "points": {
+    "perZoneMinute": 1,
+    "perClue": 10,
+    "perRiddle": 15
+  },
+  "dark": [
+    {
+      "zone": "sv-vojtech",
+      "atMin": 3
+    },
+    {
+      "zone": "reka",
+      "atMin": 6
+    },
+    {
+      "zone": "trhova-ulice",
+      "atMin": 9
+    },
+    {
+      "zone": "zahrada",
+      "atMin": 12
+    },
+    {
+      "zone": "masne-kramy",
+      "atMin": 15
+    },
+    {
+      "zone": "cervena-brana",
+      "atMin": 18
+    },
+    {
+      "zone": "parkan",
+      "atMin": 21
+    },
+    {
+      "zone": "zamek",
+      "atMin": 24
+    }
+  ],
+  "beacon": {
+    "everyMin": 5,
+    "radius": 25,
+    "points": 20,
+    "spots": [
+      [
+        49.321048,
+        13.69989
+      ],
+      [
+        49.321611,
+        13.698822
+      ],
+      [
+        49.320744,
+        13.703122
+      ],
+      [
+        49.319809,
+        13.701359
+      ],
+      [
+        49.320273,
+        13.69963
+      ]
+    ]
+  },
+  "clues": {
+    "morovy-sloup": {
+      "type": "riddle",
+      "question": "Hádanka (placeholder): Co v noci svítí na nebi a nemá to žárovku?",
+      "answers": [
+        "měsíc",
+        "mesic",
+        "hvězdy",
+        "hvezdy"
+      ]
+    },
+    "pivovar": {
+      "type": "fake",
+      "text": "Falešná stopa (placeholder): Poklad je zakopán u řeky pod mostem."
+    },
+    "fara": {
+      "type": "codeword",
+      "word": "KLÍČ",
+      "text": "Našli jste kódové slovo."
+    },
+    "vez": {
+      "type": "codeword",
+      "word": "SOVA",
+      "text": "Našli jste kódové slovo."
+    },
+    "pekarna": {
+      "type": "codeword",
+      "word": "MLÝN",
+      "text": "Našli jste kódové slovo."
+    }
+  },
+  "codes": [
+    {
+      "hash": "z6865b",
+      "label": "Světelný signál",
+      "points": 15,
+      "message": "Rozhodčí potvrdil světelný signál."
+    },
+    {
+      "hash": "z9lhlv",
+      "label": "Tichá zóna",
+      "points": 15,
+      "message": "Vydrželi jste v tichu."
+    },
+    {
+      "hash": "zt127s",
+      "label": "Svítící žeton",
+      "points": 10,
+      "message": "Žeton sebrán."
+    }
+  ],
+  "messages": [
+    {
+      "atMin": 0.5,
+      "text": "Hra začala. Světla ve městě začínají zhasínat…"
+    },
+    {
+      "atMin": 5,
+      "text": "Maják se poprvé přesunul. Sledujte oranžový kruh."
+    },
+    {
+      "atMin": 12,
+      "text": "Z věže se ozvalo zvonění. Někdo tam byl před vámi."
+    },
+    {
+      "atMin": 20,
+      "text": "Zbývá málo světla. Míří všichni na náměstí?"
+    },
+    {
+      "atMin": 25,
+      "text": "Poslední světlo svítí jen na náměstí. Finále!"
+    }
+  ]
+}

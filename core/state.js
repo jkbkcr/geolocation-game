@@ -4,6 +4,7 @@
 import { toLocal, signedDistance } from './geo.js';
 import { initialFence, updateFence } from './geofence.js';
 import { canInvestigate } from './rules.js';
+import { reduceLab } from './lab.js';
 
 export const TRAIL_MAX = 2000;     // points kept
 export const TRAIL_MIN_STEP = 3;   // metres between stored trail points
@@ -30,6 +31,8 @@ export function reduce(state, action, game) {
     case 'investigate': return onInvestigate(state, action, game);
     case 'clearTrail': return { ...state, trail: [] };
     case 'reset': return initialState(game);
+    case 'tick': case 'lab:toggle': case 'lab:start': case 'lab:code': case 'lab:answer':
+      return reduceLab(state, action, game);
     default: return state;
   }
 }
@@ -75,7 +78,7 @@ function onPosition(state, { fix, t }, game) {
 }
 
 function onInvestigate(state, { pointId, t }, game) {
-  if (!canInvestigate(state, game, pointId)) return state;
+  if (!canInvestigate(state, game, pointId, t)) return state;
   const point = game.points.find((p) => p.id === pointId);
   const delay = (point.revealDelaySec ?? game.settings.revealDelaySec) * 1000;
   return {

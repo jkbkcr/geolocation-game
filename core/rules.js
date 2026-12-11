@@ -1,12 +1,14 @@
 // Investigate rules and read-only views of the state (selectors).
+import { isPointLocked, labView } from './lab.js';
 
 export const RECENT_REVEAL_MS = 60000;
 
 // GUESS: once started, an investigation finishes even if you walk away.
-export function canInvestigate(state, game, pointId) {
+export function canInvestigate(state, game, pointId, now = 0) {
   const point = game.points.find((p) => p.id === pointId);
   if (!point) return false;
   if (state.investigations[pointId]) return false;
+  if (isPointLocked(state, game, pointId, now)) return false;
   return !!state.points[pointId]?.inside;
 }
 
@@ -40,10 +42,12 @@ export function view(state, game, now) {
     focus: focus && {
       id: focus.id,
       title: focus.title,
-      canInvestigate: canInvestigate(state, game, focus.id),
+      canInvestigate: canInvestigate(state, game, focus.id, now),
+      locked: isPointLocked(state, game, focus.id, now),
       ...investigationStatus(state, focus.id, now),
     },
     found,
     total: game.points.length,
+    lab: labView(state, game, now),
   };
 }
