@@ -123,16 +123,16 @@ export class MapView {
     };
     ctx.save();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.fillStyle = '#07100a'; for (const p of b.green) { poly(p, true); ctx.fill(); }
-    ctx.fillStyle = '#08111c'; for (const p of b.water) { poly(p, true); ctx.fill(); }
-    ctx.strokeStyle = '#0d1a2a';
+    ctx.fillStyle = '#0b1a10'; for (const p of b.green) { poly(p, true); ctx.fill(); }
+    ctx.fillStyle = '#0c1a2c'; for (const p of b.water) { poly(p, true); ctx.fill(); }
+    ctx.strokeStyle = '#13263d';
     for (const w of b.waterways) { ctx.lineWidth = Math.max(1, (w.k === 'river' ? 12 : 3) * this.scale); poly(w.p); ctx.stroke(); }
     if (this.scale > 0.6) {
-      ctx.fillStyle = '#101010'; ctx.strokeStyle = '#181818'; ctx.lineWidth = 1;
+      ctx.fillStyle = '#161616'; ctx.strokeStyle = '#242424'; ctx.lineWidth = 1;
       for (const p of b.buildings) { poly(p, true); ctx.fill(); ctx.stroke(); }
     }
     const W = { major: 9, minor: 6, service: 3.5, path: 2 };
-    const C = { major: '#262626', minor: '#1f1f1f', service: '#1a1a1a', path: '#191919' };
+    const C = { major: '#3e3e3e', minor: '#343434', service: '#2a2a2a', path: '#2e2e2e' };
     for (const k of ['path', 'service', 'minor', 'major']) {
       ctx.strokeStyle = C[k]; ctx.lineWidth = Math.max(k === 'path' ? 0.7 : 1, W[k] * this.scale);
       if (k === 'path') ctx.setLineDash([2, 3]);
@@ -145,7 +145,7 @@ export class MapView {
   drawAttribution() {
     if (!this.basemap?.attribution) return;
     const { ctx, w, h } = this;
-    ctx.fillStyle = '#333'; ctx.font = '10px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#4a4a4a'; ctx.font = '10px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
     ctx.fillText(this.basemap.attribution, w - 6, h - 6);
   }
 
@@ -186,7 +186,7 @@ export class MapView {
     const c = z.shape.type === 'circle' ? z.shape.center : centroid(z.shape.points);
     const top = z.shape.type === 'circle' ? c.y + z.shape.radius : Math.max(...z.shape.points.map((p) => p.y));
     const [x] = this.toScreen(c), [, y] = this.toScreen({ x: 0, y: top });
-    ctx.fillStyle = active ? '#b0b0b0' : '#707070'; ctx.font = (active ? 'bold ' : '') + '12px system-ui'; ctx.textAlign = 'center';
+    ctx.fillStyle = active ? '#d0d0d0' : '#9a9a9a'; ctx.font = (active ? 'bold ' : '') + '13px system-ui'; ctx.textAlign = 'center';
     ctx.fillText(z.name, x, y + 16);
   }
 
@@ -223,14 +223,16 @@ export class MapView {
     const b = this.view?.lab?.beacon;
     if (!b) return;
     const { ctx } = this;
-    const [x, y] = this.toScreen(b.center);
     const pulse = 0.5 + 0.5 * Math.sin(Date.now() / 400);
     ctx.save();
-    ctx.beginPath(); ctx.arc(x, y, b.radius * this.scale, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(200,120,40,${0.08 + 0.08 * pulse})`; ctx.fill();
-    ctx.strokeStyle = '#c07828'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#c07828'; ctx.font = '16px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('✦', x, y);
+    for (const c of b.centers ?? [b.center]) {
+      const [x, y] = this.toScreen(c);
+      ctx.beginPath(); ctx.arc(x, y, b.radius * this.scale, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(200,120,40,${0.08 + 0.08 * pulse})`; ctx.fill();
+      ctx.strokeStyle = '#c07828'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#c07828'; ctx.font = '16px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('✦', x, y);
+    }
     ctx.restore();
   }
 
@@ -269,7 +271,7 @@ export class MapView {
       if (!found.has(p.id)) continue;
       const [x, y] = this.toScreen(p.shape.center);
       ctx.fillStyle = '#6f8f6f'; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#5a6a5a'; ctx.font = '11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(p.title, x, y - 8);
+      ctx.fillStyle = '#7f957f'; ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(p.title, x, y - 8);
     }
   }
 
@@ -291,9 +293,9 @@ export class MapView {
     const { ctx, h } = this;
     const m = this.scale < 0.8 ? 100 : this.scale < 3 ? 50 : 20;
     const px = m * this.scale;
-    ctx.strokeStyle = '#444'; ctx.lineWidth = 1; ctx.beginPath();
+    ctx.strokeStyle = '#666'; ctx.lineWidth = 1; ctx.beginPath();
     ctx.moveTo(10, h - 12); ctx.lineTo(10 + px, h - 12); ctx.moveTo(10, h - 16); ctx.lineTo(10, h - 8); ctx.moveTo(10 + px, h - 16); ctx.lineTo(10 + px, h - 8); ctx.stroke();
-    ctx.fillStyle = '#444'; ctx.font = '11px system-ui'; ctx.textAlign = 'left'; ctx.fillText(`${m} m`, 14 + px, h - 8);
+    ctx.fillStyle = '#777'; ctx.font = '11px system-ui'; ctx.textAlign = 'left'; ctx.fillText(`${m} m`, 14 + px, h - 8);
   }
 }
 

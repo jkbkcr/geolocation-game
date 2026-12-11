@@ -44,6 +44,25 @@ export function gameMs(state, now) {
   return Math.max(0, (l.endedAt ?? l.pausedAt ?? now) - l.startedAt);
 }
 
+// Like gameMs but negative while waiting for a start set in the future
+// (lab.startAt = "19:00": every phone's clock starts at the same moment).
+function rawGameMs(state, now) {
+  const l = state.lab;
+  if (!l || l.startedAt == null) return null;
+  return (l.endedAt ?? l.pausedAt ?? now) - l.startedAt;
+}
+export const waitingMs = (state, now) => { const r = rawGameMs(state, now); return r != null && r < 0 ? -r : 0; };
+
+// --- One seed for the whole game ----------------------------------------
+// Everything random in the lab (beacon places, random dark order, other
+// mechanics) draws from gameRng. Same seed + same key = same numbers on
+// every phone, offline. No seed: the start time is used (new each start).
+export function gameSeed(state, game) {
+  const s = game.lab?.seed ?? game.lab?.beacon?.seed;
+  return s ? String(s) : String(state.lab?.startedAt ?? 0);
+}
+export function gameRng(state, game, key) { return rng(`${gameSeed(state, game)}:${key}`); }
+
 // Where we are in a schedule: occurrence index k (-1 = not yet), whether one
 // is active (within `duration`), and ms until the next one / until it ends.
 export function occurrence(spec, state, game, now) {
@@ -52,7 +71,7 @@ export function occurrence(spec, state, game, now) {
   if (isFixed(spec.at)) {
     pos = now; base = resolveAt(spec.at, null, game.lab?.dayStartMs);
   } else {
-    pos = gameMs(state, now); base = resolveAt(spec.at, 0, null);
+    pos = rawGameMs(state, now); base = resolveAt(spec.at, 0, null);
   }
   if (pos == null || base == null) return null;
   const every = spec.every ? spec.every * 60000 : null;
@@ -61,7 +80,8 @@ export function occurrence(spec, state, game, now) {
   const k = every ? Math.floor((pos - base) / every) : 0;
   const last = base + k * (every ?? 0);
   const active = dur != null && pos - last < dur;
-  return { k, active, endsInMs: active ? dur - (pos - last) : null, nextInMs: every ? last + every - pos : null };
+  // sinceMs: how long ago (real time) this occurrence started (for "came at 19:42")
+  return { k, active, sinceMs: pos - last, endsInMs: active ? dur - (pos - last) : null, nextInMs: every ? last + every - pos : null };
 }
 
 // Attach lab config to a loaded game (local coordinates, clue→zone lookup).
@@ -89,6 +109,7 @@ export function initialLab(enabled = {}) {
     beaconPeriod: -1,  // last beacon occurrence checked
     beaconHits: 0,
     beaconShift: 0,    // debug "move beacon now" presses
+    log: [],           // points events: { t, src, pts, label } (see addPoints)
     codesUsed: [],     // code hashes
     answers: {},       // point id -> true (riddle solved)
     attempts: {},      // point id -> wrong answers
@@ -106,12 +127,19 @@ export function darkNow(state, game, now) {
   if (!d || !on(state, 'dark') || labStatus(state) === 'idle') return null;
   const o = occurrence(d, state, game, now);
   if (!o) return null;
-  const zones = d.zones ?? game.zones.map((z) => z.id);
-  const nextK = o.k + 1;
+  const zones = d.zones?.length ? d.zones : game.zones.map((z) => z.id);
+  // order "random": each occurrence picks a zone from the seed (never the same twice in a row)
+  const pick = (k) => {
+    if (d.order !== 'random') return zones[k % zones.length];
+    if (k < 0 || zones.length < 2) return zones[0];
+    const prev = k > 0 ? pick(k - 1) : null;
+    const rest = zones.filter((z) => z !== prev);
+    return rest[Math.floor(gameRng(state, game, `dark:${k}`)() * rest.length)];
+  };
   return {
-    zone: o.active ? zones[o.k % zones.length] : null,
+    zone: o.active ? pick(o.k) : null,
     backInMs: o.endsInMs,
-    next: { zone: zones[nextK % zones.length], inMs: o.nextInMs },
+    next: { zone: pick(o.k + 1), inMs: o.nextInMs },
   };
 }
 
@@ -132,7 +160,9 @@ export function beaconAt(state, game, now) {
   if (!b || !on(state, 'beacon') || labStatus(state) === 'idle') return null;
   const o = occurrence({ at: b.at ?? 0, every: b.every ?? b.everyMin }, state, game, now);
   if (!o || o.k < 0) return null;
-  return { period: o.k, center: beaconSpot(state, game, o.k), radius: b.radius, movesInMs: o.nextInMs };
+  const n = Math.max(1, Math.round(b.count ?? 1));
+  const centers = Array.from({ length: n }, (_, i) => beaconSpot(state, game, o.k, i));
+  return { period: o.k, center: centers[0], centers, radius: b.radius, movesInMs: o.nextInMs };
 }
 
 // Where the beacon stands in occurrence k.
@@ -142,12 +172,12 @@ export function beaconAt(state, game, now) {
 //     square (game origin); without street data, anywhere in that circle.
 //     With a seed, every phone with the same seed gets the same places;
 //     without one, each start of the game draws new places.
-export function beaconSpot(state, game, k) {
+export function beaconSpot(state, game, k, i = 0) {
   const b = game.lab.beacon;
+  const n = Math.max(1, Math.round(b.count ?? 1));
   const shift = state.lab?.beaconShift ?? 0; // "move now" button presses
-  if (b.mode !== 'random' && b.mode !== 'area') return b.spots[(k + shift) % b.spots.length];
-  const seed = b.seed ? String(b.seed) : String(state.lab?.startedAt ?? 0);
-  const rnd = rng(`${seed}:${k}:${shift}`);
+  if (b.mode !== 'random' && b.mode !== 'area') return b.spots[((k + shift) * n + i) % b.spots.length];
+  const rnd = gameRng(state, game, `beacon:${k}:${i}:${shift}`);
   if (b.mode === 'area') return areaSpot(game, b.areaRadius ?? 300, rnd);
   const zones = game.zones.filter((z) => !b.zones?.length || b.zones.includes(z.id));
   const z = zones[Math.floor(rnd() * zones.length)];
@@ -220,8 +250,12 @@ export function reduceLab(state, action, game) {
   switch (action.type) {
     case 'lab:toggle':
       return { ...state, lab: { ...lab, enabled: { ...lab.enabled, [action.mechanic]: !!action.on } } };
-    case 'lab:start': // also restart: clears time, points and codes
-      return { ...state, lab: { ...initialLab(lab.enabled), startedAt: t, lastTick: t } };
+    case 'lab:start': { // also restart: clears time, points and codes
+      // lab.startAt "19:00": the clock starts at that phone time on every phone
+      const fixed = isFixed(game.lab?.startAt) ? resolveAt(game.lab.startAt, null, game.lab.dayStartMs) : null;
+      const at = fixed != null && fixed > t - 12 * 3600000 ? fixed : t;
+      return { ...state, lab: { ...initialLab(lab.enabled), startedAt: at, lastTick: Math.max(t, at) } };
+    }
     case 'lab:beaconMove': // debug: jump the beacon to a new place right now
       return { ...state, lab: { ...state.lab, beaconShift: (state.lab.beaconShift ?? 0) + 1 } };
     case 'lab:pause':
@@ -240,14 +274,15 @@ export function reduceLab(state, action, game) {
       const h = hashCode(action.code);
       const c = game.lab?.codes?.find((x) => x.hash === h);
       if (!c || !on(state, 'codes') || lab.codesUsed.includes(h)) return state;
-      return { ...state, lab: { ...lab, codesUsed: [...lab.codesUsed, h] } };
+      const s2 = { ...state, lab: { ...lab, codesUsed: [...lab.codesUsed, h] } };
+      return addPoints(s2, 'code', c.points ?? 0, `Kód: ${c.label ?? ''}`, t);
     }
     case 'lab:answer': {
       const clue = game.lab?.clues?.[action.pointId];
       if (!clue || clue.type !== 'riddle' || lab.answers[action.pointId]) return state;
       const ok = clue.answers.some((a) => normCode(a) === normCode(action.answer));
       return ok
-        ? { ...state, lab: { ...lab, answers: { ...lab.answers, [action.pointId]: true } } }
+        ? addPoints({ ...state, lab: { ...lab, answers: { ...lab.answers, [action.pointId]: true } } }, 'riddle', game.lab.points?.perRiddle ?? 15, 'Hádanka vyřešena', t)
         : { ...state, lab: { ...lab, attempts: { ...lab.attempts, [action.pointId]: (lab.attempts[action.pointId] ?? 0) + 1 } } };
     }
     case 'tick': return tick(state, game, t);
@@ -258,25 +293,74 @@ export function reduceLab(state, action, game) {
 function tick(state, game, t) {
   const lab = state.lab;
   if (!game.lab || labStatus(state) !== 'running') return state;
-  const dt = lab.lastTick == null ? 0 : Math.min(Math.max(0, t - lab.lastTick), TICK_MAX_MS);
+  if (t < lab.startedAt) return state; // waiting for a fixed start time
+  const dt = lab.lastTick == null ? 0 : Math.min(Math.max(0, t - Math.max(lab.lastTick, lab.startedAt)), TICK_MAX_MS);
   const zoneMs = { ...lab.zoneMs };
   if (on(state, 'score')) {
     for (const z of game.zones) {
-      if (state.zones[z.id]?.inside && !isZoneDark(state, game, z.id, t)) zoneMs[z.id] = (zoneMs[z.id] ?? 0) + dt;
+      if (state.zones[z.id]?.inside && zoneEarns(state, game, z.id, t)) zoneMs[z.id] = (zoneMs[z.id] ?? 0) + dt;
     }
   }
   // Beacon: when it moves, whoever is inside the old spot scores.
-  let { beaconPeriod, beaconHits } = lab;
+  let { beaconPeriod, beaconHits } = lab, caught = false;
   const b = beaconAt(state, game, t);
   if (b) {
     if (beaconPeriod >= 0 && b.period > beaconPeriod && state.position) {
       const old = beaconSpot(state, game, beaconPeriod);
       const p = state.position;
-      if (Math.hypot(p.x - old.x, p.y - old.y) <= b.radius + 5 && t - p.t < 20000) beaconHits += 1;
+      const n = b.centers.length;
+      const hit = Array.from({ length: n }, (_, i) => beaconSpot(state, game, beaconPeriod, i))
+        .some((c) => Math.hypot(p.x - c.x, p.y - c.y) <= b.radius + 5);
+      if (hit && t - p.t < 20000) { beaconHits += 1; caught = true; }
     }
     beaconPeriod = b.period;
   }
-  return { ...state, lab: { ...lab, lastTick: t, zoneMs, beaconPeriod, beaconHits } };
+  let out = { ...state, lab: { ...lab, lastTick: t, zoneMs, beaconPeriod, beaconHits } };
+  if (caught) out = addPoints(out, 'beacon', game.lab.beacon.points ?? 20, 'Chycený maják', t);
+  return out;
+}
+
+// Does time in this zone earn points now? (Other mechanics add conditions here.)
+export function zoneEarns(state, game, zoneId, t) {
+  return !isZoneDark(state, game, zoneId, t);
+}
+
+// --- Points ------------------------------------------------------------
+// One-off points go into state.lab.log; continuous ones (time in zones) are
+// computed. Every source shows up in the points overview by its `src`.
+export const SRC_LABELS = {
+  zone: 'Čas v zónách', clue: 'Prozkoumané indicie', riddle: 'Hádanky', beacon: 'Maják',
+  code: 'Kódy', outage: 'Poruchy', contamination: 'Zamoření',
+};
+export function addPoints(state, src, pts, label, t) {
+  const lab = state.lab ?? initialLab();
+  return { ...state, lab: { ...lab, log: [...(lab.log ?? []), { t, src, pts, label }] } };
+}
+// Computed sources: (state, game, ctx) => [{ src, pts, label?, t? }]. Other
+// mechanics can push their own (e.g. minus points for time in contamination).
+export const SCORE_SOURCES = [
+  (state, game, { enabled, P }) => !enabled.score ? [] : Object.entries(state.lab.zoneMs ?? {}).map(([id, ms]) => ({
+    src: 'zone', pts: Math.floor(ms / 60000 * (P.perZoneMinute ?? 1)), zone: id, min: ms / 60000,
+    label: game.zones.find((z) => z.id === id)?.name ?? id,
+  })),
+  (state, game, { P, now }) => game.points.filter((p) => state.investigations?.[p.id] && now >= state.investigations[p.id].revealAt)
+    .map((p) => ({ src: 'clue', pts: P.perClue ?? 10, label: p.title, t: state.investigations[p.id].revealAt })),
+];
+
+export function pointsOverview(state, game, now) {
+  const lab = state.lab ?? initialLab();
+  const enabled = lab.enabled ?? {};
+  const P = game.lab?.points ?? {};
+  const items = [...SCORE_SOURCES.flatMap((f) => f(state, game, { enabled, P, now }) ?? []), ...(lab.log ?? [])];
+  const by = {};
+  for (const it of items) {
+    const b = (by[it.src] ??= { src: it.src, label: SRC_LABELS[it.src] ?? it.src, pts: 0, count: 0 });
+    b.pts += it.pts; b.count += 1;
+  }
+  const total = Object.values(by).reduce((a, b) => a + b.pts, 0);
+  const zones = items.filter((i) => i.src === 'zone').sort((a, b) => b.min - a.min);
+  const log = items.filter((i) => i.t != null && i.src !== 'zone').sort((a, b) => b.t - a.t);
+  return { total, bySrc: Object.values(by).sort((a, b) => b.pts - a.pts), zones, log };
 }
 
 // --- View --------------------------------------------------------------
@@ -300,24 +384,43 @@ export function labView(state, game, now) {
   if (enabled.clues) for (const p of revealed) { const c = L.clues?.[p.id]; if (c?.type === 'codeword') journal.push({ id: p.id, title: p.title, word: c.word }); }
 
   const zoneMin = Object.values(lab.zoneMs).reduce((a, b) => a + b, 0) / 60000;
-  const score = !enabled.score ? null : Math.round(
-    Math.floor(zoneMin * (P.perZoneMinute ?? 1))
-    + revealed.length * (P.perClue ?? 10)
-    + (enabled.clues ? Object.keys(lab.answers).length * (P.perRiddle ?? 15) : 0)
-    + (enabled.beacon ? lab.beaconHits * (L.beacon?.points ?? 20) : 0)
-    + (enabled.codes ? codesFound.reduce((a, c) => a + (c.points ?? 0), 0) : 0));
+  const points = pointsOverview(state, game, now);
+  const score = !enabled.score ? null : points.total;
 
   // Messages: every occurrence pops up once (id includes the repetition).
   const messages = [];
   if (enabled.messages) (L.messages ?? []).forEach((m, i) => {
     const o = occurrence(m, state, game, now);
-    if (o && o.k >= 0) messages.push({ id: `m${i}-${o.k}`, text: m.text });
+    // Every past repetition goes to the message history (newest last)
+    if (o && o.k >= 0) {
+      const every = (m.every ?? 0) * 60000;
+      for (let k = Math.max(0, o.k - 50); k <= o.k; k++) {
+        messages.push({ id: `m${i}-${k}`, text: m.text, image: m.image, at: now - o.sinceMs - (o.k - k) * every });
+      }
+    }
   });
-  if (ended) messages.push({ id: `end-${lab.startedAt}`, text: L.end?.text ?? 'Hra skončila. Vraťte se na místo srazu.' });
+  if (ended) messages.push({ id: `end-${lab.startedAt}`, text: L.end?.text ?? 'Hra skončila. Vraťte se na místo srazu.', at: lab.endedAt ?? now });
+  messages.sort((a, b) => a.at - b.at);
+
+  // Inside a zone: its name, points earned there, whether it pays now.
+  const here = game.zones.filter((z) => state.zones?.[z.id]?.inside).map((z) => ({
+    id: z.id, name: z.name, color: z.color,
+    pts: enabled.score ? Math.floor((lab.zoneMs[z.id] ?? 0) / 60000 * (P.perZoneMinute ?? 1)) : null,
+    earning: status === 'running' && enabled.score && zoneEarns(state, game, z.id, now),
+    dark: dark.includes(z.id),
+  }));
+  let walked = 0;
+  for (let i = 1; i < (state.trail?.length ?? 0); i++) walked += Math.hypot(state.trail[i][0] - state.trail[i - 1][0], state.trail[i][1] - state.trail[i - 1][1]);
+  const stats = {
+    playedMs: e, walkedM: Math.round(walked), clues: revealed.length, cluesTotal: game.points.length,
+    zones: Object.values(lab.zoneMs).filter((ms) => ms > 0).length, zonesTotal: game.zones.length,
+    beacons: lab.beaconHits, codes: codesFound.length,
+  };
 
   return {
     fog: { radius: L.fog?.radius ?? 80, trail: L.fog?.trail ?? 40 },
-    started: e != null, status, ended: !!ended, elapsedMs: e, enabled,
+    started: e != null, status, ended: !!ended, elapsedMs: e, enabled, waitingMs: waitingMs(state, now),
+    here, alerts: [], points, stats, seed: game.lab.seed ?? game.lab.beacon?.seed ?? '',
     dark,
     darkInfo: dn && { zone: dn.zone && zoneName(dn.zone), backInMs: dn.backInMs, next: dn.next.inMs != null ? { zone: zoneName(dn.next.zone), inMs: dn.next.inMs } : null },
     end: endO && endO.k < 0 ? { inMs: endO.nextInMs, place: L.end.place } : null,

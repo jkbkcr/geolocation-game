@@ -1,7 +1,7 @@
 // Offline-first service worker: precache the whole app on install,
 // serve from cache, update the cache in the background when online.
 // Bump VERSION whenever any file changes so phones pick up the update.
-const VERSION = 'lab-v19';
+const VERSION = 'lab-v20';
 const CACHE = `geogame-${VERSION}`;
 const FILES = [
   './', 'index.html', 'app.js', 'manifest.webmanifest',
@@ -10,7 +10,7 @@ const FILES = [
   'transport/transport.js', 'transport/local.js',
   'ui/canvas.js', 'ui/panel.js', 'ui/lab.js', 'ui/labsettings.js', 'ui/style.css',
   'ui/icons/icon-192.png', 'ui/icons/icon-512.png',
-  'data/game.json', 'data/basemap.json', 'data/lab.json',
+  'data/game.json', 'data/basemap.json', 'data/lab.json', 'data/img/ukazka.svg',
 ];
 
 self.addEventListener('install', (e) => {

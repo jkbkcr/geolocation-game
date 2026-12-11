@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <rect width="320" height="200" fill="#14110a"/>
+  <path d="M20 150 C80 120 120 170 180 130 S280 90 300 60" stroke="#6a5a30" stroke-width="6" fill="none" stroke-dasharray="10 8"/>
+  <rect x="120" y="60" width="80" height="50" fill="none" stroke="#8a7a4a" stroke-width="3"/>
+  <text x="160" y="92" fill="#c0a868" font-family="sans-serif" font-size="16" text-anchor="middle">náměstí</text>
+  <path d="M268 48 l16 16 m0 -16 l-16 16" stroke="#e07a5a" stroke-width="5"/>
+  <text x="20" y="34" fill="#c0a868" font-family="sans-serif" font-size="18">Ukázkový obrázek ve zprávě</text>
+</svg>
