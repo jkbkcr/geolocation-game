@@ -1,0 +1,33 @@
+# Publishes the site to GitHub Pages:
+#   main branch -> https://jkbkcr.github.io/geolocation-game/
+#   lab branch  -> https://jkbkcr.github.io/geolocation-game/lab/   (test version)
+# Needs: Settings › Pages › Build and deployment › Source = "GitHub Actions".
+name: Publish to GitHub Pages
+on:
+  push:
+    branches: [main, lab]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, path: site }
+      - uses: actions/checkout@v4
+        with: { ref: lab, path: site/lab }
+      - name: Remove files the site doesn't need
+        run: rm -rf site/.git site/.github site/lab/.git site/lab/.github
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: deployment
+        uses: actions/deploy-pages@v4
