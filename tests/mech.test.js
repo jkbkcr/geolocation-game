@@ -1,0 +1,69 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { loadGame } from '../core/game.js';
+import { loadLab, hashCode } from '../core/lab.js';
+import { toLatLon } from '../core/geo.js';
+import { initialState, reduce } from '../core/state.js';
+import { tickOutage, outageView, outageZone } from '../core/mech/outage.js';
+import { tickContamination, contaminationView, contaminationPoints } from '../core/mech/contamination.js';
+import { attachPlaces, isPointHidden } from '../core/mech/places.js';
+import { journalEntries, reduceNote } from '../core/mech/journal.js';
+
+const mk = (lab) => {
+  const g = loadGame(JSON.parse(readFileSync(new URL('./fixture-game.json', import.meta.url))));
+  loadLab(g, { seed: 'TEST', ...lab });
+  return g;
+};
+const at = (g, id) => { const z = g.zones.find((x) => x.id === id); return z.shape.type === 'circle' ? z.shape.center : z.shape.points.reduce((a, p, _, l) => ({ x: a.x + p.x / l.length, y: a.y + p.y / l.length }), { x: 0, y: 0 }); };
+const fix = (g, p) => ({ ...toLatLon(g.origin, p.x, p.y), accuracy: 5 });
+const start = (g) => reduce(initialState(g), { type: 'lab:start', t: 0 }, g);
+const walk = (g, s, p, t0, t1, fn) => { for (let t = t0; t <= t1; t += 5000) { s = reduce(s, { type: 'position', fix: fix(g, p), t }, g); s = fn(s, t, 5000); } return s; };
+const far = { x: 900, y: 900 };
+
+test('outage: fixed when you get there in time, -10 when you do not', () => {
+  const g = mk({ outage: { at: 1, every: 10, deadline: 3, fixSec: 10, penalty: 10 } });
+  let s = start(g);
+  const z0 = outageZone(s, g, 0);
+  s = walk(g, s, far, 0, 59000, (s, t, dt) => tickOutage(s, g, t, dt));
+  assert.equal(outageView(s, g, 60000).active, true);
+  s = walk(g, s, at(g, z0), 60000, 90000, (s, t, dt) => tickOutage(s, g, t, dt));
+  assert.equal(s.lab.outage.result[0], 'fixed');
+  assert.equal(outageView(s, g, 90000).active, false);
+  // second outage at 11 min: stay away until its deadline (14 min) passes
+  s = walk(g, s, far, 95000, 15 * 60000, (s, t, dt) => tickOutage(s, g, t, dt));
+  assert.equal(s.lab.outage.result[1], 'failed');
+  assert.deepEqual(s.lab.log.map((e) => e.pts), [-10]);
+});
+
+test('outage: same seed = same zones, other seed may differ', () => {
+  const a = mk({ outage: { at: 1, every: 10 } }), b = mk({ outage: { at: 1, every: 10 } });
+  const sa = start(a), sb = reduce(initialState(b), { type: 'lab:start', t: 12345 }, b);
+  for (let k = 0; k < 5; k++) assert.equal(outageZone(sa, a, k), outageZone(sb, b, k));
+});
+
+test('contamination: minutes inside cost points', () => {
+  const g = mk({ contamination: { at: 1, every: 30, duration: 5, count: 1, perMinute: 2 } });
+  let s = start(g);
+  s = walk(g, s, far, 0, 60000, (s, t, dt) => tickContamination(s, g, t, dt));
+  const v = contaminationView(s, g, 61000);
+  assert.equal(v.zones.length, 1);
+  s = walk(g, s, at(g, v.zones[0]), 65000, 65000 + 150000, (s, t, dt) => tickContamination(s, g, t, dt));
+  const v2 = contaminationView(s, g, 220000);
+  assert.equal(v2.inside, true);
+  assert.equal(contaminationPoints(s, g), -4); // ~2.4 min * 2 -> -4
+});
+
+test('places: hidden until the code, then explorable; journal lists them with notes', () => {
+  const g = mk({ codes: [{ hash: hashCode('SVETLO'), place: { title: 'Studna', at: [49.3205, 13.7004], radius: 10, text: 'Zápis', points: 15 } }] });
+  attachPlaces(g, g.lab.codes);
+  let s = reduce(start(g), { type: 'lab:toggle', mechanic: 'codes', on: true, t: 0 }, g);
+  const pl = g.points.find((p) => p.unlock);
+  assert.equal(isPointHidden(s, g, pl), true);
+  s = reduce(s, { type: 'lab:code', code: 'svetlo', t: 1 }, g);
+  assert.equal(isPointHidden(s, g, pl), false);
+  s = { ...s, investigations: { [pl.id]: { startedAt: 2, revealAt: 5 } } };
+  s = reduceNote(s, { type: 'lab:note', text: ' poznámka ', t: 10 });
+  const j = journalEntries(s, g, 20);
+  assert.deepEqual(j.map((e) => [e.kind, e.text]), [['place', 'Zápis'], ['note', 'poznámka']]);
+});
