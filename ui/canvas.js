@@ -43,11 +43,11 @@ export class MapView {
     const pts = new Map();
     let start = null, moved = false, pinch = null;
     this.c.addEventListener('pointerdown', (e) => {
-      this.c.setPointerCapture(e.pointerId);
+      try { this.c.setPointerCapture(e.pointerId); } catch {}
       pts.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
       moved = false;
       start = { x: e.offsetX, y: e.offsetY, cx: this.center.x, cy: this.center.y };
-      if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: this.scale }; }
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: this.scale }; moved = true; }
     });
     this.c.addEventListener('pointermove', (e) => {
       if (!pts.has(e.pointerId)) return;
@@ -67,6 +67,12 @@ export class MapView {
     const up = (e) => {
       pts.delete(e.pointerId);
       if (pts.size < 2) pinch = null;
+      // After a pinch, keep panning from where the remaining finger is now,
+      // instead of from where the first finger went down (that made the view jump).
+      if (pts.size === 1) {
+        const [r] = [...pts.values()];
+        start = { x: r.x, y: r.y, cx: this.center.x, cy: this.center.y };
+      }
       if (!moved && pts.size === 0 && e.type === 'pointerup') { const w = this.toWorld(e.offsetX, e.offsetY); this.onTap?.(w.x, w.y); }
     };
     this.c.addEventListener('pointerup', up);
