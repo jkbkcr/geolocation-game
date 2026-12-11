@@ -17,7 +17,8 @@ async function main() {
   const data = await (await fetch('data/game.json')).json();
   const game = loadGame(data);
   if (LAB) loadLab(game, await (await fetch('data/lab.json')).json());
-  const transport = new LocalTransport(game);
+  // Lab keeps its own saved progress, so testing never touches the real game's.
+  const transport = new LocalTransport(game, LAB ? { key: `geogame-lab:${game.id}` } : {});
 
   const map = new MapView(document.getElementById('map'), game);
   fetch('data/basemap.json').then((r) => r.json()).then((b) => map.setBasemap(b)).catch(() => {});
