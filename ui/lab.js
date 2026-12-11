@@ -5,7 +5,8 @@
 //   zone bar (over the map): which zone you're in, points earned there, warnings
 //   bottom tools: Indicie · Kód · Zprávy · ⋯
 //   ⋯ menu › Hra (start/pause/end), Mechaniky (on/off + ⚙ settings), Testování
-import { MECHANICS, labClue } from '../core/lab.js';
+import { MECHANICS } from '../core/lab.js';
+import { MECH_LABELS, MECH_HELP } from './mech.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -21,13 +22,13 @@ export const HELP = {
   fog: 'Mapa je černá. Vidíš jen okolí kolem sebe a místa, kudy jsi už prošel.',
   score: 'Body nahoře vpravo (klepni na ně pro přehled): body za každou minutu v zóně, za indicie, maják a kódy.',
   beacon: 'Oranžový kruh ✦ se po čase přesune jinam. Kdo v něm stojí ve chvíli přesunu, dostane body.',
-  clues: 'Některé indicie jsou hádanky (napiš odpověď), jedna je falešná a některé dají kódové slovo do Deníku (tlačítko Indicie).',
-  codes: 'Tlačítko Kód dole: napiš kód od rozhodčího nebo ze žetonu. Každý kód platí jednou. Testovací kódy: SVETLO, TICHO, ZETON.',
+  ...MECH_HELP,
+  codes: 'Tlačítko Kód dole: napiš kód od rozhodčího nebo ze žetonu. Každý kód platí jednou a odemkne na mapě nové místo k prozkoumání (modrý kruh 📍). Testovací kódy: SVETLO, TICHO, ZETON.',
   messages: 'Občas přijde zpráva od vedoucího hry (telefon zavibruje). Všechny zprávy s časem najdeš pod tlačítkem Zprávy.',
 };
 export const LABELS = {
   dark: 'Zhasínání zón', fog: 'Mlha', score: 'Body',
-  beacon: 'Putující maják', clues: 'Hádanky a kódová slova',
+  beacon: 'Putující maják', ...MECH_LABELS,
   codes: 'Zadávání kódů', messages: 'Zprávy od vedoucího',
 };
 const label = (m) => LABELS[m] ?? m;
@@ -121,7 +122,7 @@ export class LabUI {
       send({ type: 'lab:code', code });
       const after = this.last?.[1].lab.codesFound;
       $('labcodeMsg').textContent = after && after.length > before
-        ? `✓ ${after[after.length - 1].message ?? 'Kód přijat.'} (+${after[after.length - 1].points ?? 0} b)`
+        ? `✓ ${after[after.length - 1].message ?? 'Kód přijat.'}${after[after.length - 1].points ? ` (+${after[after.length - 1].points} b)` : ''}${after[after.length - 1].place ? ` Na mapě se objevilo nové místo: ${after[after.length - 1].place.title}.` : ''}`
         : '✗ Neplatný nebo už použitý kód.';
       $('labcodeIn').value = '';
     });
@@ -159,31 +160,12 @@ export class LabUI {
       if (!e.target.closest('.close')) return;
       this.seen.add(this.msgId); this.saveSeen(); this.update(...this.last);
     });
-    $('reveal').addEventListener('submit', (e) => {
-      if (!e.target.matches('.riddle')) return;
-      e.preventDefault();
-      send({ type: 'lab:answer', pointId: e.target.dataset.id, answer: e.target.querySelector('input').value });
-    });
   }
 
   mechanics() { return MECHANICS; }
 
   renderMechs() {
     $('labMechs').innerHTML = this.mechanics().map((m) => `<div class="mech"><label><input type="checkbox" data-m="${m}"> ${esc(label(m))}</label><button data-set="${m}" aria-label="Nastavit">⚙</button></div>`).join('');
-  }
-
-  // Card body for riddles / fake clues / code words (called by Panel).
-  clueBody(state, view) {
-    const id = view.focus?.id;
-    const clue = id && labClue(state, this.game, id);
-    if (!clue) return null;
-    if (clue.type === 'riddle') {
-      return clue.solved ? `${esc(clue.question)}<p class="ok">✓ Správně!</p>`
-        : `${esc(clue.question)}<form class="riddle" data-id="${id}"><input placeholder="Odpověď" autocomplete="off"><button>Odeslat</button></form>${clue.attempts ? `<p class="bad">✗ Špatně (${clue.attempts}×)</p>` : ''}`;
-    }
-    if (clue.type === 'fake') return esc(clue.text);
-    if (clue.type === 'codeword') return `${esc(clue.text ?? '')}<p>Kódové slovo: <b class="word">${esc(clue.word)}</b></p>`;
-    return null;
   }
 
   saveSeen() { localStorage.setItem(this.seenKey, JSON.stringify([...this.seen])); }
@@ -300,11 +282,5 @@ export class LabUI {
     // Locked (dark) clue
     if (view.focus?.locked && view.focus.status === 'none') $('hint').textContent = 'Tahle zóna je zhasnutá – indicie je zamčená.';
 
-    // Journal in the clue list
-    if (L.journal.length || L.codesFound.length) {
-      $('clueList').insertAdjacentHTML('beforeend', `<li class="journal"><b>Deník</b><br>
-        ${L.journal.map((j) => `Kódové slovo z „${esc(j.title)}“: <b>${esc(j.word)}</b>`).join('<br>')}
-        ${L.codesFound.length ? `<br>Kódy: ${L.codesFound.map((c) => esc(c.label)).join(', ')}` : ''}</li>`);
-    }
   }
 }

@@ -4,8 +4,7 @@
 //
 // lab.json  "contamination": { "at": 8, "every": 20, "duration": 8, "count": 1,
 //                              "perMinute": 2, "zones": [] }
-import { occurrence } from '../lab.js';
-import { gameRng } from './_shim.js';
+import { occurrence, gameRng, addPoints } from '../lab.js';
 import { pickZones, zoneName } from './pick.js';
 
 const cfg = (game) => game.lab?.contamination;

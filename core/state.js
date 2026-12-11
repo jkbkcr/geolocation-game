@@ -36,7 +36,7 @@ export function reduce(state, action, game) {
       return { ...state, position: null, trail: [], recent: [], zones: fresh.zones, points: fresh.points };
     }
     case 'reset': return initialState(game);
-    case 'tick': case 'lab:toggle': case 'lab:start': case 'lab:code': case 'lab:answer': case 'lab:startCode': case 'lab:pause': case 'lab:resume': case 'lab:end': case 'lab:beaconMove':
+    case 'tick': case 'lab:toggle': case 'lab:start': case 'lab:code': case 'lab:note': case 'lab:noteDelete': case 'lab:startCode': case 'lab:pause': case 'lab:resume': case 'lab:end': case 'lab:beaconMove':
       return reduceLab(state, action, game);
     default: return state;
   }

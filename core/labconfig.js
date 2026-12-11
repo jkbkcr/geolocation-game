@@ -3,8 +3,8 @@
 //
 // overrides = {
 //   game:  { revealDelaySec, pointRadius, hintRadius },
-//   lab:   any part of lab.json; objects merge, arrays (messages, codes,
-//          dark.zones) and `clues` replace the default as a whole
+//   lab:   any part of lab.json; objects merge, arrays (messages, codes, zones,
+//          dark.zones) `clues` and `journal` replace the default as a whole
 // }
 export function applyOverrides(gameData, labData, overrides = {}) {
   const g = overrides.game ?? {};
@@ -13,9 +13,10 @@ export function applyOverrides(gameData, labData, overrides = {}) {
   if (g.revealDelaySec != null) game.settings.revealDelaySec = g.revealDelaySec;
   if (g.hintRadius != null) game.settings.hintRadius = g.hintRadius;
   if (g.pointRadius != null) game.points = game.points.map((p) => ({ ...p, radius: g.pointRadius }));
-  const { clues, ...rest } = overrides.lab ?? {};
+  const { clues, journal, ...rest } = overrides.lab ?? {};
   const lab = merge(labData, rest);
   if (clues) lab.clues = clues;
+  if (journal) lab.journal = journal;
   return { game, lab };
 }
 

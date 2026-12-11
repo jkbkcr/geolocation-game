@@ -1,9 +1,10 @@
-// UI for the lab mechanics in core/mech/: outage + contamination alerts,
-// the Deník (journal) dialog with notes, and a notice when a code unlocks a
-// new place. Reads view.lab.mech (see core/mech/index.js).
+// UI for the lab mechanics in core/mech/: the Deník (journal) dialog with
+// notes, yellow screen edge + vibration in contamination, vibration on a new
+// outage. Reads view.lab.mech (see core/mech/index.js).
+import { journalText } from '../core/mech/journal.js';
+
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const clock = (t) => new Date(t).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
 
 export const MECH_LABELS = {
@@ -19,8 +20,6 @@ export class MechUI {
   constructor(game, send) {
     this.game = game; this.send = send;
     document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="ui/mech.css">');
-    const anchor = $('labmsg') ?? $('status');
-    anchor.insertAdjacentHTML('afterend', '<div id="mechAlerts"></div>');
     document.body.insertAdjacentHTML('beforeend', `
       <dialog id="journal"><h2>Deník</h2><ol id="journalList"></ol>
         <form id="noteForm"><textarea id="noteIn" placeholder="Vlastní poznámka…"></textarea><button>Přidat poznámku</button></form>
@@ -44,7 +43,6 @@ export class MechUI {
       e.stopImmediatePropagation(); $('clues').close?.();
       $('journal').showModal();
     }, true);
-    this.seenPlaces = null;
   }
 
   update(state, view) {
@@ -54,31 +52,12 @@ export class MechUI {
     $('cluesBtn').textContent = M.journal ? 'Deník' : 'Indicie';
     const running = view.lab.status === 'running';
 
-    // Alerts
-    const html = [];
-    const O = running && M.outage;
-    if (O?.active) {
-      html.push(`<div class="malert outage">⚠ <b>Porucha: ${esc(O.zoneName)}</b> – dojdi tam do ${mmss(O.endsInMs)}, jinak −${O.penalty} b.
-        ${O.progress > 0 ? `<div class="bar"><i style="width:${Math.round(O.progress * 100)}%"></i></div><small>Opravuješ… zůstaň v zóně.</small>` : ''}</div>`);
-    } else if (O?.justFixed) html.push('<div class="malert ok">✓ Porucha opravena.</div>');
-    const C = running && M.contamination;
-    if (C?.inside) html.push(`<div class="malert contam inside">☢ ZAMOŘENÁ ZÓNA: ${esc(C.insideName)}!<small>Ztrácíš ${C.perMinute} b za minutu. Odejdi! (ztraceno celkem ${C.lost} b)</small></div>`);
-    else if (C?.zones.length) html.push(`<div class="malert contam">☢ Zamořeno: ${esc(C.names.join(', '))} – ještě ${mmss(C.endsInMs)}</div>`);
-    const out = html.join('');
-    if ($('mechAlerts').dataset.html !== out) { $('mechAlerts').innerHTML = out; $('mechAlerts').dataset.html = out; }
+    // Warning texts are shown by ui/lab.js in the bar over the map
+    // (view.lab.alerts); here only the yellow screen edge and vibration.
+    const C = running && M.contamination, O = running && M.outage;
     document.body.classList.toggle('contaminated', !!C?.inside);
-
-    // Vibrate: a new outage once, contamination every 15 s while inside
     if (O?.active && this.lastOutage !== O.id) { this.lastOutage = O.id; navigator.vibrate?.([400, 150, 400, 150, 400]); }
     if (C?.inside && Date.now() - (this.lastBuzz ?? 0) > 15000) { this.lastBuzz = Date.now(); navigator.vibrate?.([100, 60, 100, 60, 100, 60, 100]); }
-
-    // New place unlocked by a code
-    const places = M.places ?? [];
-    if (this.seenPlaces && places.length > this.seenPlaces) {
-      const p = places[places.length - 1];
-      this.toast(`📍 Na mapě se objevilo nové místo: <b>${esc(p.title)}</b>. Dojdi tam a prozkoumej ho.`);
-    }
-    this.seenPlaces = places.length;
 
     // Journal
     if (M.journal) {
@@ -89,12 +68,9 @@ export class MechUI {
     }
   }
 
-  toast(html) {
-    $('mechToast')?.remove();
-    document.body.insertAdjacentHTML('beforeend', `<div id="mechToast">${html}</div>`);
-    navigator.vibrate?.([200, 100, 200]);
-    const t = $('mechToast');
-    t.addEventListener('click', () => t.remove());
-    setTimeout(() => t.remove(), 6000);
+  // Clue card text: the journal entry (lab.json "journal") while the journal is on.
+  clueBody(state, view) {
+    if (!view.lab?.mech?.journal || !view.focus) return null;
+    return `<p class="jtext">${esc(journalText(this.game, view.focus.id))}</p><p class="small">📖 Zapsáno do Deníku.</p>`;
   }
 }

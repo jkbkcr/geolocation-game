@@ -6,8 +6,7 @@
 //                       "penalty": 10, "reward": 0, "zones": [] }
 // The zone of each outage comes from the game seed, so all phones with the
 // same seed get the same faults at the same time.
-import { occurrence } from '../lab.js';
-import { gameRng, addPoints } from './_shim.js';
+import { occurrence, gameRng, addPoints } from '../lab.js';
 import { pickZones, zoneName } from './pick.js';
 
 export const initialOutage = () => ({ checked: null, fixMs: {}, result: {} });

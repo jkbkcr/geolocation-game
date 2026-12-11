@@ -95,6 +95,7 @@ export class MapView {
     const active = new Set(this.view?.activeZones ?? []);
     const dark = new Set(this.view?.lab?.dark ?? []);
     for (const z of this.game.zones) this.drawZone(z, active.has(z.id), dark.has(z.id));
+    this.drawHazards();
     this.drawAttribution();
     if (!this.state) return;
     this.drawHints();
@@ -190,6 +191,44 @@ export class MapView {
     ctx.fillText(z.name, x, y + 16);
   }
 
+  // Lab: contaminated zones (yellow-green hatching ☢) and the zone with an
+  // outage (red, blinking ⚠). See core/mech/.
+  drawHazards() {
+    const M = this.view?.lab?.mech;
+    if (!M || this.view.lab.status !== 'running') return;
+    const { ctx } = this;
+    const zone = (id) => this.game.zones.find((z) => z.id === id);
+    const mark = (z, sym, col) => {
+      const c = z.shape.type === 'circle' ? z.shape.center : centroid(z.shape.points);
+      const [x, y] = this.toScreen(c);
+      ctx.globalAlpha = 0.9; ctx.fillStyle = col; ctx.font = 'bold 22px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(sym, x, y); ctx.textBaseline = 'alphabetic';
+    };
+    ctx.save();
+    for (const id of M.contamination?.zones ?? []) {
+      const z = zone(id); if (!z) continue;
+      this.shapePath(z.shape);
+      ctx.save(); ctx.clip();
+      ctx.strokeStyle = 'rgba(200,210,40,.45)'; ctx.lineWidth = 3; ctx.beginPath();
+      for (let d = -this.w - this.h; d < this.w + this.h; d += 14) { ctx.moveTo(d, 0); ctx.lineTo(d + this.h, this.h); }
+      ctx.stroke(); ctx.restore();
+      this.shapePath(z.shape); ctx.globalAlpha = 1; ctx.strokeStyle = '#d0d830'; ctx.lineWidth = 3; ctx.stroke();
+      mark(z, '☢', '#e0e840');
+    }
+    const O = M.outage;
+    if (O?.active) {
+      const z = zone(O.zone);
+      if (z) {
+        const blink = 0.5 + 0.5 * Math.sin(Date.now() / 250);
+        this.shapePath(z.shape);
+        ctx.globalAlpha = 0.15 + 0.2 * blink; ctx.fillStyle = '#e04020'; ctx.fill();
+        ctx.globalAlpha = 1; ctx.strokeStyle = '#ff5a30'; ctx.lineWidth = 4; ctx.setLineDash([10, 6]); ctx.stroke(); ctx.setLineDash([]);
+        mark(z, '⚠', '#ff7a50');
+      }
+    }
+    ctx.restore();
+  }
+
   drawTrail() {
     const { ctx } = this;
     const t = this.state.trail;
@@ -204,16 +243,20 @@ export class MapView {
   drawHints() {
     const { ctx } = this;
     const found = new Set((this.view?.found ?? []).map((f) => f.id));
+    const hidden = new Set(this.view?.hidden ?? []);
     ctx.save();
     ctx.setLineDash([6, 6]); ctx.lineWidth = 1.5; ctx.strokeStyle = '#8a7a4a'; ctx.fillStyle = '#8a7a4a';
     for (const p of this.game.points) {
-      if (!p.hintArea || found.has(p.id)) continue;
+      if (!p.hintArea || found.has(p.id) || hidden.has(p.id)) continue;
+      // Places unlocked by a code: blue, with a pin
+      const col = p.unlock ? '#4ab0c0' : '#8a7a4a';
+      ctx.strokeStyle = col; ctx.fillStyle = col;
       this.shapePath(p.hintArea);
       ctx.globalAlpha = 0.06; ctx.fill();
       ctx.globalAlpha = 0.55; ctx.stroke();
       const [x, y] = this.toScreen(p.hintArea.center);
       ctx.globalAlpha = 0.6; ctx.font = '16px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('?', x, y);
+      ctx.fillText(p.unlock ? '📍' : '?', x, y);
     }
     ctx.restore();
   }

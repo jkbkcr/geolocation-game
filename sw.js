@@ -1,14 +1,15 @@
 // Offline-first service worker: precache the whole app on install,
 // serve from cache, update the cache in the background when online.
 // Bump VERSION whenever any file changes so phones pick up the update.
-const VERSION = 'lab-v20';
+const VERSION = 'lab-v21';
 const CACHE = `geogame-${VERSION}`;
 const FILES = [
   './', 'index.html', 'app.js', 'manifest.webmanifest',
   'core/geo.js', 'core/geofence.js', 'core/game.js', 'core/state.js', 'core/rules.js', 'core/lab.js', 'core/labconfig.js',
+  'core/mech/index.js', 'core/mech/pick.js', 'core/mech/outage.js', 'core/mech/contamination.js', 'core/mech/journal.js', 'core/mech/places.js',
   'location/provider.js', 'location/gps.js', 'location/simulated.js',
   'transport/transport.js', 'transport/local.js',
-  'ui/canvas.js', 'ui/panel.js', 'ui/lab.js', 'ui/labsettings.js', 'ui/style.css',
+  'ui/canvas.js', 'ui/panel.js', 'ui/lab.js', 'ui/labsettings.js', 'ui/style.css', 'ui/mech.js', 'ui/mech.css', 'ui/mechsettings.js',
   'ui/icons/icon-192.png', 'ui/icons/icon-512.png',
   'data/game.json', 'data/basemap.json', 'data/lab.json', 'data/img/ukazka.svg',
 ];

@@ -1,12 +1,13 @@
 // Investigate rules and read-only views of the state (selectors).
 import { isPointLocked, labView } from './lab.js';
+import { isPointHidden } from './mech/places.js';
 
 export const RECENT_REVEAL_MS = 60000;
 
 // GUESS: once started, an investigation finishes even if you walk away.
 export function canInvestigate(state, game, pointId, now = 0) {
   const point = game.points.find((p) => p.id === pointId);
-  if (!point) return false;
+  if (!point || isPointHidden(state, game, point)) return false;
   if (state.investigations[pointId]) return false;
   if (isPointLocked(state, game, pointId, now)) return false;
   return !!state.points[pointId]?.inside;
@@ -21,19 +22,21 @@ export function investigationStatus(state, pointId, now) {
 
 // What the UI needs, computed from state at time `now`.
 export function view(state, game, now) {
+  // Places unlocked by codes stay out of everything until their code is entered.
+  const points = game.points.filter((p) => !isPointHidden(state, game, p));
   const activeZones = game.zones.filter((z) => state.zones[z.id]?.inside).map((z) => z.id);
 
   // The point you're standing in, else one still counting down, else one
   // revealed in the last minute (so the text doesn't vanish if you walked on).
-  const here = game.points.find((p) => state.points[p.id]?.inside);
-  const pending = game.points.find((p) => investigationStatus(state, p.id, now).status === 'pending');
-  const recent = game.points.find((p) => {
+  const here = points.find((p) => state.points[p.id]?.inside);
+  const pending = points.find((p) => investigationStatus(state, p.id, now).status === 'pending');
+  const recent = points.find((p) => {
     const inv = state.investigations[p.id];
     return inv && now >= inv.revealAt && now - inv.revealAt < RECENT_REVEAL_MS;
   });
   const focus = here ?? pending ?? recent ?? null;
 
-  const found = game.points
+  const found = points
     .filter((p) => investigationStatus(state, p.id, now).status === 'revealed')
     .map((p) => ({ id: p.id, title: p.title, text: p.text, at: state.investigations[p.id].revealAt }));
 
@@ -47,7 +50,8 @@ export function view(state, game, now) {
       ...investigationStatus(state, focus.id, now),
     },
     found,
-    total: game.points.length,
+    total: points.length,
+    hidden: game.points.filter((p) => !points.includes(p)).map((p) => p.id),
     lab: labView(state, game, now),
   };
 }

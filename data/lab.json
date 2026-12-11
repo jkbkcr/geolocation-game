@@ -1,9 +1,8 @@
 {
-  "_note": "TEST VERSION ONLY. All texts, codes and timings are placeholders. Schedules: {at, every?, duration?}. at: number or \"+45\" = minutes of game time (shifts with start/pause); \"21:30\" = fixed phone clock time (before 12:00 = after midnight). every = repeat every N minutes, duration = how long each lasts. Codes are hashed: node tools/lab-code.mjs WORD.",
+  "_note": "TEST VERSION ONLY. All texts, codes and timings are placeholders. Schedules: {at, every?, duration?}. at: number or \"+45\" = minutes of game time (shifts with start/pause); \"21:30\" = fixed phone clock time (before 12:00 = after midnight). every = repeat every N minutes, duration = how long each lasts. Codes are hashed (each can unlock a new place: codes[].place): node tools/lab-code.mjs WORD.",
   "points": {
     "perZoneMinute": 1,
-    "perClue": 10,
-    "perRiddle": 15
+    "perClue": 10
   },
   "dark": {
     "at": 5,
@@ -49,55 +48,54 @@
     "at": 0,
     "every": 5
   },
-  "clues": {
-    "morovy-sloup": {
-      "type": "riddle",
-      "question": "Hádanka (placeholder): Co v noci svítí na nebi a nemá to žárovku?",
-      "answers": [
-        "měsíc",
-        "mesic",
-        "hvězdy",
-        "hvezdy"
-      ]
-    },
-    "pivovar": {
-      "type": "fake",
-      "text": "Falešná stopa (placeholder): Poklad je zakopán u řeky pod mostem."
-    },
-    "fara": {
-      "type": "codeword",
-      "word": "KLÍČ",
-      "text": "Našli jste kódové slovo."
-    },
-    "vez": {
-      "type": "codeword",
-      "word": "SOVA",
-      "text": "Našli jste kódové slovo."
-    },
-    "pekarna": {
-      "type": "codeword",
-      "word": "MLÝN",
-      "text": "Našli jste kódové slovo."
-    }
-  },
   "codes": [
     {
       "hash": "z6865b",
       "label": "Světelný signál",
-      "points": 15,
-      "message": "Rozhodčí potvrdil světelný signál."
+      "points": 0,
+      "message": "Rozhodčí potvrdil světelný signál.",
+      "place": {
+        "title": "Stará studna (placeholder)",
+        "at": [
+          49.321184,
+          13.702063
+        ],
+        "radius": 10,
+        "points": 15,
+        "text": "Placeholder: U studny jsi našel rezavý klíč s vyrytým číslem 3."
+      }
     },
     {
       "hash": "z9lhlv",
       "label": "Tichá zóna",
-      "points": 15,
-      "message": "Vydrželi jste v tichu."
+      "points": 0,
+      "message": "Vydrželi jste v tichu.",
+      "place": {
+        "title": "Lodička u řeky (placeholder)",
+        "at": [
+          49.319984,
+          13.699303
+        ],
+        "radius": 10,
+        "points": 15,
+        "text": "Placeholder: Pod převrácenou lodičkou je vzkaz: hledej světlo na věži."
+      }
     },
     {
       "hash": "zt127s",
       "label": "Svítící žeton",
-      "points": 10,
-      "message": "Žeton sebrán."
+      "points": 0,
+      "message": "Žeton sebrán.",
+      "place": {
+        "title": "Rozbitá lucerna (placeholder)",
+        "at": [
+          49.319197,
+          13.700366
+        ],
+        "radius": 10,
+        "points": 15,
+        "text": "Placeholder: Lucerna ještě hřeje. Někdo tu byl před chvílí."
+      }
     }
   ],
   "messages": [
@@ -133,5 +131,23 @@
   "fog": {
     "radius": 80,
     "trail": 40
-  }
+  },
+  "outage": {
+    "at": 3,
+    "every": 15,
+    "deadline": 5,
+    "fixSec": 10,
+    "penalty": 10,
+    "reward": 0,
+    "zones": []
+  },
+  "contamination": {
+    "at": 8,
+    "every": 20,
+    "duration": 8,
+    "count": 1,
+    "perMinute": 2,
+    "zones": []
+  },
+  "journal": {}
 }

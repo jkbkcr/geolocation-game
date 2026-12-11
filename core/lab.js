@@ -3,8 +3,9 @@
 // (game.lab is then set). Each mechanic has an on/off switch in state.lab.enabled.
 // All timing is relative to state.lab.startedAt ("Start test game").
 import { toLocal, signedDistance } from './geo.js';
+import { MECH_ACTIONS, initialMech, reduceMech, tickMech, mechScore, mechView, mechAlerts, isContaminated, attachPlaces } from './mech/index.js';
 
-export const MECHANICS = ['dark', 'fog', 'score', 'beacon', 'clues', 'codes', 'messages'];
+export const MECHANICS = ['dark', 'fog', 'score', 'beacon', 'outage', 'contamination', 'journal', 'codes', 'messages'];
 export const TICK_MAX_MS = 30000; // longer gaps (phone asleep) don't earn zone time
 
 // --- Game clock --------------------------------------------------------
@@ -88,6 +89,7 @@ export function occurrence(spec, state, game, now) {
 // opts.dayStartMs: local midnight of the game evening (for "21:30" times).
 export function loadLab(game, data, { dayStartMs = null } = {}) {
   const loc = ([lat, lon]) => toLocal(game.origin, lat, lon);
+  attachPlaces(game, data.codes); // places unlocked by codes (core/mech/places.js)
   const zoneOf = (pt) => game.zones.find((z) => signedDistance(pt, z.shape) <= 0)?.id ?? null;
   game.lab = {
     ...data,
@@ -111,8 +113,7 @@ export function initialLab(enabled = {}) {
     beaconShift: 0,    // debug "move beacon now" presses
     log: [],           // points events: { t, src, pts, label } (see addPoints)
     codesUsed: [],     // code hashes
-    answers: {},       // point id -> true (riddle solved)
-    attempts: {},      // point id -> wrong answers
+    ...initialMech(),  // outage, contamination, notes (core/mech/)
   };
 }
 
@@ -277,16 +278,8 @@ export function reduceLab(state, action, game) {
       const s2 = { ...state, lab: { ...lab, codesUsed: [...lab.codesUsed, h] } };
       return addPoints(s2, 'code', c.points ?? 0, `Kód: ${c.label ?? ''}`, t);
     }
-    case 'lab:answer': {
-      const clue = game.lab?.clues?.[action.pointId];
-      if (!clue || clue.type !== 'riddle' || lab.answers[action.pointId]) return state;
-      const ok = clue.answers.some((a) => normCode(a) === normCode(action.answer));
-      return ok
-        ? addPoints({ ...state, lab: { ...lab, answers: { ...lab.answers, [action.pointId]: true } } }, 'riddle', game.lab.points?.perRiddle ?? 15, 'Hádanka vyřešena', t)
-        : { ...state, lab: { ...lab, attempts: { ...lab.attempts, [action.pointId]: (lab.attempts[action.pointId] ?? 0) + 1 } } };
-    }
     case 'tick': return tick(state, game, t);
-    default: return state;
+    default: return MECH_ACTIONS.includes(action.type) ? reduceMech(state, action, game) : state;
   }
 }
 
@@ -317,12 +310,13 @@ function tick(state, game, t) {
   }
   let out = { ...state, lab: { ...lab, lastTick: t, zoneMs, beaconPeriod, beaconHits } };
   if (caught) out = addPoints(out, 'beacon', game.lab.beacon.points ?? 20, 'Chycený maják', t);
-  return out;
+  return tickMech(out, game, t, dt); // outage, contamination
 }
 
 // Does time in this zone earn points now? (Other mechanics add conditions here.)
 export function zoneEarns(state, game, zoneId, t) {
-  return !isZoneDark(state, game, zoneId, t);
+  return !isZoneDark(state, game, zoneId, t)
+    && !(on(state, 'contamination') && isContaminated(state, game, zoneId, t));
 }
 
 // --- Points ------------------------------------------------------------
@@ -330,7 +324,7 @@ export function zoneEarns(state, game, zoneId, t) {
 // computed. Every source shows up in the points overview by its `src`.
 export const SRC_LABELS = {
   zone: 'Čas v zónách', clue: 'Prozkoumané indicie', riddle: 'Hádanky', beacon: 'Maják',
-  code: 'Kódy', outage: 'Poruchy', contamination: 'Zamoření',
+  code: 'Kódy', place: 'Odemčená místa', outage: 'Poruchy', contamination: 'Zamoření',
 };
 export function addPoints(state, src, pts, label, t) {
   const lab = state.lab ?? initialLab();
@@ -343,8 +337,9 @@ export const SCORE_SOURCES = [
     src: 'zone', pts: Math.floor(ms / 60000 * (P.perZoneMinute ?? 1)), zone: id, min: ms / 60000,
     label: game.zones.find((z) => z.id === id)?.name ?? id,
   })),
-  (state, game, { P, now }) => game.points.filter((p) => state.investigations?.[p.id] && now >= state.investigations[p.id].revealAt)
+  (state, game, { P, now }) => game.points.filter((p) => !p.unlock && state.investigations?.[p.id] && now >= state.investigations[p.id].revealAt)
     .map((p) => ({ src: 'clue', pts: P.perClue ?? 10, label: p.title, t: state.investigations[p.id].revealAt })),
+  mechScore, // contamination minus points, explored places (core/mech/)
 ];
 
 export function pointsOverview(state, game, now) {
@@ -378,13 +373,12 @@ export function labView(state, game, now) {
   const zoneName = (id) => game.zones.find((z) => z.id === id)?.name ?? id;
   const endO = L.end ? occurrence(L.end, state, game, now) : null;
   const ended = status === 'ended' || (endO && endO.k >= 0);
-  const revealed = game.points.filter((p) => state.investigations[p.id] && now >= state.investigations[p.id].revealAt);
+  const revealed = game.points.filter((p) => !p.unlock && state.investigations[p.id] && now >= state.investigations[p.id].revealAt);
   const codesFound = (L.codes ?? []).filter((c) => lab.codesUsed.includes(c.hash));
-  const journal = [];
-  if (enabled.clues) for (const p of revealed) { const c = L.clues?.[p.id]; if (c?.type === 'codeword') journal.push({ id: p.id, title: p.title, word: c.word }); }
 
   const zoneMin = Object.values(lab.zoneMs).reduce((a, b) => a + b, 0) / 60000;
   const points = pointsOverview(state, game, now);
+  const mech = mechView(state, game, now);
   const score = !enabled.score ? null : points.total;
 
   // Messages: every occurrence pops up once (id includes the repetition).
@@ -412,7 +406,7 @@ export function labView(state, game, now) {
   let walked = 0;
   for (let i = 1; i < (state.trail?.length ?? 0); i++) walked += Math.hypot(state.trail[i][0] - state.trail[i - 1][0], state.trail[i][1] - state.trail[i - 1][1]);
   const stats = {
-    playedMs: e, walkedM: Math.round(walked), clues: revealed.length, cluesTotal: game.points.length,
+    playedMs: e, walkedM: Math.round(walked), clues: revealed.length, cluesTotal: game.points.filter((p) => !p.unlock).length,
     zones: Object.values(lab.zoneMs).filter((ms) => ms > 0).length, zonesTotal: game.zones.length,
     beacons: lab.beaconHits, codes: codesFound.length,
   };
@@ -420,20 +414,13 @@ export function labView(state, game, now) {
   return {
     fog: { radius: L.fog?.radius ?? 80, trail: L.fog?.trail ?? 40 },
     started: e != null, status, ended: !!ended, elapsedMs: e, enabled, waitingMs: waitingMs(state, now),
-    here, alerts: [], points, stats, seed: game.lab.seed ?? game.lab.beacon?.seed ?? '',
+    here, alerts: status === 'running' ? mechAlerts(mech) : [], points, stats, seed: game.lab.seed ?? game.lab.beacon?.seed ?? '',
     dark,
     darkInfo: dn && { zone: dn.zone && zoneName(dn.zone), backInMs: dn.backInMs, next: dn.next.inMs != null ? { zone: zoneName(dn.next.zone), inMs: dn.next.inMs } : null },
     end: endO && endO.k < 0 ? { inMs: endO.nextInMs, place: L.end.place } : null,
     hasStartCode: !!L.startCode,
     beacon: beaconAt(state, game, now), beaconHits: lab.beaconHits,
-    score, zoneMin, journal, codesFound, messages,
+    score, zoneMin, codesFound, messages, mech,
   };
 }
 
-// How a revealed clue reads in the lab (riddle, fake, code word) or null.
-export function labClue(state, game, pointId) {
-  if (!game.lab || !on(state, 'clues')) return null;
-  const c = game.lab.clues?.[pointId];
-  if (!c) return null;
-  return { ...c, solved: !!state.lab?.answers?.[pointId], attempts: state.lab?.attempts?.[pointId] ?? 0 };
-}

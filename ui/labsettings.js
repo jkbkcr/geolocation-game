@@ -63,9 +63,8 @@ registerSection({
   id: 'score', title: 'Body',
   html: ({ L }) => { const P = L.points ?? {}; return `
     ${field('s_pZone', 'Za minutu v zóně', P.perZoneMinute ?? 1, '', 'number')}
-    ${field('s_pClue', 'Za prozkoumanou indicii', P.perClue ?? 10, '', 'number')}
-    ${field('s_pRiddle', 'Za vyřešenou hádanku', P.perRiddle ?? 15, '', 'number')}`; },
-  collect: () => ({ lab: { points: clean({ perZoneMinute: num(v('s_pZone')), perClue: num(v('s_pClue')), perRiddle: num(v('s_pRiddle')) }) } }),
+    ${field('s_pClue', 'Za prozkoumanou indicii', P.perClue ?? 10, 'místa odemčená kódem mají body nastavené u kódu', 'number')}`; },
+  collect: () => ({ lab: { points: clean({ perZoneMinute: num(v('s_pZone')), perClue: num(v('s_pClue')) }) } }),
 });
 
 registerSection({
@@ -108,37 +107,17 @@ registerSection({
   collect: () => ({ lab: { beacon: { ...clean({ mode: v('s_bMode'), areaRadius: num(v('s_bArea')), count: num(v('s_bCount')), at: parseAt(v('s_bAt')), every: num(v('s_bEvery')), radius: num(v('s_bRadius')), points: num(v('s_bPoints')) }), seed: null } } }),
 });
 
-registerSection({
-  id: 'clues', title: 'Typy indicií',
-  html: ({ L, game }) => game.points.map((p) => {
-    const c = L.clues?.[p.id] ?? {};
-    const t = c.type ?? 'normal';
-    const opt = (val, l) => `<option value="${val}" ${t === val ? 'selected' : ''}>${l}</option>`;
-    return `<div class="row-card" data-clue="${p.id}" data-type="${t}"><b>${esc(p.title)}</b>
-      <select>${opt('normal', 'Běžná (text indicie)')}${opt('riddle', 'Hádanka')}${opt('fake', 'Falešná stopa')}${opt('codeword', 'Kódové slovo')}</select>
-      <input data-k="question" placeholder="Otázka hádanky" value="${esc(c.question)}">
-      <input data-k="answers" placeholder="Správné odpovědi, oddělené čárkou" value="${esc((c.answers ?? []).join(', '))}">
-      <input data-k="text" placeholder="Text (falešná stopa / kódové slovo)" value="${esc(c.text)}">
-      <input data-k="word" placeholder="Kódové slovo" value="${esc(c.word)}"></div>`;
-  }).join(''),
-  collect: () => {
-    const clues = {};
-    for (const r of document.querySelectorAll('[data-clue]')) {
-      const type = r.querySelector('select').value;
-      const g = (k) => r.querySelector(`[data-k="${k}"]`).value.trim();
-      if (type === 'riddle') clues[r.dataset.clue] = { type, question: g('question'), answers: g('answers').split(',').map((s) => s.trim()).filter(Boolean) };
-      if (type === 'fake') clues[r.dataset.clue] = { type, text: g('text') };
-      if (type === 'codeword') clues[r.dataset.clue] = { type, text: g('text'), word: g('word') };
-    }
-    return { lab: { clues } };
-  },
-});
-
 const codeCard = (c = {}) => `<div class="row-card" data-code data-hash="${esc(c.hash)}">
     <input data-k="label" placeholder="Název (např. Světelný signál)" value="${esc(c.label)}">
     <input data-k="code" placeholder="${c.hash ? 'Kód je nastavený – napiš nový pro změnu' : 'Kód (např. SVETLO)'}">
     <input data-k="points" type="number" step="any" placeholder="Body" value="${esc(c.points)}">
     <input data-k="message" placeholder="Zpráva po zadání" value="${esc(c.message)}">
+    <span class="small">Místo, které kód odemkne (nepovinné):</span>
+    <input data-k="pTitle" placeholder="Název místa" value="${esc(c.place?.title)}">
+    <input data-k="pAt" placeholder="Souřadnice: 49.3205, 13.7004 (z QGIS / mapy)" value="${esc(c.place?.at?.join(', '))}">
+    <input data-k="pRadius" type="number" step="any" placeholder="Poloměr odemčení (m), výchozí 10" value="${esc(c.place?.radius)}">
+    <input data-k="pPoints" type="number" step="any" placeholder="Body za prozkoumání" value="${esc(c.place?.points)}">
+    <input data-k="pText" placeholder="Zápis do deníku po prozkoumání" value="${esc(c.place?.text)}">
     <button type="button" class="rm">Odebrat kód</button></div>`;
 registerSection({
   id: 'codes', title: 'Kódy',
@@ -147,7 +126,10 @@ registerSection({
   collect: () => ({ lab: { codes: [...document.querySelectorAll('[data-code]')].map((r) => {
     const x = rowValues(r);
     const hash = x.code ? hashCode(x.code) : r.dataset.hash;
-    return hash ? clean({ hash, label: x.label, points: num(x.points ?? ''), message: x.message }) : null;
+    const at = (x.pAt ?? '').split(/[,;\s]+/).filter(Boolean).map(Number);
+    const place = at.length === 2 && at.every(Number.isFinite)
+      ? clean({ title: x.pTitle, at, radius: num(x.pRadius ?? ''), points: num(x.pPoints ?? ''), text: x.pText }) : undefined;
+    return hash ? clean({ hash, label: x.label, points: num(x.points ?? ''), message: x.message, place }) : null;
   }).filter(Boolean) } }),
 });
 

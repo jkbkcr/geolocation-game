@@ -5,6 +5,7 @@ import { loadGame } from '../core/game.js';
 import { loadLab, hashCode } from '../core/lab.js';
 import { toLatLon } from '../core/geo.js';
 import { initialState, reduce } from '../core/state.js';
+import { view } from '../core/rules.js';
 import { tickOutage, outageView, outageZone } from '../core/mech/outage.js';
 import { tickContamination, contaminationView, contaminationPoints } from '../core/mech/contamination.js';
 import { attachPlaces, isPointHidden } from '../core/mech/places.js';
@@ -66,4 +67,28 @@ test('places: hidden until the code, then explorable; journal lists them with no
   s = reduceNote(s, { type: 'lab:note', text: ' poznámka ', t: 10 });
   const j = journalEntries(s, g, 20);
   assert.deepEqual(j.map((e) => [e.kind, e.text]), [['place', 'Zápis'], ['note', 'poznámka']]);
+});
+
+test('integration: tick runs outage + contamination, contaminated zone earns nothing, places via view', () => {
+  const g = mk({
+    points: { perZoneMinute: 1 },
+    outage: { at: 100, every: 100, deadline: 3 },
+    contamination: { at: 0, every: 60, duration: 30, count: 1, perMinute: 2, zones: ['namesti'] },
+    codes: [{ hash: hashCode('SVETLO'), points: 0, place: { title: 'Studna', at: [49.3205, 13.7004], radius: 10, text: 'Zápis', points: 15 } }],
+  });
+  let s = initialState(g);
+  for (const m of ['score', 'outage', 'contamination', 'codes', 'journal']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
+  s = reduce(s, { type: 'lab:start', t: 0 }, g);
+  s = walk(g, s, at(g, 'namesti'), 0, 125000, (s, t) => reduce(s, { type: 'tick', t }, g));
+  let v = view(s, g, 125000);
+  assert.equal(s.lab.zoneMs.namesti ?? 0, 0, 'no zone points while contaminated');
+  assert.equal(v.lab.score, -4);
+  assert.ok(v.lab.alerts.some((a) => a.kind === 'danger'));
+  assert.equal(v.total, 4, 'place hidden before the code');
+  s = reduce(s, { type: 'lab:code', code: 'SVETLO', t: 126000 }, g);
+  v = view(s, g, 126000);
+  assert.equal(v.total, 5);
+  assert.deepEqual(v.hidden, []);
+  s = reduce(s, { type: 'lab:note', text: 'ahoj', t: 127000 }, g);
+  assert.equal(view(s, g, 128000).lab.mech.journal.at(-1).text, 'ahoj');
 });

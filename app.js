@@ -10,6 +10,8 @@ import { loadLab, attachRoads } from './core/lab.js';
 import { applyOverrides } from './core/labconfig.js';
 import { LabSettings, loadOverrides } from './ui/labsettings.js';
 import { LabUI } from './ui/lab.js';
+import { MechUI } from './ui/mech.js';
+import './ui/mechsettings.js';
 
 const params = new URLSearchParams(location.search);
 const SIM = params.has('sim');
@@ -46,10 +48,12 @@ async function main() {
     map.update(s, v);
     panel.update(s, v);
     labUI?.update(s, v);
+    mechUI?.update(s, v);
   };
   const labUI = LAB ? new LabUI(game, (a) => transport.sendAction(a), { requestGps: () => requestGps?.() }) : null;
   let requestGps = null;
-  if (labUI) panel.clueBody = (s, v) => labUI.clueBody(s, v);
+  const mechUI = LAB ? new MechUI(game, (a) => transport.sendAction(a)) : null;
+  if (mechUI) panel.clueBody = (s, v) => mechUI.clueBody(s, v);
   if (LAB) new LabSettings(game, data, labData);
   transport.onState(render);
   // Countdown ticks without new state
