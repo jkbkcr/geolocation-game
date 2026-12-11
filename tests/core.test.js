@@ -7,7 +7,7 @@ import { loadGame } from '../core/game.js';
 import { initialState, reduce } from '../core/state.js';
 import { view } from '../core/rules.js';
 
-const data = JSON.parse(readFileSync(new URL('../data/game.json', import.meta.url)));
+const data = JSON.parse(readFileSync(new URL('./fixture-game.json', import.meta.url)));
 const game = loadGame(data);
 const o = game.origin;
 const fixAt = (x, y, accuracy = 5) => { const { lat, lon } = toLatLon(o, x, y); return { lat, lon, accuracy }; };

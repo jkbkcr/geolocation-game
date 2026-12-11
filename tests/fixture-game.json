@@ -1,0 +1,162 @@
+{
+  "id": "hd-night-mvp",
+  "_note": "PLACEHOLDER DATA. Origin = centre of Mírové náměstí per OpenStreetMap. Zones, points and texts are made up: replace with real ones walked on site.",
+  "origin": {
+    "lat": 49.321,
+    "lon": 13.7004
+  },
+  "settings": {
+    "revealDelaySec": 10,
+    "hintRadius": 40,
+    "pointFence": {
+      "enterMargin": 3,
+      "exitMargin": 8,
+      "maxAccuracy": 20
+    }
+  },
+  "zones": [
+    {
+      "id": "north",
+      "name": "Severní ulice",
+      "color": "#5a7a3a",
+      "center": [
+        49.322259,
+        13.7004
+      ],
+      "radius": 40
+    },
+    {
+      "id": "east",
+      "name": "Východ",
+      "color": "#7a4a6a",
+      "center": [
+        49.32082,
+        13.702745
+      ],
+      "radius": 45
+    },
+    {
+      "id": "namesti",
+      "polygon": [
+        [
+          49.321153,
+          13.699135
+        ],
+        [
+          49.320955,
+          13.699273
+        ],
+        [
+          49.32095,
+          13.699443
+        ],
+        [
+          49.320887,
+          13.699799
+        ],
+        [
+          49.320684,
+          13.700937
+        ],
+        [
+          49.321163,
+          13.701045
+        ],
+        [
+          49.321316,
+          13.700007
+        ],
+        [
+          49.321273,
+          13.699481
+        ]
+      ],
+      "name": "Náměstí",
+      "color": "#3a5f8a"
+    }
+  ],
+  "points": [
+    {
+      "id": "p1",
+      "title": "Kašna",
+      "at": [
+        49.321045,
+        13.700055
+      ],
+      "radius": 10,
+      "text": "Placeholder: Pod kašnou je vyryté číslo 7."
+    },
+    {
+      "id": "p2",
+      "title": "Brána",
+      "at": [
+        49.322349,
+        13.7004
+      ],
+      "radius": 10,
+      "text": "Placeholder: Hledej znamení u staré brány."
+    },
+    {
+      "id": "p3",
+      "title": "Zahrada",
+      "at": [
+        49.320775,
+        13.702814
+      ],
+      "radius": 10,
+      "text": "Placeholder: Druhá indicie je ukryta tady."
+    },
+    {
+      "id": "p4",
+      "title": "Roh",
+      "at": [
+        49.320191,
+        13.698882
+      ],
+      "radius": 10,
+      "text": "Placeholder: Poslední stopa vede zpět na náměstí."
+    }
+  ],
+  "sim": {
+    "route": [
+      [
+        49.32046,
+        13.701228
+      ],
+      [
+        49.321045,
+        13.700055
+      ],
+      [
+        49.32154,
+        13.699986
+      ],
+      [
+        49.322349,
+        13.7004
+      ],
+      [
+        49.321809,
+        13.701228
+      ],
+      [
+        49.320775,
+        13.702814
+      ],
+      [
+        49.32046,
+        13.701228
+      ],
+      [
+        49.320191,
+        13.698882
+      ],
+      [
+        49.32064,
+        13.7004
+      ]
+    ],
+    "speedMps": 1.4,
+    "noiseM": 6
+  }
+}

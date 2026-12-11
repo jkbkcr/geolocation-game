@@ -6,7 +6,7 @@ import { toLatLon } from '../core/geo.js';
 import { LocalTransport } from '../transport/local.js';
 import { SimulatedWalker } from '../location/simulated.js';
 
-const game = loadGame(JSON.parse(readFileSync(new URL('../data/game.json', import.meta.url))));
+const game = loadGame(JSON.parse(readFileSync(new URL('./fixture-game.json', import.meta.url))));
 const memStorage = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 
 test('LocalTransport persists investigations and restores them', () => {

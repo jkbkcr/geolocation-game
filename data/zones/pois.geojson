@@ -1,0 +1,125 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 1,
+    "name": "morový sloup",
+    "radius": 5
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     13.700674608763958,
+     49.32100645980342
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 2,
+    "name": "za kostelem",
+    "radius": 5
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     13.699019268149543,
+     49.3207709607011
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 3,
+    "name": "proud",
+    "radius": 5
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     13.699973264648207,
+     49.319620901473755
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 4,
+    "name": "matějků",
+    "radius": 5
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     13.702451681758852,
+     49.320374887672
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 5,
+    "name": "pekárna",
+    "radius": 5
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     13.702546722212254,
+     49.32120381643977
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 6,
+    "name": "pivovar",
+    "radius": 5
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     13.699603244271051,
+     49.32168122496204
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 7,
+    "name": "fara",
+    "radius": 5
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     13.699027322879102,
+     49.32107823959492
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": 8,
+    "name": "věž",
+    "radius": 5
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     13.698267366455884,
+     49.321916140266666
+    ]
+   }
+  }
+ ]
+}
