@@ -41,10 +41,11 @@ registerSection({
     ${field('s_startAt', 'Začátek hry v', L.startAt ?? '', 'např. 19:00 – herní hodiny všech telefonů se rozběhnou ve stejnou chvíli (podle hodin v telefonu). Prázdné = při stisku Spustit.')}
     ${field('s_endAt', 'Konec hry', L.end?.at, AT)}
     ${field('s_endPlace', 'Místo srazu', L.end?.place)}
+    ${field('s_endPlaceAt', 'Místo srazu – souřadnice', L.end?.placeAt?.join(', ') ?? '', 'např. 49.321006, 13.700675 – po konci hry tam na mapě bliká 🚩')}
     ${field('s_endText', 'Zpráva na konci', L.end?.text)}`,
   collect: ({ L }) => ({ lab: {
     seed: v('s_seed').trim(), startAt: v('s_startAt').trim(),
-    end: clean({ at: parseAt(v('s_endAt')), place: v('s_endPlace').trim(), text: v('s_endText').trim() }),
+    end: clean({ at: parseAt(v('s_endAt')), place: v('s_endPlace').trim(), text: v('s_endText').trim(), placeAt: ((a) => (a.length === 2 && a.every(Number.isFinite) ? a : undefined))(v('s_endPlaceAt').split(/[,;\s]+/).filter(Boolean).map(Number)) }),
   } }),
 });
 
@@ -76,10 +77,10 @@ registerSection({
     ${field('s_darkAt', 'První zhasne', D.at, AT)}
     ${field('s_darkEvery', 'Další zóna zhasne každých (min)', D.every, '', 'number')}
     ${field('s_darkDur', 'Tma trvá (min)', D.duration, '', 'number')}
-    ${select('s_darkOrder', 'Pořadí', D.order ?? 'list', [['list', 'Po řadě'], ['random', 'Náhodně (podle klíče)']])}
+    <p class="small">Zóny zhasínají náhodně podle herního klíče (nikdy dvakrát po sobě stejná).</p>
     <div class="zones"><span>Které zóny se střídají</span>${zones}</div>`;
   },
-  collect: () => ({ lab: { dark: clean({ at: parseAt(v('s_darkAt')), every: num(v('s_darkEvery')), duration: num(v('s_darkDur')), order: v('s_darkOrder'),
+  collect: () => ({ lab: { dark: clean({ at: parseAt(v('s_darkAt')), every: num(v('s_darkEvery')), duration: num(v('s_darkDur')), order: 'random',
     zones: [...document.querySelectorAll('[data-zone]')].filter((c) => c.checked).map((c) => c.dataset.zone) }) } }),
 });
 
@@ -94,15 +95,14 @@ registerSection({
 registerSection({
   id: 'beacon', title: 'Maják',
   html: ({ L }) => { const B = L.beacon ?? {}; return `
-    ${select('s_bMode', 'Kde se objevuje', B.mode ?? 'list', [['list', 'Pevná místa (po řadě)'], ['random', 'Náhodně v zónách'], ['area', 'Náhodně v okolí náměstí']],
-      'v okolí = na ulici nebo cestě do zadané vzdálenosti od středu náměstí')}
-    ${field('s_bArea', 'Okolí – do vzdálenosti (m)', B.areaRadius ?? 300, 'jen pro „v okolí náměstí“; mapa sahá asi 450 m', 'number')}
+    <p class="small">Maják se objevuje náhodně (podle herního klíče) na ulici nebo cestě uvnitř hranice hry. Bez hranice do zadané vzdálenosti od náměstí.</p>
+    ${field('s_bArea', 'Bez hranice: do vzdálenosti (m)', B.areaRadius ?? 600, 'použije se, jen když je vypnutá Hranice hry', 'number')}
     ${field('s_bCount', 'Počet majáků naráz', B.count ?? 1, '', 'number')}
     ${field('s_bAt', 'Objeví se', B.at ?? 0, AT)}
     ${field('s_bEvery', 'Přesune se každých (min)', B.every ?? 5, 'i desetinné: 0.25 = 15 s (pro testování)', 'number')}
     ${field('s_bRadius', 'Poloměr (m)', B.radius ?? 25, '', 'number')}
     ${field('s_bPoints', 'Body za chycení', B.points ?? 20, '', 'number')}`; },
-  collect: () => ({ lab: { beacon: { ...clean({ mode: v('s_bMode'), areaRadius: num(v('s_bArea')), count: num(v('s_bCount')), at: parseAt(v('s_bAt')), every: num(v('s_bEvery')), radius: num(v('s_bRadius')), points: num(v('s_bPoints')) }), seed: null } } }),
+  collect: () => ({ lab: { beacon: { ...clean({ areaRadius: num(v('s_bArea')), count: num(v('s_bCount')), at: parseAt(v('s_bAt')), every: num(v('s_bEvery')), radius: num(v('s_bRadius')), points: num(v('s_bPoints')) }), seed: null } } }),
 });
 
 const codeCard = (c = {}) => `<div class="row-card" data-code data-hash="${esc(c.hash)}">

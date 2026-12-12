@@ -97,6 +97,7 @@ export class MapView {
     for (const z of this.game.zones) this.drawZone(z, active.has(z.id), dark.has(z.id));
     this.drawPaint();
     this.drawHazards();
+    this.drawLabAreas();
     this.drawAttribution();
     if (!this.state) return;
     this.drawHints();
@@ -104,7 +105,9 @@ export class MapView {
     if (this.view?.lab?.enabled.fog) this.drawFog();
     this.drawTrail();
     this.drawFound();
+    this.drawEndPlace();
     this.drawPosition();
+    this.drawCompass();
     this.drawScale();
   }
 
@@ -315,7 +318,84 @@ export class MapView {
       ctx.fillStyle = '#c07828'; ctx.font = '16px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('✦', x, y);
     }
+    // Detector: where it goes next (dashed, faint)
+    ctx.setLineDash([4, 5]);
+    for (const c of b.next ?? []) {
+      const [x, y] = this.toScreen(c);
+      ctx.beginPath(); ctx.arc(x, y, b.radius * this.scale, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(200,120,40,.6)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = 'rgba(200,120,40,.7)'; ctx.font = '13px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('📡', x, y);
+    }
+    ctx.setLineDash([]);
     ctx.restore();
+  }
+
+  // Lab: game boundary (red dashed line) and the forge (⚒ zone).
+  drawLabAreas() {
+    const L = this.game.lab;
+    if (!L || !this.view?.lab) return;
+    const { ctx } = this;
+    const E = this.view.lab.enabled ?? {};
+    ctx.save();
+    if (E.boundary && L.boundary?.shape) {
+      this.shapePath(L.boundary.shape);
+      ctx.strokeStyle = this.view.lab.mech?.boundary?.outside ? '#ff5040' : 'rgba(220,80,60,.75)';
+      ctx.lineWidth = 3; ctx.setLineDash([12, 8]); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (E.inventory && L.forge?.shape) {
+      const inside = !!this.view.lab.mech?.inventory?.forge?.inside;
+      this.shapePath(L.forge.shape);
+      ctx.globalAlpha = inside ? 0.45 : 0.25; ctx.fillStyle = '#c06a20'; ctx.fill();
+      ctx.globalAlpha = 1; ctx.strokeStyle = '#e08a30'; ctx.lineWidth = inside ? 3 : 2; ctx.stroke();
+      const c = centroid(L.forge.shape.points);
+      const [x, y] = this.toScreen(c);
+      ctx.fillStyle = '#f0b060'; ctx.font = 'bold 18px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('⚒', x, y);
+      ctx.font = 'bold 12px system-ui'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText(L.forge.name ?? 'Kovárna', x, y - 14);
+    }
+    ctx.restore();
+  }
+
+  // Lab: meeting point after the end of the game (pulsing flag)
+  drawEndPlace() {
+    const E = this.view?.lab?.endPlace;
+    if (!E?.show) return;
+    const { ctx } = this;
+    const [x, y] = this.toScreen(E);
+    const t = (Date.now() % 1600) / 1600;
+    ctx.save();
+    for (const k of [0, 0.5]) {
+      const f = (t + k) % 1;
+      ctx.beginPath(); ctx.arc(x, y, 10 + f * 40, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(120,220,140,${1 - f})`; ctx.lineWidth = 3; ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fillStyle = '#5ad070'; ctx.fill();
+    ctx.font = '20px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('🚩', x + 2, y - 14);
+    ctx.font = 'bold 13px system-ui'; ctx.fillStyle = '#a8f0b8';
+    ctx.fillText(E.name, x, y + 26);
+    ctx.restore();
+  }
+
+  // Lab: compass item: arrow at the map edge pointing to the nearest beacon
+  drawCompass() {
+    const b = this.view?.lab?.beacon, p = this.state?.position;
+    if (!b || !p || !this.view.lab.mech?.compass) return;
+    const near = (b.centers ?? [b.center]).reduce((a, c) => (!a || Math.hypot(c.x - p.x, c.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? c : a), null);
+    const [sx, sy] = this.toScreen(near);
+    if (sx > 20 && sy > 20 && sx < this.w - 20 && sy < this.h - 20) return; // on screen already
+    const cx = this.w / 2, cy = this.h / 2, ang = Math.atan2(sy - cy, sx - cx);
+    const r = Math.min(this.w, this.h) / 2 - 28;
+    const ax = cx + Math.cos(ang) * r, ay = cy + Math.sin(ang) * r;
+    const { ctx } = this;
+    ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang);
+    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -10); ctx.lineTo(-3, 0); ctx.lineTo(-8, 10); ctx.closePath();
+    ctx.fillStyle = '#e09030'; ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = '#e09030'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText(`🧭 ${Math.round(Math.hypot(near.x - p.x, near.y - p.y))} m`, ax - Math.cos(ang) * 26, ay - Math.sin(ang) * 26);
   }
 
   // Lab: fog of war. Black everywhere except 80 m around you and 40 m

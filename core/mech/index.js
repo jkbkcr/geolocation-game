@@ -105,6 +105,7 @@ export function mechView(state, game, now) {
     paint: on(state, 'paint') ? paintView(state, game) : null,
     inventory: on(state, 'inventory') ? inventoryView(state, game) : null,
     boundary: on(state, 'boundary') ? boundaryView(state, game) : null,
+    compass: !!effect(state, game, 'compass'),
     places: game.points.filter((p) => p.unlock && !isPointHidden(state, game, p)).map((p) => ({ id: p.id, title: p.title })),
     
   };

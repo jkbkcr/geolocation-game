@@ -127,3 +127,51 @@ test('inventory: code "meč" gives the sword once, zones pay twice as fast', () 
   const zone = v.lab.points.bySrc.find((b) => b.src === 'zone').pts, bonus = v.lab.points.bySrc.find((b) => b.src === 'item').pts;
   assert.ok(zone >= 1 && bonus === zone, `zone ${zone} bonus ${bonus}`);
 });
+
+test('forge: craft a gas mask from filter + rag, it protects from contamination', () => {
+  const sq = (x0, y0, d) => [[x0, y0], [x0 + d, y0], [x0 + d, y0 + d], [x0, y0 + d]].map(([x, y]) => { const ll = toLatLon(game0.origin, x, y); return [ll.lat, ll.lon]; });
+  const game0 = loadGame(JSON.parse(readFileSync(new URL('./fixture-game.json', import.meta.url))));
+  const g = mk({
+    contamination: { at: 0, every: 60, duration: 30, count: 1, perMinute: 2, zones: ['namesti'] },
+    items: [
+      { id: 'rag', name: 'Hadr', kind: 'base', codes: [hashCode('Hadr')] },
+      { id: 'filter', name: 'Filtr', kind: 'part', codes: [hashCode('Filtr')] },
+      { id: 'mask', name: 'Plynová maska', kind: 'crafted', noContamination: true },
+    ],
+    forge: { polygon: sq(300, 300, 30), craftSec: 20, recipes: [{ makes: 'mask', needs: ['filter', 'rag'] }] },
+  });
+  let s = initialState(g);
+  for (const m of ['score', 'inventory', 'contamination']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
+  s = reduce(s, { type: 'lab:start', t: 0 }, g);
+  s = reduce(s, { type: 'lab:code', code: 'hadr', t: 1 }, g);
+  s = reduce(s, { type: 'lab:code', code: 'hadr', t: 2 }, g);
+  assert.equal(s.lab.items.length, 1, 'code once');
+  s = reduce(s, { type: 'lab:craft', recipe: 0, t: 3 }, g);
+  assert.equal(s.lab.crafting, null, 'missing filter');
+  s = reduce(s, { type: 'lab:code', code: 'FILTR', t: 4 }, g);
+  s = reduce(s, { type: 'lab:craft', recipe: 0, t: 5 }, g);
+  assert.equal(s.lab.crafting, null, 'not in the forge');
+  s = walk(g, s, { x: 315, y: 315 }, 5000, 10000, (s, t) => reduce(s, { type: 'tick', t }, g));
+  assert.equal(s.lab.inForge, true);
+  s = reduce(s, { type: 'lab:craft', recipe: 0, t: 10000 }, g);
+  s = walk(g, s, { x: 315, y: 315 }, 15000, 35000, (s, t) => reduce(s, { type: 'tick', t }, g));
+  assert.deepEqual(s.lab.items.map((x) => x.id), ['mask']);
+  s = walk(g, s, at(g, 'namesti'), 40000, 160000, (s, t) => reduce(s, { type: 'tick', t }, g));
+  const v = view(s, g, 160000);
+  assert.equal(v.lab.mech.contamination.protected, true);
+  assert.equal(v.lab.points.bySrc.find((b) => b.src === 'contamination'), undefined);
+});
+
+test('boundary: warning outside (with slack), beacon catch gives a base item', () => {
+  const sqLL = (g, x0, y0, d) => [[x0, y0], [x0 + d, y0], [x0 + d, y0 + d], [x0, y0 + d]].map(([x, y]) => { const ll = toLatLon(g.origin, x, y); return [ll.lat, ll.lon]; });
+  const g0 = loadGame(JSON.parse(readFileSync(new URL('./fixture-game.json', import.meta.url))));
+  const g = mk({ boundary: { polygon: sqLL(g0, -50, -50, 100), warnMargin: 5 } });
+  let s = reduce(start(g), { type: 'lab:toggle', mechanic: 'boundary', on: true, t: 0 }, g);
+  s = reduce(s, { type: 'position', fix: fix(g, { x: 53, y: 0 }), t: 1000 }, g);
+  assert.equal(view(s, g, 1000).lab.mech.boundary.outside, false, 'within slack');
+  s = reduce(s, { type: 'position', fix: fix(g, { x: 70, y: 0 }), t: 2000 }, g);
+  s = reduce(s, { type: 'position', fix: fix(g, { x: 70, y: 0 }), t: 3000 }, g);
+  const v = view(s, g, 3000);
+  assert.equal(v.lab.mech.boundary.outside, true);
+  assert.ok(v.lab.alerts.some((a) => a.kind === 'danger'));
+});

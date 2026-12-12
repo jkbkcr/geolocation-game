@@ -10,11 +10,35 @@ body.contaminated::after { content: ''; position: fixed; inset: 0; pointer-event
 #journal li .del { display: inline; width: auto; margin: 0; padding: 2px 8px; font-size: 11px; }
 #journal textarea { width: 100%; box-sizing: border-box; min-height: 70px; background: #0a0a0a; color: var(--fg); border: 1px solid #2a2a2a; border-radius: 10px; padding: 10px; font: inherit; }
 .jtext { white-space: pre-wrap; margin: 0 0 4px; }
-#inventory .inv { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
-#inventory .item { border: 1px solid #3a3320; background: #15120a; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 3px; text-align: center; }
-#inventory .item .ic { font-size: 34px; }
-#inventory .item b { color: #e0c070; }
-#inventory .item .eff { color: #9fe08a; font-size: 13px; }
-#inventory .item small { font-size: 11px; }
+/* HUD: one chip per upcoming thing */
+#hudNext { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; padding: 2px 8px 6px; }
+#hudNext .chip { font-size: 12.5px; padding: 3px 9px; border-radius: 12px; border: 1px solid #3a3320; background: #15120a; color: #c8b078; white-space: nowrap; }
+#hudNext .chip b { color: #f0d890; font-variant-numeric: tabular-nums; }
+#hudNext .chip.beacon { border-color: #6a4a20; color: #e0a060; background: #1c1208; }
+#hudNext .chip.dark { border-color: #3a3a4a; color: #a8a8c0; background: #101018; }
+#hudNext .chip.end { border-color: #2a5a3a; color: #90d0a0; background: #0c160f; }
+#hudNext .ver { margin-left: auto; font-size: 10px; color: #5a4a28; }
+#invBar { display: flex; align-items: center; gap: 5px; padding: 5px 8px; border-radius: 10px; background: #100d06; border: 1px solid #3a3320; }
+#invBar .lbl { font-size: 16px; margin-right: 2px; }
+#invBar .slot { width: 30px; height: 30px; border-radius: 7px; border: 1px dashed #3a3320; display: inline-flex; align-items: center; justify-content: center; font-size: 19px; }
+#invBar .slot.full { border: 1px solid #6a5a30; background: #1c170a; }
+#invBar .rate { color: #9fe08a; font-weight: bold; margin-left: auto; }
+#invBar .forge { color: #f0b060; font-weight: bold; margin-left: auto; animation: mechPulse 1.4s infinite; }
+#inventory h3 { margin: 14px 0 4px; font-size: 15px; color: #f0b060; }
+#inventory h4 { margin: 10px 0 6px; font-size: 13px; color: var(--dim); font-weight: normal; }
+#inventory .inv { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px; }
+#inventory .item { border: 1px solid #3a3320; background: #15120a; border-radius: 10px; padding: 7px; display: flex; flex-direction: column; gap: 2px; text-align: center; }
+#inventory .item.missing { opacity: .4; filter: grayscale(1); border-style: dashed; }
+#inventory .item .ic { font-size: 26px; }
+#inventory .item b { color: #e0c070; font-size: 13px; }
+#inventory .item small { font-size: 10.5px; }
 #inventory .item .dim { color: var(--dim); }
 #inventory .rate { color: #9fe08a; }
+#inventory .recipe { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; color: #888; }
+#inventory .recipe.ready { color: #e0c070; }
+#inventory .recipe span { flex: 1; }
+#inventory .recipe button { width: auto; margin: 0; padding: 6px 12px; }
+#inventory .recipe.ready button:not(:disabled) { background: #6a4a18; color: #ffe0a0; border-color: #a07020; }
+#inventory .crafting { color: #f0b060; margin: 6px 0; }
+#inventory .crafting .bar { height: 6px; background: #2a1a08; border-radius: 3px; overflow: hidden; margin-top: 4px; }
+#inventory .crafting .bar i { display: block; height: 100%; background: #f0b060; }

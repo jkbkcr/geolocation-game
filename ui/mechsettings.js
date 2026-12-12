@@ -58,23 +58,55 @@ registerSection({
     full: num($('s_pnFull').value), bonus: num($('s_pnBonus').value), maxAccuracy: num($('s_pnAcc').value) }) } }),
 }, { after: 'journal' });
 
-const itemCard = (it = {}, esc) => `<div class="row-card" data-item data-id="${esc(it.id)}" data-codes="${esc((it.codes ?? []).join(','))}">
-    <input data-k="icon" placeholder="Ikona (emoji)" value="${esc(it.icon)}">
-    <input data-k="name" placeholder="Název (např. Meč)" value="${esc(it.name)}">
-    <input data-k="code" placeholder="${it.codes?.length ? 'Kód je nastavený – napiš nový pro změnu' : 'Kód (např. MEC)'}">
-    <label class="f"><span>Body v zónách × (násobek)</span><input data-k="zoneRate" type="number" step="any" placeholder="1" value="${esc(it.zoneRate)}"></label>
-    <input data-k="text" placeholder="Popis" value="${esc(it.text)}">
-    <button type="button" class="rm">Odebrat předmět</button></div>`;
 const escS = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const FX = [['compass', 'šipka k majáku'], ['detector', 'ukáže příští maják'], ['noContamination', 'chrání před zamořením'], ['darkWorks', 'funguje ve tmě'], ['tools', 'rychlejší oprava poruchy']];
+const itemCard = (it = {}) => `<div class="row-card" data-item data-id="${escS(it.id)}">
+    <div class="row"><input data-k="icon" placeholder="Ikona" value="${escS(it.icon)}" style="max-width:4.5em"><input data-k="name" placeholder="Název = kód (např. Meč)" value="${escS(it.name)}"></div>
+    <select data-k="kind">${[['base', 'Základní (maják, kód)'], ['part', 'Díl (oprava poruchy, kód)'], ['crafted', 'Z kovárny (bez kódu)']].map(([k, l]) => `<option value="${k}" ${(it.kind ?? 'base') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <label class="f"><span>Body v zónách × (násobek)</span><input data-k="zoneRate" type="number" step="any" placeholder="1" value="${escS(it.zoneRate)}"></label>
+    <div class="zones">${FX.map(([k, l]) => `<label class="cb"><input type="checkbox" data-fx="${k}" ${(k === 'tools' ? it.outageFix : it[k]) ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+    <input data-k="text" placeholder="Popis" value="${escS(it.text)}">
+    <button type="button" class="rm">Odebrat předmět</button></div>`;
+const recipeCard = (r = {}, items = []) => `<div class="row-card" data-recipe>
+    <label class="f"><span>Vykove se</span><select data-k="makes">${items.map((it) => `<option value="${escS(it.id)}" ${r.makes === it.id ? 'selected' : ''}>${escS(it.icon ?? '')} ${escS(it.name)}</option>`).join('')}</select></label>
+    <input data-k="needs" placeholder="Přísady: názvy oddělené čárkou (např. Filtr, Hadr)" value="${escS((r.needs ?? []).map((id) => items.find((x) => x.id === id)?.name ?? id).join(', '))}">
+    <button type="button" class="rm">Odebrat recept</button></div>`;
+const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
 registerSection({
-  id: 'inventory', title: 'Inventář a předměty',
-  html: ({ L }) => `<p class="small">Předmět tým dostane zadáním jeho kódu (diakritika nevadí: MEČ = MEC). „Body v zónách ×2“ = za čas v zóně dvojnásobek.</p>
-    <div id="s_items">${(L.items ?? []).map((it) => itemCard(it, escS)).join('')}</div><button type="button" data-add="s_items">+ Přidat předmět</button>`,
-  add: { s_items: () => itemCard({}, escS) },
-  collect: ({ clean, num }) => ({ lab: { items: [...document.querySelectorAll('[data-item]')].map((r, i) => {
-    const x = Object.fromEntries([...r.querySelectorAll('[data-k]')].map((el) => [el.dataset.k, el.value.trim()]));
-    const codes = x.code ? [hashCode(x.code)] : (r.dataset.codes ? r.dataset.codes.split(',') : []);
-    if (!x.name || !codes.length) return null;
-    return clean({ id: r.dataset.id || `item${i + 1}`, icon: x.icon, name: x.name, codes, zoneRate: num(x.zoneRate ?? ''), text: x.text });
-  }).filter(Boolean) } }),
+  id: 'inventory', title: 'Inventář, předměty a kovárna',
+  html: ({ L, field }) => `<p class="small">Kód k získání předmětu je jeho název (diakritika nevadí: MEČ = MEC). Předměty z kovárny kódem získat nejde. Základní předmět padá za chycený maják, díl za opravenou poruchu (náhodně podle klíče, přednostně ten, který tým ještě nemá).</p>
+    <div id="s_items">${(L.items ?? []).map((it) => itemCard(it)).join('')}</div><button type="button" data-add="s_items">+ Přidat předmět</button>
+    <h4>Kovárna</h4>
+    ${field('s_fSec', 'Kování trvá (s)', L.forge?.craftSec ?? 20, 'tým musí zůstat v kovárně', 'number')}
+    <div id="s_recipes">${(L.forge?.recipes ?? []).map((r) => recipeCard(r, L.items ?? [])).join('')}</div><button type="button" data-add="s_recipes">+ Přidat recept</button>
+    <p class="small">Nový předmět se v nabídce receptů objeví po uložení.</p>`,
+  add: { s_items: () => itemCard({}), s_recipes: () => recipeCard({}, []) },
+  collect: ({ clean, num, L }) => {
+    const items = [...document.querySelectorAll('[data-item]')].map((r) => {
+      const x = Object.fromEntries([...r.querySelectorAll('[data-k]')].map((el) => [el.dataset.k, el.value.trim()]));
+      if (!x.name) return null;
+      const fx = Object.fromEntries([...r.querySelectorAll('[data-fx]')].map((c) => [c.dataset.fx, c.checked]));
+      const it = clean({ id: r.dataset.id || slug(x.name), icon: x.icon, name: x.name, kind: x.kind, zoneRate: num(x.zoneRate ?? ''), text: x.text });
+      if (x.kind !== 'crafted') it.codes = [hashCode(x.name)];
+      for (const k of ['compass', 'detector', 'noContamination', 'darkWorks']) if (fx[k]) it[k] = true;
+      if (fx.tools) { it.outageFix = 0.5; it.outageExtraMin = 2; }
+      return it;
+    }).filter(Boolean);
+    const byName = (n) => items.find((it) => normName(it.name) === normName(n))?.id;
+    const recipes = [...document.querySelectorAll('[data-recipe]')].map((r) => {
+      const makes = r.querySelector('[data-k="makes"]').value;
+      const needs = r.querySelector('[data-k="needs"]').value.split(',').map((n) => n.trim()).filter(Boolean).map(byName).filter(Boolean);
+      return makes && needs.length ? { makes, needs } : null;
+    }).filter(Boolean);
+    return { lab: { items, forge: { ...(L.forge ?? {}), shape: undefined, craftSec: num($('s_fSec').value) ?? 20, recipes } } };
+  },
 }, { after: 'paint' });
+const normName = (n) => String(n).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+registerSection({
+  id: 'boundary', title: 'Hranice hry',
+  html: ({ L, field }) => `<p class="small">Hranice je polygon z QGIS (hranice.shp). Mimo ni se nespawnují majáky a hráč dostane varování.</p>
+    ${field('s_bWarn', 'Varovat až po (m) za hranicí', L.boundary?.warnMargin ?? 5, 'kvůli kolísání GPS', 'number')}`,
+  collect: ({ num }) => ({ lab: { boundary: { warnMargin: num($('s_bWarn').value) ?? 5 } } }),
+}, { after: 'beacon' });

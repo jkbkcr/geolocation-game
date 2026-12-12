@@ -9,14 +9,15 @@ const clock = (t) => new Date(t).toLocaleTimeString('cs-CZ', { hour: '2-digit', 
 
 export const MECH_LABELS = {
   outage: 'Porucha', contamination: 'Zamoření', journal: 'Deník (indicie jako zápisy)',
-  paint: 'Vybarvování zón', inventory: 'Inventář a předměty',
+  paint: 'Vybarvování zón', inventory: 'Inventář, předměty a kovárna', boundary: 'Hranice hry',
 };
 export const MECH_HELP = {
   outage: 'V některé zóně vypukne porucha (⚠ červeně na mapě). Dojdi do ní do vypršení času a chvíli v ní zůstaň, tím ji opravíš. Když to nestihneš, přijdeš o body.',
   contamination: 'Některá zóna je zamořená radiací (☢ žlutozeleně na mapě). Dokud v ní stojíš, odečítají se ti body každou minutu a obrazovka bliká žlutě. Zóna v té době nedává žádné body.',
   journal: 'Každá prozkoumaná indicie nebo místo se zapíše do Deníku (tlačítko Deník dole). Můžeš si tam psát i vlastní poznámky.',
   paint: 'Na začátku jsou všechny zóny nevybarvené. Kudy v zóně projdeš, tam se vybarví. Za každých 10 % zóny dostaneš body a za skoro celou vybarvenou zónu bonus. Kolik procent máš, ukazuje 🎨 pod názvem zóny.',
-  inventory: 'Tlačítko 🎒 dole otevře inventář. Předměty získáš zadáním kódu (tlačítko Kód). Meč (kód MEČ) zdvojnásobí body za čas v zónách.',
+  inventory: 'Předměty vidíš v liště nad tlačítky (klepnutím otevřeš inventář 🎒). Získáš je za chycený maják, za opravenou poruchu nebo kódem (kód = jméno předmětu, např. MEČ). V Kovárně (⚒ na mapě) z nich vykuješ silnější předměty.',
+  boundary: 'Červená přerušovaná čára je hranice hry. Když ji překročíš, obrazovka tě upozorní. Majáky se objevují jen uvnitř.',
 };
 
 export class MechUI {
@@ -40,11 +41,13 @@ export class MechUI {
       if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Opravdu?'; return; }
       send({ type: 'lab:noteDelete', noteT: Number(b.dataset.t) });
     });
-    // Inventory: 🎒 button next to ⋯
-    $('menuBtn').insertAdjacentHTML('beforebegin', '<button id="invBtn" hidden aria-label="Inventář">🎒</button>');
-    document.body.insertAdjacentHTML('beforeend', `<dialog id="inventory"><h2>Inventář</h2><div id="invList"></div>
-      <p class="small">Předměty získáš zadáním kódu (tlačítko Kód) od rozhodčího nebo z kartičky.</p><button data-close>Zavřít</button></dialog>`);
-    $('invBtn').addEventListener('click', () => $('inventory').showModal());
+    // Inventory: a strip of item slots over the buttons (always visible while
+    // the inventory is on), tap = the inventory dialog with the forge.
+    $('tools').insertAdjacentHTML('beforebegin', '<button id="invBar" hidden aria-label="Inventář"></button>');
+    document.body.insertAdjacentHTML('beforeend', `<dialog id="inventory"><h2>🎒 Inventář</h2><div id="invList"></div>
+      <h3>⚒ Kovárna</h3><div id="forgeBox"></div><button data-close>Zavřít</button></dialog>`);
+    $('invBar').addEventListener('click', () => $('inventory').showModal());
+    $('forgeBox').addEventListener('click', (e) => { const b = e.target.closest('[data-recipe]'); if (b) send({ type: 'lab:craft', recipe: Number(b.dataset.recipe) }); });
     $('inventory').querySelector('[data-close]').addEventListener('click', () => $('inventory').close());
     // The Indicie button becomes Deník while the journal is on.
     $('cluesBtn').addEventListener('click', (e) => {
@@ -69,14 +72,30 @@ export class MechUI {
     if (C?.inside && Date.now() - (this.lastBuzz ?? 0) > 15000) { this.lastBuzz = Date.now(); navigator.vibrate?.([100, 60, 100, 60, 100, 60, 100]); }
 
     // Inventory
-    $('invBtn').hidden = !M.inventory;
+    $('invBar').hidden = !M.inventory;
     if (M.inventory) {
       const I = M.inventory;
-      const html = (I.items.length ? `<div class="inv">${I.items.map((it) => `<div class="item"><span class="ic">${esc(it.icon ?? '◆')}</span><b>${esc(it.name)}</b>
-          ${it.zoneRate && it.zoneRate !== 1 ? `<span class="eff">body v zónách ×${esc(it.zoneRate)}</span>` : ''}<small>${esc(it.text ?? '')}</small><small class="dim">získáno ${clock(it.at)}</small></div>`).join('')}</div>`
-        : '<p>Zatím nemáš žádný předmět.</p>') + (I.zoneRate !== 1 ? `<p class="rate">Teď získáváš v zónách body <b>×${esc(+I.zoneRate.toFixed(2))}</b> rychleji.</p>` : '');
+      const slots = 6;
+      const icons = I.items.map((it) => `<span class="slot full" title="${esc(it.name)}">${esc(it.icon ?? '◆')}</span>`);
+      while (icons.length < slots) icons.push('<span class="slot"></span>');
+      const bar = `<span class="lbl">🎒</span>${icons.join('')}${I.zoneRate !== 1 ? `<span class="rate">×${esc(I.zoneRate)}</span>` : ''}${I.forge?.inside ? '<span class="forge">⚒ kovat</span>' : ''}`;
+      if ($('invBar').dataset.html !== bar) { $('invBar').innerHTML = bar; $('invBar').dataset.html = bar; }
+
+      const how = { base: 'za chycený maják nebo kódem', part: 'za opravenou poruchu nebo kódem', crafted: 'jen v kovárně' };
+      const card = (it) => `<div class="item ${it.count ? '' : 'missing'}"><span class="ic">${esc(it.icon ?? '◆')}</span><b>${esc(it.name)}${it.count > 1 ? ` ×${it.count}` : ''}</b>
+          <small>${esc(it.text ?? '')}</small>${it.count ? '' : `<small class="dim">získáš ${how[it.kind ?? 'base'] ?? ''}</small>`}</div>`;
+      const group = (kind, title) => { const list = I.all.filter((it) => (it.kind ?? 'base') === kind); return list.length ? `<h4>${title}</h4><div class="inv">${list.map(card).join('')}</div>` : ''; };
+      const html = group('base', 'Základní předměty') + group('part', 'Díly z oprav') + group('crafted', 'Z kovárny')
+        + (I.zoneRate !== 1 ? `<p class="rate">Teď získáváš v zónách body <b>×${esc(+I.zoneRate.toFixed(2))}</b>.</p>` : '');
       if ($('invList').dataset.html !== html) { $('invList').innerHTML = html; $('invList').dataset.html = html; }
-      $('invBtn').textContent = I.items.length ? `🎒 ${I.items.length}` : '🎒';
+
+      const F = I.forge;
+      const fh = !F ? '<p class="small">Kovárna není nastavená.</p>'
+        : `<p class="small">${F.inside ? '✓ Jsi v kovárně. Vyber, co chceš vykovat (trvá ' + F.craftSec + ' s, musíš zůstat uvnitř).' : 'Kovat můžeš jen v kovárně (⚒ oranžová zóna na mapě).'}</p>
+          ${F.crafting ? `<div class="crafting">⚒ Kuješ ${esc(F.crafting.makes?.icon ?? '')} ${esc(F.crafting.makes?.name ?? '')}… <div class="bar"><i style="width:${Math.round(F.crafting.progress * 100)}%"></i></div></div>` : ''}
+          ${F.recipes.map((r) => `<div class="recipe ${r.ready ? 'ready' : ''}"><span>${esc(r.makes?.icon ?? '')} <b>${esc(r.makes?.name ?? '?')}</b> = ${r.needs.map((n) => `${esc(n.icon ?? '')} ${esc(n.name)}`).join(' + ')}</span>
+            <button data-recipe="${r.i}" ${r.ready && F.inside && !F.crafting ? '' : 'disabled'}>Kovat</button></div>`).join('')}`;
+      if ($('forgeBox').dataset.html !== fh) { $('forgeBox').innerHTML = fh; $('forgeBox').dataset.html = fh; }
     }
 
     // Journal

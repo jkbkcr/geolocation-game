@@ -260,16 +260,18 @@ export class LabUI {
       this.lastScore = L.score;
     }
 
-    // What happens next
-    const next = [], soon = [];
+    // What happens next: one separate chip per thing (beacon, dark, end)
+    const chips = [];
     if (L.started && !L.ended) {
+      if (L.beacon?.movesInMs != null) chips.push(`<span class="chip beacon">✦ Maják se přesune za <b>${dur(L.beacon.movesInMs)}</b></span>`);
       const D = L.darkInfo;
-      if (D?.zone) soon.push(`🌑 ${esc(D.zone)} – tma ještě ${dur(D.backInMs)}`);
-      else if (D?.next?.inMs != null) soon.push(`${esc(D.next.zone)} zhasne za ${dur(D.next.inMs)}`);
-      if (L.beacon?.movesInMs != null) next.push(`✦ maják se přesune za ${dur(L.beacon.movesInMs)}`);
-      if (L.end && L.end.inMs > 0) soon.push(`konec za ${dur(L.end.inMs)}`);
+      if (D?.zone) chips.push(`<span class="chip dark">🌑 <b>${esc(D.zone)}</b> je ve tmě ještě <b>${dur(D.backInMs)}</b></span>`);
+      else if (D?.next?.inMs != null) chips.push(`<span class="chip dark">🌑 <b>${esc(D.next.zone)}</b> zhasne za <b>${dur(D.next.inMs)}</b></span>`);
+      if (L.end && L.end.inMs > 0) chips.push(`<span class="chip end">🏁 Konec hry za <b>${dur(L.end.inMs)}</b></span>`);
     }
-    $('hudNext').innerHTML = `<span class="ver">LAB ${esc(document.body.dataset.ver ?? '')}</span>${next.length ? ' · ' + next.join(' · ') : !L.started ? ' · hru zahájíš v ⋯' : ''}`;
+    if (L.ended && L.endPlace) chips.push(`<span class="chip end">🚩 Sraz: <b>${esc(L.endPlace.name)}</b></span>`);
+    const nextHtml = `${chips.join('')}${!L.started ? '<span class="chip">hru zahájíš v ⋯</span>' : ''}<span class="ver">LAB ${esc(document.body.dataset.ver ?? '')}</span>`;
+    if ($('hudNext').dataset.html !== nextHtml) { $('hudNext').innerHTML = nextHtml; $('hudNext').dataset.html = nextHtml; }
     if (!L.started && !this.introShown) { this.introShown = true; $('labintro').showModal(); }
 
     // One place for everything current (over the map): warnings, the newest
@@ -285,7 +287,6 @@ export class LabUI {
       if (z.dark) bars.push(`<div class="zb dark" style="--zc:${esc(z.color)}">🌑 <b>${esc(z.name)}</b> je zhasnutá – teď nedává body</div>`);
       else bars.push(`<div class="zb ${z.earning ? 'earning' : ''}" style="--zc:${esc(z.color)}"><i></i>Jsi v zóně <b>${esc(z.name)}</b>${z.pts != null ? ` · tady <b>${z.pts} b</b>` : ''}</div>`);
     }
-    if (soon.length) bars.push(`<div class="zb soon">${soon.join(' · ')}</div>`);
     const html = bars.join('');
     if ($('zonebar').dataset.html !== html) { $('zonebar').innerHTML = html; $('zonebar').dataset.html = html; }
 
