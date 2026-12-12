@@ -90,6 +90,11 @@
       "image": "data/img/ukazka.svg"
     },
     {
+      "at": 3,
+      "text": "Zpráva od game mastera: posílám posilu!",
+      "image": "data/img/sexymartin.jpg"
+    },
+    {
       "at": 5,
       "text": "První zóna zhasla. Za chvíli se zase rozsvítí."
     },
