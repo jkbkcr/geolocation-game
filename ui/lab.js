@@ -118,9 +118,13 @@ export class LabUI {
       const code = $('labcodeIn').value.trim();
       if (!code) return;
       const before = this.last?.[1].lab.codesFound.length ?? 0;
+      const itemsBefore = this.last?.[1].lab.mech?.inventory?.items.length ?? 0;
       send({ type: 'lab:code', code });
       const after = this.last?.[1].lab.codesFound;
-      $('labcodeMsg').textContent = after && after.length > before
+      const items = this.last?.[1].lab.mech?.inventory?.items ?? [];
+      const newItem = items.length > itemsBefore ? items[items.length - 1] : null;
+      $('labcodeMsg').textContent = newItem ? `✓ Získal jsi předmět: ${newItem.icon ?? ''} ${newItem.name}! Najdeš ho v inventáři 🎒.`
+        : after && after.length > before
         ? `✓ ${after[after.length - 1].message ?? 'Kód přijat.'}${after[after.length - 1].points ? ` (+${after[after.length - 1].points} b)` : ''}${after[after.length - 1].place ? ` Na mapě se objevilo nové místo: ${after[after.length - 1].place.title}.` : ''}`
         : '✗ Neplatný nebo už použitý kód.';
       $('labcodeIn').value = '';
@@ -295,7 +299,7 @@ export class LabUI {
       this.renderEnd(); $('labend').showModal();
     } else if ($('labend').open) this.renderEnd();
 
-    $('labCodeBtn').hidden = !L.enabled.codes;
+    $('labCodeBtn').hidden = !L.enabled.codes && !L.enabled.inventory;
 
     // Locked (dark) clue
     if (view.focus?.locked && view.focus.status === 'none') $('hint').textContent = 'Tahle zóna je zhasnutá – indicie je zamčená.';

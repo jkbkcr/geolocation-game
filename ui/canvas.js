@@ -95,6 +95,7 @@ export class MapView {
     const active = new Set(this.view?.activeZones ?? []);
     const dark = new Set(this.view?.lab?.dark ?? []);
     for (const z of this.game.zones) this.drawZone(z, active.has(z.id), dark.has(z.id));
+    this.drawPaint();
     this.drawHazards();
     this.drawAttribution();
     if (!this.state) return;
@@ -179,7 +180,9 @@ export class MapView {
     const { ctx } = this;
     if (dark) z = { ...z, color: '#2a2a2a', name: `${z.name} (tma)` };
     this.shapePath(z.shape);
-    ctx.globalAlpha = active ? 0.45 : 0.22; ctx.fillStyle = z.color ?? '#446'; ctx.fill();
+    // Painting on: zones start blank (faint), painted cells are drawn by drawPaint
+    const blank = !!this.view?.lab?.mech?.paint;
+    ctx.globalAlpha = blank ? (active ? 0.12 : 0.06) : active ? 0.45 : 0.22; ctx.fillStyle = z.color ?? '#446'; ctx.fill();
     ctx.globalAlpha = 1; ctx.strokeStyle = z.color ?? '#446'; ctx.lineWidth = active ? 3 : 2; ctx.stroke();
     if (active) { ctx.globalAlpha = 0.5; ctx.strokeStyle = '#aaa'; ctx.lineWidth = 1; ctx.stroke(); }
     ctx.globalAlpha = 1;
@@ -227,6 +230,32 @@ export class MapView {
       }
     }
     ctx.restore();
+  }
+
+  // Lab: painted parts of zones (core/mech/paint.js), clipped to the zone,
+  // with the share painted under the zone name.
+  drawPaint() {
+    const P = this.view?.lab?.mech?.paint;
+    if (!P) return;
+    const { ctx } = this;
+    const half = P.size / 2, px = P.size * this.scale + 0.6;
+    for (const z of this.game.zones) {
+      const idx = P.painted[z.id] ?? [], cells = P.cells[z.id] ?? [];
+      ctx.save();
+      if (idx.length) {
+        this.shapePath(z.shape); ctx.clip();
+        ctx.globalAlpha = 0.55; ctx.fillStyle = z.color ?? '#446';
+        for (const i of idx) { const c = cells[i]; if (!c) continue; const [x, y] = this.toScreen({ x: c.x - half, y: c.y + half }); ctx.fillRect(x, y, px, px); }
+      }
+      ctx.restore();
+      const share = P.shares[z.id] ?? 0;
+      const c = z.shape.type === 'circle' ? z.shape.center : centroid(z.shape.points);
+      const top = z.shape.type === 'circle' ? c.y + z.shape.radius : Math.max(...z.shape.points.map((p) => p.y));
+      const [x] = this.toScreen(c), [, y] = this.toScreen({ x: 0, y: top });
+      ctx.globalAlpha = 1; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center';
+      ctx.fillStyle = share * 100 >= P.full ? '#9fe08a' : '#b0b0b0';
+      ctx.fillText(share * 100 >= P.full ? `✓ vybarveno ${Math.round(share * 100)} %` : `🎨 ${Math.round(share * 100)} %`, x, y + 31);
+    }
   }
 
   drawTrail() {
