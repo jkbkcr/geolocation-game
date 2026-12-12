@@ -95,3 +95,35 @@ test('integration: tick runs outage + contamination, contaminated zone earns not
   s = reduce(s, { type: 'lab:note', text: 'ahoj', t: 127000 }, g);
   assert.equal(view(s, g, 128000).lab.mech.journal.at(-1).text, 'ahoj');
 });
+
+test('paint: walking through a zone paints it and pays per 10 % + bonus', () => {
+  const g = mk({ paint: { cell: 8, brush: 10, per10: 2, bonus: 30, full: 90 } });
+  let s = reduce(start(g), { type: 'lab:toggle', mechanic: 'paint', on: true, t: 0 }, g);
+  const z = g.zones.find((x) => x.id === 'north'); // circle r=40 m
+  const before = view(s, g, 1).lab.mech.paint.shares.north;
+  assert.equal(before, 0);
+  // walk a lawnmower pattern over the circle
+  let t = 1000;
+  for (let y = -40; y <= 40; y += 8) for (let x = -40; x <= 40; x += 4) {
+    s = reduce(s, { type: 'position', fix: fix(g, { x: z.shape.center.x + x, y: z.shape.center.y + y }), t: (t += 1000) }, g);
+  }
+  const v = view(s, g, t);
+  assert.ok(v.lab.mech.paint.shares.north >= 0.9, `painted ${v.lab.mech.paint.shares.north}`);
+  const item = v.lab.points.bySrc.find((b) => b.src === 'paint');
+  assert.ok(item.pts >= 18 + 30);
+});
+
+test('inventory: code "meč" gives the sword once, zones pay twice as fast', () => {
+  const g = mk({ points: { perZoneMinute: 1 }, items: [{ id: 'sword', name: 'Meč', codes: [hashCode('MEC')], zoneRate: 2 }] });
+  let s = initialState(g);
+  for (const m of ['score', 'inventory']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
+  s = reduce(s, { type: 'lab:start', t: 0 }, g);
+  s = reduce(s, { type: 'lab:code', code: 'meč', t: 1 }, g);
+  s = reduce(s, { type: 'lab:code', code: 'MEC', t: 2 }, g);
+  assert.equal(s.lab.items.length, 1);
+  s = walk(g, s, at(g, 'north'), 0, 120000, (s, t) => reduce(s, { type: 'tick', t }, g));
+  const v = view(s, g, 120000);
+  assert.equal(v.lab.mech.inventory.zoneRate, 2);
+  const zone = v.lab.points.bySrc.find((b) => b.src === 'zone').pts, bonus = v.lab.points.bySrc.find((b) => b.src === 'item').pts;
+  assert.ok(zone >= 1 && bonus === zone, `zone ${zone} bonus ${bonus}`);
+});

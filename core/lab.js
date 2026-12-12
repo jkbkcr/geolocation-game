@@ -3,9 +3,9 @@
 // (game.lab is then set). Each mechanic has an on/off switch in state.lab.enabled.
 // All timing is relative to state.lab.startedAt ("Start test game").
 import { toLocal, signedDistance } from './geo.js';
-import { MECH_ACTIONS, initialMech, reduceMech, tickMech, mechScore, mechView, mechAlerts, isContaminated, attachPlaces } from './mech/index.js';
+import { MECH_ACTIONS, initialMech, reduceMech, tickMech, mechScore, mechView, mechAlerts, isContaminated, attachPlaces, attachPaint, itemForCode, reduceItemCode } from './mech/index.js';
 
-export const MECHANICS = ['dark', 'fog', 'score', 'beacon', 'outage', 'contamination', 'journal', 'codes', 'messages'];
+export const MECHANICS = ['dark', 'fog', 'score', 'beacon', 'outage', 'contamination', 'journal', 'paint', 'inventory', 'codes', 'messages'];
 export const TICK_MAX_MS = 30000; // longer gaps (phone asleep) don't earn zone time
 
 // --- Game clock --------------------------------------------------------
@@ -97,6 +97,7 @@ export function loadLab(game, data, { dayStartMs = null } = {}) {
     beacon: data.beacon && { ...data.beacon, spots: data.beacon.spots.map(loc) },
     pointZone: Object.fromEntries(game.points.map((p) => [p.id, zoneOf(p.shape.center)])),
   };
+  attachPaint(game); // cells for painting zones (core/mech/paint.js)
   return game;
 }
 
@@ -268,6 +269,8 @@ export function reduceLab(state, action, game) {
       return labStatus(state) === 'running' || labStatus(state) === 'paused' ? { ...state, lab: { ...lab, endedAt: lab.pausedAt ?? t, pausedAt: null } } : state;
     case 'lab:code': {
       const h = hashCode(action.code);
+      const it = on(state, 'inventory') && itemForCode(game, action.code); // item codes (core/mech/inventory.js)
+      if (it) return reduceItemCode(state, game, it, t);
       const c = game.lab?.codes?.find((x) => x.hash === h);
       if (!c || !on(state, 'codes') || lab.codesUsed.includes(h)) return state;
       const s2 = { ...state, lab: { ...lab, codesUsed: [...lab.codesUsed, h] } };
@@ -319,7 +322,7 @@ export function zoneEarns(state, game, zoneId, t) {
 // computed. Every source shows up in the points overview by its `src`.
 export const SRC_LABELS = {
   zone: 'Čas v zónách', clue: 'Prozkoumané indicie', riddle: 'Hádanky', beacon: 'Maják',
-  code: 'Kódy', place: 'Odemčená místa', outage: 'Poruchy', contamination: 'Zamoření',
+  code: 'Kódy', place: 'Odemčená místa', outage: 'Poruchy', contamination: 'Zamoření', paint: 'Vybarvené zóny', item: 'Předměty',
 };
 export function addPoints(state, src, pts, label, t) {
   const lab = state.lab ?? initialLab();

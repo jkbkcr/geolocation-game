@@ -4,11 +4,14 @@ import { tickOutage, outageView, initialOutage } from './outage.js';
 import { tickContamination, contaminationView, contaminationPoints, isContaminated } from './contamination.js';
 import { journalEntries, reduceNote } from './journal.js';
 import { attachPlaces, isPointHidden, placePoints } from './places.js';
+import { attachPaint, paintAt, paintScore, paintView } from './paint.js';
+import { itemForCode, reduceItemCode, zoneRate, inventoryView } from './inventory.js';
+import { zoneEarns, labStatus } from '../lab.js';
 
-export { isContaminated, isPointHidden, attachPlaces };
-export const MECH_MECHANICS = ['outage', 'contamination', 'journal'];
+export { isContaminated, isPointHidden, attachPlaces, attachPaint, itemForCode, reduceItemCode };
+export const MECH_MECHANICS = ['outage', 'contamination', 'journal', 'paint', 'inventory'];
 export const MECH_ACTIONS = ['lab:note', 'lab:noteDelete'];
-export const initialMech = () => ({ outage: initialOutage(), contamMs: {}, notes: [] });
+export const initialMech = () => ({ outage: initialOutage(), contamMs: {}, notes: [], painted: {}, items: [], zoneBonusMs: {} });
 
 const on = (state, m) => !!state.lab?.enabled?.[m];
 
@@ -21,13 +24,32 @@ export function tickMech(state, game, t, dt) {
   let s = state;
   if (on(s, 'outage')) s = tickOutage(s, game, t, dt);
   if (on(s, 'contamination')) s = tickContamination(s, game, t, dt);
+  // Items (e.g. the sword): zones pay faster. The extra is kept apart so the
+  // overview shows it as its own line.
+  const rate = zoneRate(s, game);
+  if (rate !== 1 && on(s, 'score')) {
+    const bonus = { ...(s.lab.zoneBonusMs ?? {}) };
+    for (const z of game.zones) if (s.zones[z.id]?.inside && zoneEarns(s, game, z.id, t)) bonus[z.id] = (bonus[z.id] ?? 0) + dt * (rate - 1);
+    s = { ...s, lab: { ...s.lab, zoneBonusMs: bonus } };
+  }
   return s;
+}
+
+// After every position fix (core/state.js): paint the zones around you.
+export function onPositionMech(state, game) {
+  if (!game.lab || !on(state, 'paint') || labStatus(state) !== 'running' || !state.position) return state;
+  if (state.position.t < state.lab.startedAt) return state;
+  return paintAt(state, game, state.position, state.position.accuracy ?? 0);
 }
 
 // Score items for the points overview (SCORE_SOURCES in core/lab.js).
 // Outage points are one-off entries in the points log already.
 export function mechScore(state, game, { now }) {
   const items = [];
+  if (on(state, 'paint')) items.push(...paintScore(state, game));
+  const bonusMin = Object.values(state.lab?.zoneBonusMs ?? {}).reduce((a, b) => a + b, 0) / 60000;
+  const bonus = Math.floor(bonusMin * (game.lab?.points?.perZoneMinute ?? 1));
+  if (bonus) items.push({ src: 'item', pts: bonus, label: 'Rychlejší body v zónách' });
   const c = contaminationPoints(state, game);
   if (c) items.push({ src: 'contamination', pts: c, label: 'Čas v zamořené zóně' });
   if (on(state, 'codes')) {
@@ -58,6 +80,8 @@ export function mechView(state, game, now) {
     outage: on(state, 'outage') ? outageView(state, game, now) : null,
     contamination: on(state, 'contamination') ? contaminationView(state, game, now) : null,
     journal: on(state, 'journal') ? journalEntries(state, game, now) : null,
+    paint: on(state, 'paint') ? paintView(state, game) : null,
+    inventory: on(state, 'inventory') ? inventoryView(state, game) : null,
     places: game.points.filter((p) => p.unlock && !isPointHidden(state, game, p)).map((p) => ({ id: p.id, title: p.title })),
     
   };

@@ -5,6 +5,7 @@ import { toLocal, signedDistance } from './geo.js';
 import { initialFence, updateFence } from './geofence.js';
 import { canInvestigate } from './rules.js';
 import { reduceLab, initialLab } from './lab.js';
+import { onPositionMech } from './mech/index.js';
 
 export const TRAIL_MAX = 2000;     // points kept
 export const TRAIL_MIN_STEP = 3;   // metres between stored trail points
@@ -27,7 +28,7 @@ export function initialState(game) {
 
 export function reduce(state, action, game) {
   switch (action.type) {
-    case 'position': return onPosition(state, action, game);
+    case 'position': return onPositionMech(onPosition(state, action, game), game); // + painting zones (lab)
     case 'investigate': return onInvestigate(state, action, game);
     case 'clearTrail': return { ...state, trail: [] };
     // Switching between GPS and simulation: forget where we were (progress stays).

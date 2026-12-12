@@ -148,5 +148,25 @@
     "perMinute": 2,
     "zones": []
   },
-  "journal": {}
+  "journal": {},
+  "paint": {
+    "cell": 8,
+    "brush": 10,
+    "per10": 2,
+    "bonus": 30,
+    "full": 90,
+    "maxAccuracy": 25
+  },
+  "items": [
+    {
+      "id": "sword",
+      "name": "Meč",
+      "icon": "🗡️",
+      "codes": [
+        "2jdz8l"
+      ],
+      "zoneRate": 2,
+      "text": "Ostrý meč. S ním získáváš v zónách body dvakrát rychleji."
+    }
+  ]
 }
