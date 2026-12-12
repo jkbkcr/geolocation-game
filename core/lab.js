@@ -257,7 +257,9 @@ export function reduceLab(state, action, game) {
     case 'lab:start': { // also restart: clears time, points and codes
       // lab.startAt "19:00": the clock starts at that phone time on every phone
       const fixed = isFixed(game.lab?.startAt) ? resolveAt(game.lab.startAt, null, game.lab.dayStartMs) : null;
-      const at = fixed != null && fixed > t - 12 * 3600000 ? fixed : t;
+      // Pressed by hand after that time: start now from 0. The automatic start
+      // (action.auto) and phones opened a little late keep the shared clock.
+      const at = fixed != null && (fixed > t || (action.auto && fixed > t - 2 * 3600000)) ? fixed : t;
       return { ...state, lab: { ...initialLab(lab.enabled), startedAt: at, lastTick: Math.max(t, at) } };
     }
     case 'lab:beaconMove': // debug: jump the beacon to a new place right now

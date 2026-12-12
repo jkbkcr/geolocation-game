@@ -99,13 +99,13 @@ export class LabUI {
     // --- Start ---
     // Zahájit: only from "not started" (Vynulovat first to play again).
     // If no mechanic is switched on yet, all of them are.
-    this.begin = () => {
+    this.begin = (auto = false) => {
       if (this.last?.[0].lab?.startedAt != null) return;
       if (!Object.values(this.last?.[0].lab?.enabled ?? {}).some(Boolean)) {
         for (const m of this.mechanics()) send({ type: 'lab:toggle', mechanic: m, on: true });
       }
       this.seen.clear(); this.saveSeen();
-      send({ type: 'lab:start' });
+      send({ type: 'lab:start', auto });
       this.requestGps?.();   // inside the tap, so Chrome shows its location question
       $('labintro').close(); $('menu').close();
     };
@@ -279,7 +279,7 @@ export class LabUI {
       // Only once per set time: after Vynulovat it must not start again by itself
       const key = 'geogame-lab:autostarted';
       if (at != null && Date.now() < at + 2 * 3600000 && localStorage.getItem(key) !== String(at)) {
-        this.autoStarted = true; localStorage.setItem(key, String(at)); this.begin(); return;
+        this.autoStarted = true; localStorage.setItem(key, String(at)); this.begin(true); return;
       }
     }
     if (!L.started && !this.introShown) { this.introShown = true; $('labintro').showModal(); }
