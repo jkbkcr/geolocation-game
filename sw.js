@@ -1,7 +1,7 @@
 // Offline-first service worker: precache the whole app on install,
 // serve from cache, update the cache in the background when online.
 // Bump VERSION whenever any file changes so phones pick up the update.
-const VERSION = 'lab-v31';
+const VERSION = 'lab-v32';
 const CACHE = `geogame-${VERSION}`;
 const FILES = [
   './', 'index.html', 'app.js', 'manifest.webmanifest',

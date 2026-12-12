@@ -379,7 +379,9 @@ export function labView(state, game, now) {
 
   const zoneMin = Object.values(lab.zoneMs).reduce((a, b) => a + b, 0) / 60000;
   const points = pointsOverview(state, game, now);
-  const mech = mechView(state, game, now);
+  // Before the start (waiting for "Začátek hry v"): nothing of the game shows yet
+  const waiting = waitingMs(state, now) > 0;
+  const mech = waiting ? { places: [] } : mechView(state, game, now);
   const score = !enabled.score ? null : points.total;
 
   // Messages: every occurrence pops up once (id includes the repetition).
@@ -415,13 +417,13 @@ export function labView(state, game, now) {
   return {
     fog: { radius: L.fog?.radius ?? 80, trail: L.fog?.trail ?? 40 },
     started: e != null, status, ended: !!ended, elapsedMs: e, enabled, waitingMs: waitingMs(state, now),
-    here, alerts: status === 'running' ? mechAlerts(mech) : [], points, stats, seed: game.lab.seed ?? game.lab.beacon?.seed ?? '',
-    dark,
-    darkInfo: dn && { zone: dn.zone && zoneName(dn.zone), backInMs: dn.backInMs, next: dn.next.inMs != null ? { zone: zoneName(dn.next.zone), inMs: dn.next.inMs } : null },
+    here: waiting ? [] : here, alerts: status === 'running' && !waiting ? mechAlerts(mech) : [], points, stats, seed: game.lab.seed ?? game.lab.beacon?.seed ?? '',
+    dark: waiting ? [] : dark,
+    darkInfo: !waiting && dn && { zone: dn.zone && zoneName(dn.zone), backInMs: dn.backInMs, next: dn.next.inMs != null ? { zone: zoneName(dn.next.zone), inMs: dn.next.inMs } : null },
     end: endO && endO.k < 0 ? { inMs: endO.nextInMs, place: L.end.place } : null,
     // Meeting point (end.placeAt): shown on the map once the game is over
     endPlace: L.end?.placeAt ? { ...toLocal(game.origin, L.end.placeAt[0], L.end.placeAt[1]), name: L.end.place ?? 'Místo srazu', show: !!ended } : null,
-    beacon: beaconAt(state, game, now), beaconHits: lab.beaconHits,
+    beacon: waiting ? null : beaconAt(state, game, now), beaconHits: lab.beaconHits,
     score, zoneMin, codesFound, messages, mech,
   };
 }
