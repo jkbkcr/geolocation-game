@@ -44,8 +44,11 @@
     <section id="locmenu">
       <h3>Poloha</h3>
       <p id="locstate"></p>
-      <button id="useGps">Použít skutečné GPS</button>
-      <button id="useSim">Použít simulaci (chůze po trase)</button>
+      <button data-loc="gps">Skutečné GPS</button>
+      <button data-loc="shift">Posunuté GPS (chodíš doma, ve hře jsi na náměstí)</button>
+      <button data-loc="virtual">Virtuální poloha (joystick, klepnutí na mapu)</button>
+      <button data-loc="sim">Simulace (chodec sám chodí po trase)</button>
+      <button id="recenter">Zpět doprostřed náměstí</button>
       <button id="askGps">Požádat o přístup k poloze</button>
     </section>
     <details id="appmenu"><summary>Aplikace</summary>

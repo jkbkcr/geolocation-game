@@ -4,6 +4,7 @@ import { view } from './core/rules.js';
 import { LocalTransport } from './transport/local.js';
 import { GeolocationProvider } from './location/gps.js';
 import { SimulatedWalker } from './location/simulated.js';
+import { ShiftedGps } from './location/shifted.js';
 import { MapView } from './ui/canvas.js';
 import { Panel } from './ui/panel.js';
 import { loadLab, attachRoads } from './core/lab.js';
@@ -14,7 +15,12 @@ import { MechUI } from './ui/mech.js';
 import './ui/mechsettings.js';
 
 const params = new URLSearchParams(location.search);
-const SIM = params.has('sim');
+// Location mode: gps (real), shift (real walking moved to the square),
+// virtual (joystick / tap to jump), sim (walks the route). ?sim forces sim.
+const MODES = ['gps', 'shift', 'virtual', 'sim'];
+const stored = localStorage.getItem('geogame:loc');
+const MODE = params.has('sim') ? 'sim' : MODES.includes(stored) ? stored : 'gps';
+const SIM = MODE === 'sim';
 const LAB = params.has('lab') || location.pathname.includes('/lab/');   // test version (?lab, or served at /lab/)
 
 async function main() {
@@ -74,10 +80,22 @@ async function main() {
   // Location
   // ?sim walks the route in data/game.json; ?sim&speed=5 walks 5x faster
   const speed = Number(params.get('speed')) || 1;
-  const provider = SIM
-    ? new SimulatedWalker({ origin: game.origin, ...data.sim, speedMps: (data.sim?.speedMps ?? 1.4) * speed })
-    : new GeolocationProvider();
-  if (SIM) map.onTap = (x, y) => provider.goTo(x, y);   // tap the map to walk there
+  let provider;
+  if (MODE === 'sim') {
+    provider = new SimulatedWalker({ origin: game.origin, ...data.sim, speedMps: (data.sim?.speedMps ?? 1.4) * speed });
+    map.onTap = (x, y) => provider.goTo(x, y);   // tap the map to walk there
+  } else if (MODE === 'virtual') {
+    provider = new SimulatedWalker({ origin: game.origin, noiseM: 1.5 });
+    provider.name = 'VIRT';
+    try { const p = JSON.parse(localStorage.getItem('geogame:virtpos')); if (p) provider.jumpTo(p.x, p.y); } catch {}
+    map.onTap = (x, y) => provider.jumpTo(x, y); // tap the map to jump there
+    setInterval(() => localStorage.setItem('geogame:virtpos', JSON.stringify(provider.pos)), 2000);
+    setupJoystick(provider);
+  } else if (MODE === 'shift') {
+    provider = new ShiftedGps({ origin: game.origin });
+  } else {
+    provider = new GeolocationProvider();
+  }
   // A new location source (GPS <-> simulation) must not show the old position.
   if (localStorage.getItem('geogame:source') !== provider.name) {
     transport.sendAction({ type: 'resetPosition' });
@@ -96,7 +114,7 @@ async function main() {
   addEventListener('pagehide', () => transport.flush());
   addEventListener('pointerdown', keepAwake, { once: true });
 
-  document.getElementById('ver').textContent = `Hra: ${game.id}${SIM ? ' · simulace' : ''}${LAB ? ' · LAB' : ''}`;
+  document.getElementById('ver').textContent = `Hra: ${game.id}${MODE !== 'gps' ? ` · poloha ${provider.name}` : ''}${LAB ? ' · LAB' : ''}`;
   setupUpdates();
 }
 
@@ -139,26 +157,66 @@ async function keepAwake() {
 // show the browser's permission state, and ask for location on a tap.
 function setupLocationMenu(provider, startProvider, panel) {
   const $ = (id) => document.getElementById(id);
-  const go = (sim) => { const p = new URLSearchParams(location.search); sim ? p.set('sim', '') : p.delete('sim'); p.delete('speed'); const q = p.toString().replace(/=(&|$)/g, '$1'); location.href = location.pathname + (q ? `?${q}` : ''); };
-  // Tap GPS/SIM in the status bar to switch
-  $('src').addEventListener('click', () => go(!SIM));
-  $('useGps').addEventListener('click', () => go(false));
-  $('useSim').addEventListener('click', () => go(true));
-  $('useGps').hidden = !SIM; $('useSim').hidden = SIM; $('askGps').hidden = SIM;
+  const go = (mode) => {
+    localStorage.setItem('geogame:loc', mode);
+    const p = new URLSearchParams(location.search); p.delete('sim'); p.delete('speed');
+    const q = p.toString().replace(/=(&|$)/g, '$1'); location.href = location.pathname + (q ? `?${q}` : '');
+  };
+  // Tap the source label (GPS/POSUN/VIRT/SIM) in the status bar: open the menu at Poloha
+  $('src').addEventListener('click', () => { $('menuBtn').click(); $('locmenu').scrollIntoView(); });
+  for (const b of document.querySelectorAll('#locmenu [data-loc]')) {
+    b.addEventListener('click', () => go(b.dataset.loc));
+    b.classList.toggle('on', b.dataset.loc === MODE);
+  }
+  $('askGps').hidden = MODE === 'sim' || MODE === 'virtual';
+  $('recenter').hidden = !(MODE === 'shift' || MODE === 'virtual');
+  $('recenter').addEventListener('click', () => {
+    if (MODE === 'virtual') provider.jumpTo(0, 0); else provider.recenter?.();
+    $('menu').close();
+  });
   const show = async () => {
     let perm = '';
     try { perm = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch {}
     const P = { granted: 'povolena', denied: 'ZAKÁZÁNA – povol ji v Chrome: ⋮ › Nastavení › Nastavení webu › Poloha', prompt: 'zatím nepovolena (Chrome se zeptá)' };
-    $('locstate').textContent = SIM ? 'Teď: simulace (falešná poloha).' : `Teď: skutečné GPS. Oprávnění: ${P[perm] ?? (perm || 'neznámé')}.`;
+    const perms = ` Oprávnění k poloze: ${P[perm] ?? (perm || 'neznámé')}.`;
+    $('locstate').textContent = {
+      gps: `Teď: skutečné GPS.${perms}`,
+      shift: `Teď: posunuté GPS – chodíš doopravdy, ale ve hře jsi na náměstí.${perms}`,
+      virtual: 'Teď: virtuální poloha – pohyb joystickem vlevo dole, klepnutím na mapu se přeneseš.',
+      sim: 'Teď: simulace – chodec sám chodí po trase, klepnutím na mapu ho pošleš jinam.',
+    }[MODE];
   };
   $('menuBtn').addEventListener('click', show);
   // Must run inside a tap so Chrome shows its location question.
   const ask = () => {
-    if (SIM) return;
+    if (MODE === 'sim' || MODE === 'virtual') return;
     navigator.geolocation?.getCurrentPosition(() => { provider.stop(); startProvider(); show(); }, (err) => { panel.setSource(provider.name, { error: gpsError(err) }); show(); }, { enableHighAccuracy: true, timeout: 20000 });
   };
   $('askGps').addEventListener('click', ask);
   return ask;
+}
+
+// Virtual position: on-screen joystick (drag = walk, further = faster),
+// ⚡ makes it 5x faster for crossing the town quickly.
+function setupJoystick(walker) {
+  const host = document.getElementById('mapwrap') ?? document.body;
+  host.insertAdjacentHTML('beforeend', '<div id="joy"><div id="joyKnob"></div></div><button id="joyFast" aria-label="Rychle">⚡</button>');
+  const joy = document.getElementById('joy'), knob = document.getElementById('joyKnob'), fast = document.getElementById('joyFast');
+  const R = 50, WALK = 1.4;
+  let id = null;
+  const move = (e) => {
+    const r = joy.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    const d = Math.hypot(dx, dy); if (d > R) { dx *= R / d; dy *= R / d; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    const k = (fast.classList.contains('on') ? 5 : 1) * WALK / R;
+    walker.setVelocity(dx * k, -dy * k);   // screen down = south
+  };
+  const end = () => { id = null; knob.style.transform = ''; walker.setVelocity(0, 0); };
+  joy.addEventListener('pointerdown', (e) => { id = e.pointerId; joy.setPointerCapture(id); move(e); e.stopPropagation(); });
+  joy.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
+  joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+  fast.addEventListener('click', () => fast.classList.toggle('on'));
 }
 
 function gpsError(err) {

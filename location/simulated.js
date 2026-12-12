@@ -23,6 +23,8 @@ export class SimulatedWalker {
   goTo(x, y) { this.target = { x, y }; }
   // Jump straight to a point (teleport), useful for testing.
   jumpTo(x, y) { this.pos = { x, y }; this.target = { x, y }; }
+  // Joystick: walk in a direction (m/s, x east, y north); 0,0 = stop.
+  setVelocity(vx, vy) { this.vel = (vx || vy) ? { x: vx, y: vy } : null; if (this.vel) this.target = { ...this.pos }; }
   togglePause() { this.paused = !this.paused; return this.paused; }
 
   start(onFix) {
@@ -40,6 +42,7 @@ export class SimulatedWalker {
   stop() { clearInterval(this.timer); this.timer = null; }
 
   step(dt) {
+    if (this.vel) { this.pos = { x: this.pos.x + this.vel.x * dt, y: this.pos.y + this.vel.y * dt }; this.target = { ...this.pos }; return; }
     if (this.wait > 0) { this.wait -= dt; return; }
     let goal = this.target ?? this.route[this.leg];
     if (!goal) return;
