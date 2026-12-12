@@ -116,7 +116,7 @@ registerSection({
   id: 'codeshelp', title: 'Nápověda: všechny kódy',
   html: ({ L }) => {
     const items = (L.items ?? []).filter((it) => it.kind !== 'crafted' && it.codes?.length);
-    return `<p class="small">Kódy se píšou tlačítkem <b>Kód</b> dole. Na velikosti písmen ani diakritice nezáleží. Každý kód platí jednou za hru.</p>
+    return `<p class="small">Kódy se píšou tlačítkem <b>Kód</b> dole. Na velikosti písmen ani diakritice nezáleží. Kód předmětu jde zadat opakovaně, pokaždé přidá další kus. Kód místa platí jednou.</p>
       <h4>Předměty (kód = název)</h4>
       <ul class="codes">${items.map((it) => `<li>${escS(it.icon ?? '')} <b>${escS(it.name.toUpperCase())}</b> – ${escS(it.kind === 'part' ? 'díl' : 'základní')}</li>`).join('')}</ul>
       <p class="small">Předměty z kovárny kódem získat nejdou. Pro test kovárny: ${(L.forge?.recipes ?? []).map((r) => {

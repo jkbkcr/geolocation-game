@@ -20,7 +20,7 @@ export function attachMechAfter(game) {
 }
 export const MECH_MECHANICS = ['boundary', 'outage', 'contamination', 'journal', 'paint', 'inventory'];
 export const MECH_ACTIONS = ['lab:note', 'lab:noteDelete', 'lab:craft'];
-export const initialMech = () => ({ outage: initialOutage(), contamMs: {}, notes: [], painted: {}, items: [], itemCodes: [], zoneBonusMs: {}, inForge: false, crafting: null, outside: false, outsideCount: 0 });
+export const initialMech = () => ({ outage: initialOutage(), contamMs: {}, notes: [], painted: {}, items: [], got: {}, zoneBonusMs: {}, inForge: false, crafting: null, outside: false, outsideCount: 0 });
 
 const on = (state, m) => !!state.lab?.enabled?.[m];
 

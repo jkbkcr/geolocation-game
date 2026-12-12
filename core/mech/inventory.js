@@ -29,27 +29,28 @@ export const itemForCode = (game, code) => {
 export function giveItem(state, game, id, t, why) {
   const it = itemDef(game, id);
   if (!it) return state;
-  const s = { ...state, lab: { ...state.lab, items: [...(state.lab.items ?? []), { id, t }] } };
+  const got = { ...(state.lab.got ?? {}), [id]: (state.lab.got?.[id] ?? 0) + 1 }; // ever received (crafting uses items up)
+  const s = { ...state, lab: { ...state.lab, items: [...(state.lab.items ?? []), { id, t }], got } };
   return addPoints(s, 'item', 0, `${it.icon ?? ''} ${it.name}${why ? ` (${why})` : ''}`.trim(), t);
 }
 
-// Item codes work once each.
+// Item codes work any number of times: each entry adds one more piece
+// (for testing and for judges handing out items).
 export function reduceItemCode(state, game, it, t) {
-  const used = state.lab.itemCodes ?? [];
-  const key = (it.codes ?? [hashCode(it.name)])[0];
-  if (used.includes(key)) return state;
-  const s = { ...state, lab: { ...state.lab, itemCodes: [...used, key] } };
-  return giveItem(s, game, it.id, t, 'kód');
+  return giveItem(state, game, it.id, t, 'kód');
 }
 
-// A random item of one kind (seeded). Prefers ones you don't have yet.
+// A random item of one kind (seeded). Prefers items the recipes still need:
+// an item used in two recipes (Drát, Baterie) is preferred until you got 2.
 export function giveRandom(state, game, kind, key, t, why) {
   if (!on(state)) return state;
   const pool = catalog(game).filter((it) => (it.kind ?? 'base') === kind);
   if (!pool.length) return state;
-  const have = new Set((state.lab.items ?? []).map((x) => x.id));
-  const fresh = pool.filter((it) => !have.has(it.id));
-  const from = fresh.length ? fresh : pool;
+  const need = {};
+  for (const r of game.lab?.forge?.recipes ?? []) for (const id of r.needs) need[id] = (need[id] ?? 0) + 1;
+  const got = state.lab.got ?? {};
+  const wanted = pool.filter((it) => (got[it.id] ?? 0) < Math.max(1, need[it.id] ?? 0));
+  const from = wanted.length ? wanted : pool;
   const it = from[Math.floor(gameRng(state, game, key)() * from.length)];
   return giveItem(state, game, it.id, t, why);
 }

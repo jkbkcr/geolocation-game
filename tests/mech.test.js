@@ -119,7 +119,6 @@ test('inventory: code "meč" gives the sword once, zones pay twice as fast', () 
   for (const m of ['score', 'inventory']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
   s = reduce(s, { type: 'lab:start', t: 0 }, g);
   s = reduce(s, { type: 'lab:code', code: 'meč', t: 1 }, g);
-  s = reduce(s, { type: 'lab:code', code: 'MEC', t: 2 }, g);
   assert.equal(s.lab.items.length, 1);
   s = walk(g, s, at(g, 'north'), 0, 120000, (s, t) => reduce(s, { type: 'tick', t }, g));
   const v = view(s, g, 120000);
@@ -145,7 +144,7 @@ test('forge: craft a gas mask from filter + rag, it protects from contamination'
   s = reduce(s, { type: 'lab:start', t: 0 }, g);
   s = reduce(s, { type: 'lab:code', code: 'hadr', t: 1 }, g);
   s = reduce(s, { type: 'lab:code', code: 'hadr', t: 2 }, g);
-  assert.equal(s.lab.items.length, 1, 'code once');
+  assert.equal(s.lab.items.length, 2, 'codes work again and again');
   s = reduce(s, { type: 'lab:craft', recipe: 0, t: 3 }, g);
   assert.equal(s.lab.crafting, null, 'missing filter');
   s = reduce(s, { type: 'lab:code', code: 'FILTR', t: 4 }, g);
@@ -155,7 +154,7 @@ test('forge: craft a gas mask from filter + rag, it protects from contamination'
   assert.equal(s.lab.inForge, true);
   s = reduce(s, { type: 'lab:craft', recipe: 0, t: 10000 }, g);
   s = walk(g, s, { x: 315, y: 315 }, 15000, 35000, (s, t) => reduce(s, { type: 'tick', t }, g));
-  assert.deepEqual(s.lab.items.map((x) => x.id), ['mask']);
+  assert.deepEqual(s.lab.items.map((x) => x.id), ['rag', 'mask']);
   s = walk(g, s, at(g, 'namesti'), 40000, 160000, (s, t) => reduce(s, { type: 'tick', t }, g));
   const v = view(s, g, 160000);
   assert.equal(v.lab.mech.contamination.protected, true);
@@ -174,4 +173,16 @@ test('boundary: warning outside (with slack), beacon catch gives a base item', (
   const v = view(s, g, 3000);
   assert.equal(v.lab.mech.boundary.outside, true);
   assert.ok(v.lab.alerts.some((a) => a.kind === 'danger'));
+});
+
+test('outage parts: an item needed in two recipes comes twice before repeats', async () => {
+  const { giveRandom } = await import('../core/mech/inventory.js');
+  const g = mk({
+    items: [{ id: 'filter', kind: 'part' }, { id: 'bulb', kind: 'part' }, { id: 'wire', kind: 'part' }],
+    forge: { recipes: [{ makes: 'x', needs: ['filter'] }, { makes: 'y', needs: ['bulb'] }, { makes: 'z', needs: ['wire'] }, { makes: 'w', needs: ['wire'] }] },
+  });
+  let s = reduce(start(g), { type: 'lab:toggle', mechanic: 'inventory', on: true, t: 0 }, g);
+  for (let k = 0; k < 4; k++) s = giveRandom(s, g, 'part', `o:${k}`, k, '');
+  const n = (id) => s.lab.items.filter((x) => x.id === id).length;
+  assert.deepEqual([n('filter'), n('bulb'), n('wire')], [1, 1, 2]);
 });
