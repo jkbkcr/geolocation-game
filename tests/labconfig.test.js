@@ -17,3 +17,9 @@ test('clues override replaces the whole map', () => {
   const r = applyOverrides({ settings: {}, points: [] }, { clues: { a: { type: 'fake' }, b: { type: 'riddle' } } }, { lab: { clues: { b: { type: 'fake' } } } });
   assert.deepEqual(r.lab.clues, { b: { type: 'fake' } });
 });
+
+test('older saved items list gets the new default items added', async () => {
+  const { applyOverrides } = await import('../core/labconfig.js');
+  const r = applyOverrides({ settings: {}, points: [] }, { items: [{ id: 'sword', zoneRate: 2 }, { id: 'rag' }] }, { lab: { items: [{ id: 'sword', zoneRate: 5 }] } });
+  assert.deepEqual(r.lab.items, [{ id: 'sword', zoneRate: 5 }, { id: 'rag' }]);
+});

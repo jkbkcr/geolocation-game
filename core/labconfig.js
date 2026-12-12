@@ -17,6 +17,12 @@ export function applyOverrides(gameData, labData, overrides = {}) {
   const lab = merge(labData, rest);
   if (clues) lab.clues = clues;
   if (journal) lab.journal = journal;
+  // Items: new default items (lab.json) are added to an older saved list,
+  // so settings saved before a new item existed don't hide it.
+  if (Array.isArray(rest.items) && Array.isArray(labData.items)) {
+    const have = new Set(rest.items.map((it) => it.id));
+    lab.items = [...rest.items, ...labData.items.filter((it) => !have.has(it.id))];
+  }
   return { game, lab };
 }
 
