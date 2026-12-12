@@ -80,7 +80,6 @@ dialog button { display: block; width: 100%; margin-top: 8px; }
 #labmenu .row { display: flex; gap: 6px; }
 #labmenu .row button { flex: 1; margin-top: 0; }
 #labmenu .small, #labcodeDlg .small { font-size: 13px; color: var(--dim); margin: 4px 0 8px; }
-#labCodeBtn { color: #c0a868; border-color: #4a3e1e; }
 #labCodeBtn[hidden] { display: none; }
 #labcodeDlg #labcode button { width: auto; margin-top: 0; }
 #labcodeMsg { font-size: 14px; min-height: 1.2em; }

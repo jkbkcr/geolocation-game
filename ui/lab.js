@@ -5,7 +5,7 @@
 //   zone bar (over the map): which zone you're in, points earned there, warnings
 //   bottom tools: Indicie · Kód · Zprávy · ⋯
 //   ⋯ menu › Hra (start/pause/end), Mechaniky (on/off + ⚙ settings), Testování
-import { MECHANICS } from '../core/lab.js';
+import { MECHANICS, resolveAt } from '../core/lab.js';
 import { MECH_LABELS, MECH_HELP } from './mech.js';
 
 const $ = (id) => document.getElementById(id);
@@ -272,6 +272,12 @@ export class LabUI {
     if (L.ended && L.endPlace) chips.push(`<span class="chip end">🚩 Sraz: <b>${esc(L.endPlace.name)}</b></span>`);
     const nextHtml = `${chips.join('')}${!L.started ? '<span class="chip">hru zahájíš v ⋯</span>' : ''}<span class="ver">LAB ${esc(document.body.dataset.ver ?? '')}</span>`;
     if ($('hudNext').dataset.html !== nextHtml) { $('hudNext').innerHTML = nextHtml; $('hudNext').dataset.html = nextHtml; }
+    // "Začátek hry v 15:50": the game starts by itself (the clock waits for
+    // 15:50 on every phone). Not if that time is more than 2 hours past.
+    if (L.status === 'idle' && !this.autoStarted) {
+      const at = resolveAt(this.game.lab.startAt, null, this.game.lab.dayStartMs);
+      if (at != null && Date.now() < at + 2 * 3600000) { this.autoStarted = true; this.begin(); return; }
+    }
     if (!L.started && !this.introShown) { this.introShown = true; $('labintro').showModal(); }
 
     // One place for everything current (over the map): warnings, the newest

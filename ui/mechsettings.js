@@ -110,3 +110,21 @@ registerSection({
     ${field('s_bWarn', 'Varovat až po (m) za hranicí', L.boundary?.warnMargin ?? 5, 'kvůli kolísání GPS', 'number')}`,
   collect: ({ num }) => ({ lab: { boundary: { warnMargin: num($('s_bWarn').value) ?? 5 } } }),
 }, { after: 'beacon' });
+
+// Help: every code you can type in (for testing crafting etc.)
+registerSection({
+  id: 'codeshelp', title: 'Nápověda: všechny kódy',
+  html: ({ L }) => {
+    const items = (L.items ?? []).filter((it) => it.kind !== 'crafted' && it.codes?.length);
+    return `<p class="small">Kódy se píšou tlačítkem <b>Kód</b> dole. Na velikosti písmen ani diakritice nezáleží. Každý kód platí jednou za hru.</p>
+      <h4>Předměty (kód = název)</h4>
+      <ul class="codes">${items.map((it) => `<li>${escS(it.icon ?? '')} <b>${escS(it.name.toUpperCase())}</b> – ${escS(it.kind === 'part' ? 'díl' : 'základní')}</li>`).join('')}</ul>
+      <p class="small">Předměty z kovárny kódem získat nejdou. Pro test kovárny: ${(L.forge?.recipes ?? []).map((r) => {
+        const nm = (id) => (L.items ?? []).find((x) => x.id === id)?.name ?? id;
+        return `${escS(nm(r.makes))} = ${r.needs.map((id) => `<b>${escS(nm(id).toUpperCase())}</b>`).join(' + ')}`;
+      }).join('; ')}.</p>
+      <h4>Kódy míst (odemknou nové místo na mapě)</h4>
+      <p class="small">Výchozí: <b>SVETLO</b>, <b>TICHO</b>, <b>ZETON</b>. Kódy přidané v sekci Kódy tu nejsou vidět, protože se ukládají zašifrovaně.</p>`;
+  },
+  collect: () => ({}),
+}, { after: 'game' });

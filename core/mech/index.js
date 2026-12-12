@@ -85,7 +85,7 @@ export function mechAlerts(m) {
   if (F?.crafting) out.push({ kind: F.inside ? 'info' : 'warn', text: F.inside
     ? `⚒ Kuješ ${F.crafting.makes?.name ?? ''}: ${Math.round(F.crafting.progress * 100)} % – zůstaň v kovárně`
     : `⚒ Kování přerušeno – vrať se do kovárny (${Math.round(F.crafting.progress * 100)} %)` });
-  else if (F?.inside) out.push({ kind: 'info', text: '⚒ Jsi v kovárně – v inventáři 🎒 můžeš kovat předměty' });
+  else if (F?.inside) out.push({ kind: 'info', text: '⚒ Jsi v kovárně – otevři Inventář a vykuj si předmět' });
   if (C?.inside) out.push(C.protected
     ? { kind: 'warn', text: `😷 Zamořená zóna ${C.insideName} – plynová maska tě chrání` }
     : { kind: 'danger', text: `☢ ZAMOŘENÁ ZÓNA ${C.insideName}! Ztrácíš ${C.perMinute} b/min – odejdi. (ztraceno ${C.lost} b)` });

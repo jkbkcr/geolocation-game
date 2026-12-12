@@ -38,7 +38,7 @@ registerSection({
   id: 'game', title: 'Hra, hodiny a herní klíč',
   html: ({ L }) => `
     ${field('s_seed', 'Herní klíč (seed)', L.seed ?? L.beacon?.seed ?? '', 'všechna náhoda ve hře (místa majáku, pořadí zón…). Stejný klíč = stejná hra na všech telefonech. Prázdné = při každém startu jiná.')}
-    ${field('s_startAt', 'Začátek hry v', L.startAt ?? '', 'např. 19:00 – herní hodiny všech telefonů se rozběhnou ve stejnou chvíli (podle hodin v telefonu). Prázdné = při stisku Spustit.')}
+    ${field('s_startAt', 'Začátek hry v', L.startAt ?? '', 'např. 15:50 – hra v tu chvíli začne sama na všech telefonech (podle hodin v telefonu). Prázdné = až klepneš na Zahájit hru.')}
     ${field('s_endAt', 'Konec hry', L.end?.at, AT)}
     ${field('s_endPlace', 'Místo srazu', L.end?.place)}
     ${field('s_endPlaceAt', 'Místo srazu – souřadnice', L.end?.placeAt?.join(', ') ?? '', 'např. 49.321006, 13.700675 – po konci hry tam na mapě bliká 🚩')}
@@ -174,7 +174,7 @@ export class LabSettings {
 
   render() {
     const c = this.ctx();
-    $('labset').innerHTML = `<form id="labsetForm">
+    $('labset').innerHTML = `<form id="labsetForm" novalidate>
       <h2>Nastavení</h2>
       <p class="small">Platí jen pro tento telefon. Po uložení se aplikace načte znovu. Časy: ${AT} (před 12:00 = po půlnoci). Mechaniky zapínáš v ⋯ › Mechaniky.</p>
       ${SECTIONS.map((s) => `<details data-sec="${s.id}"><summary>${esc(s.title)}</summary><div class="sec">${s.html(c)}</div></details>`).join('')}
