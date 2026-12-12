@@ -276,7 +276,11 @@ export class LabUI {
     // 15:50 on every phone). Not if that time is more than 2 hours past.
     if (L.status === 'idle' && !this.autoStarted) {
       const at = resolveAt(this.game.lab.startAt, null, this.game.lab.dayStartMs);
-      if (at != null && Date.now() < at + 2 * 3600000) { this.autoStarted = true; this.begin(); return; }
+      // Only once per set time: after Vynulovat it must not start again by itself
+      const key = 'geogame-lab:autostarted';
+      if (at != null && Date.now() < at + 2 * 3600000 && localStorage.getItem(key) !== String(at)) {
+        this.autoStarted = true; localStorage.setItem(key, String(at)); this.begin(); return;
+      }
     }
     if (!L.started && !this.introShown) { this.introShown = true; $('labintro').showModal(); }
 
