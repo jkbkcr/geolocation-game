@@ -18,35 +18,16 @@
       "parkan",
       "sv-vojtech",
       "namesti"
-    ]
+    ],
+    "order": "random"
   },
   "beacon": {
     "radius": 25,
     "points": 20,
-    "spots": [
-      [
-        49.321048,
-        13.69989
-      ],
-      [
-        49.321611,
-        13.698822
-      ],
-      [
-        49.320744,
-        13.703122
-      ],
-      [
-        49.319809,
-        13.701359
-      ],
-      [
-        49.320273,
-        13.69963
-      ]
-    ],
+    "spots": [],
     "at": 0,
-    "every": 5
+    "every": 5,
+    "areaRadius": 600
   },
   "codes": [
     {
@@ -125,7 +106,11 @@
   "end": {
     "at": "+90",
     "place": "Náměstí u morového sloupu",
-    "text": "Konec hry! Vraťte se na náměstí k morovému sloupu."
+    "text": "Konec hry! Vraťte se na náměstí k morovému sloupu.",
+    "placeAt": [
+      49.321006,
+      13.700675
+    ]
   },
   "fog": {
     "radius": 80,
@@ -162,11 +147,279 @@
       "id": "sword",
       "name": "Meč",
       "icon": "🗡️",
+      "kind": "base",
       "codes": [
         "2jdz8l"
       ],
-      "zoneRate": 2,
-      "text": "Ostrý meč. S ním získáváš v zónách body dvakrát rychleji."
+      "text": "Body za čas v zónách ×2.",
+      "zoneRate": 2
+    },
+    {
+      "id": "compass",
+      "name": "Kompas",
+      "icon": "🧭",
+      "kind": "base",
+      "codes": [
+        "os2cb1"
+      ],
+      "text": "Na okraji mapy ukazuje šipku k nejbližšímu majáku.",
+      "compass": true
+    },
+    {
+      "id": "rag",
+      "name": "Hadr",
+      "icon": "🧣",
+      "kind": "base",
+      "codes": [
+        "1yvxn67"
+      ],
+      "text": "Sám nic neumí. Hodí se do kovárny."
+    },
+    {
+      "id": "rope",
+      "name": "Lano",
+      "icon": "🪢",
+      "kind": "base",
+      "codes": [
+        "2pzgy2"
+      ],
+      "text": "Samo nic neumí. Hodí se do kovárny."
+    },
+    {
+      "id": "battery",
+      "name": "Baterie",
+      "icon": "🔋",
+      "kind": "base",
+      "codes": [
+        "o7nibo"
+      ],
+      "text": "Sama nic neumí. Hodí se do kovárny."
+    },
+    {
+      "id": "whetstone",
+      "name": "Brousek",
+      "icon": "🪨",
+      "kind": "base",
+      "codes": [
+        "kxc2u7"
+      ],
+      "text": "Sám nic neumí. Hodí se do kovárny."
+    },
+    {
+      "id": "filter",
+      "name": "Filtr",
+      "icon": "🫁",
+      "kind": "part",
+      "codes": [
+        "1d4vyq3"
+      ],
+      "text": "Díl za opravenou poruchu. Hodí se do kovárny."
+    },
+    {
+      "id": "bulb",
+      "name": "Žárovka",
+      "icon": "💡",
+      "kind": "part",
+      "codes": [
+        "14ivcby"
+      ],
+      "text": "Díl za opravenou poruchu. Hodí se do kovárny."
+    },
+    {
+      "id": "wire",
+      "name": "Drát",
+      "icon": "🧵",
+      "kind": "part",
+      "codes": [
+        "1ul0y4h"
+      ],
+      "text": "Díl za opravenou poruchu. Hodí se do kovárny."
+    },
+    {
+      "id": "mask",
+      "name": "Plynová maska",
+      "icon": "😷",
+      "kind": "crafted",
+      "text": "V zamořené zóně neztrácíš body.",
+      "noContamination": true
+    },
+    {
+      "id": "flashlight",
+      "name": "Svítilna",
+      "icon": "🔦",
+      "kind": "crafted",
+      "text": "Zhasnuté zóny ti dál dávají body a indicie v nich jdou prozkoumat.",
+      "darkWorks": true
+    },
+    {
+      "id": "tools",
+      "name": "Nářadí",
+      "icon": "🔧",
+      "kind": "crafted",
+      "text": "Poruchu opravíš za poloviční čas a máš na ni o 2 minuty víc.",
+      "outageFix": 0.5,
+      "outageExtraMin": 2
+    },
+    {
+      "id": "sharpsword",
+      "name": "Ostrý meč",
+      "icon": "⚔️",
+      "kind": "crafted",
+      "text": "Body za čas v zónách ×3.",
+      "zoneRate": 3
+    },
+    {
+      "id": "detector",
+      "name": "Detektor",
+      "icon": "📡",
+      "kind": "crafted",
+      "text": "Ukazuje, kam se maják přesune příště.",
+      "detector": true
     }
-  ]
+  ],
+  "boundary": {
+    "polygon": [
+      [
+        49.322049,
+        13.697922
+      ],
+      [
+        49.322431,
+        13.698703
+      ],
+      [
+        49.322304,
+        13.699181
+      ],
+      [
+        49.322251,
+        13.699771
+      ],
+      [
+        49.322141,
+        13.70084
+      ],
+      [
+        49.321863,
+        13.702655
+      ],
+      [
+        49.321805,
+        13.70301
+      ],
+      [
+        49.321735,
+        13.703248
+      ],
+      [
+        49.321431,
+        13.703777
+      ],
+      [
+        49.319537,
+        13.70334
+      ],
+      [
+        49.31917,
+        13.703014
+      ],
+      [
+        49.319057,
+        13.702623
+      ],
+      [
+        49.318924,
+        13.702494
+      ],
+      [
+        49.318634,
+        13.702492
+      ],
+      [
+        49.318281,
+        13.702388
+      ],
+      [
+        49.318153,
+        13.702256
+      ],
+      [
+        49.319285,
+        13.699775
+      ],
+      [
+        49.320081,
+        13.698773
+      ],
+      [
+        49.321469,
+        13.697811
+      ],
+      [
+        49.321994,
+        13.697827
+      ]
+    ],
+    "warnMargin": 5
+  },
+  "forge": {
+    "name": "Kovárna",
+    "polygon": [
+      [
+        49.321031,
+        13.701314
+      ],
+      [
+        49.32103,
+        13.701582
+      ],
+      [
+        49.320745,
+        13.701478
+      ],
+      [
+        49.320811,
+        13.70123
+      ]
+    ],
+    "craftSec": 20,
+    "recipes": [
+      {
+        "makes": "mask",
+        "needs": [
+          "filter",
+          "rag"
+        ]
+      },
+      {
+        "makes": "flashlight",
+        "needs": [
+          "battery",
+          "bulb"
+        ]
+      },
+      {
+        "makes": "tools",
+        "needs": [
+          "wire",
+          "rope"
+        ]
+      },
+      {
+        "makes": "sharpsword",
+        "needs": [
+          "sword",
+          "whetstone"
+        ]
+      },
+      {
+        "makes": "detector",
+        "needs": [
+          "compass",
+          "battery",
+          "wire"
+        ]
+      }
+    ]
+  }
 }

@@ -11,12 +11,13 @@ const game = loadGame(JSON.parse(readFileSync(new URL('./fixture-game.json', imp
 loadLab(game, {
   points: { perZoneMinute: 1, perClue: 10, perRiddle: 15 },
   dark: { at: 2, every: 20, duration: 10, zones: ['namesti'] },
-  beacon: { every: 1, radius: 25, points: 20, spots: [[game.origin.lat, game.origin.lon], [49.33, 13.71]] },
-  clues: { p1: { type: 'riddle', question: '?', answers: ['Měsíc'] } },
+  beacon: { every: 1, radius: 25, points: 20, spots: [] },
+  // tiny game boundary around the player's spot: the beacon always lands there
+  boundary: { polygon: [[-30, -1], [-18, -1], [-18, 11], [-30, 11]].map(([x, y]) => { const ll = toLatLon(game.origin, x, y); return [ll.lat, ll.lon]; }) },
   codes: [{ hash: hashCode('SVETLO'), points: 15 }],
 });
 const fix = (x, y) => ({ ...toLatLon(game.origin, x, y), accuracy: 5 });
-const all = (s, t) => ['dark', 'score', 'beacon', 'clues', 'codes'].reduce((s, m) => reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t }, game), s);
+const all = (s, t) => ['dark', 'score', 'beacon', 'codes'].reduce((s, m) => reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t }, game), s);
 
 test('lab: zone time scores, zone goes dark and locks its clue, beacon pays on move', () => {
   let s = all(initialState(game), 0);
@@ -105,39 +106,36 @@ test('clock: pause freezes game time, resume continues, end stops scoring', () =
   assert.equal(v.lab.elapsedMs, 4 * 60000);
 });
 
-test('dark rotation: one zone at a time, comes back', () => {
+test('dark: random zone from the seed, one at a time, never twice in a row', () => {
   const g = loadGame(JSON.parse(readFileSync(new URL('./fixture-game.json', import.meta.url))));
-  loadLab(g, { dark: { at: 5, every: 20, duration: 10, zones: ['namesti', 'north', 'east'] } });
+  loadLab(g, { seed: 'X', dark: { at: 5, every: 20, duration: 10, zones: ['namesti', 'north', 'east'] } });
   let s = reduce(initialState(g), { type: 'lab:toggle', mechanic: 'dark', on: true, t: 0 }, g);
   s = reduce(s, { type: 'lab:start', t: 0 }, g);
   const at = (min) => view(s, g, min * 60000).lab;
   assert.deepEqual(at(4).dark, []);
-  assert.equal(at(4).darkInfo.next.zone, 'Náměstí');
-  assert.deepEqual(at(6).dark, ['namesti']);
+  assert.equal(at(6).dark.length, 1);
   assert.deepEqual(at(16).dark, [], 'back after 10 min');
-  assert.deepEqual(at(26).dark, ['north']);
-  assert.deepEqual(at(66).dark, ['namesti'], 'cycles');
+  const seq = [6, 26, 46, 66, 86, 106].map((m) => at(m).dark[0]);
+  for (let i = 1; i < seq.length; i++) assert.notEqual(seq[i], seq[i - 1]);
+  const s2 = reduce(reduce(initialState(g), { type: 'lab:toggle', mechanic: 'dark', on: true, t: 0 }, g), { type: 'lab:start', t: 777 }, g);
+  assert.deepEqual([6, 26, 46].map((m) => view(s2, g, 777 + m * 60000).lab.dark[0]), seq.slice(0, 3), 'same seed = same order');
 });
 
-test('random beacon: inside a zone, same seed = same places, new start = new places', async () => {
-  const { beaconSpot } = await import('../core/lab.js');
+test('beacon: only inside the game boundary', async () => {
+  const { beaconSpot, attachRoads } = await import('../core/lab.js');
   const { signedDistance } = await import('../core/geo.js');
   const g = loadGame(JSON.parse(readFileSync(new URL('./fixture-game.json', import.meta.url))));
-  loadLab(g, { beacon: { mode: 'random', seed: 'noc1', every: 5, radius: 25, spots: [] } });
-  const s = { lab: { startedAt: 1 } };
-  const a = [0, 1, 2, 3].map((k) => beaconSpot(s, g, k));
-  const b = [0, 1, 2, 3].map((k) => beaconSpot({ lab: { startedAt: 999 } }, g, k));
-  assert.deepEqual(a, b, 'seed wins over start time');
-  for (const p of a) assert.ok(g.zones.some((z) => signedDistance(p, z.shape) <= 0));
-  g.lab.beacon.seed = '';
-  const c = beaconSpot({ lab: { startedAt: 1 } }, g, 0), d = beaconSpot({ lab: { startedAt: 2 } }, g, 0);
-  assert.notDeepEqual(c, d);
+  const poly = [[0, 0], [100, 0], [100, 100], [0, 100]].map(([x, y]) => { const ll = toLatLon(g.origin, x, y); return [ll.lat, ll.lon]; });
+  loadLab(g, { seed: 'b', beacon: { every: 5, radius: 25, spots: [] }, boundary: { polygon: poly } });
+  for (let k = 0; k < 30; k++) assert.ok(signedDistance(beaconSpot({ lab: {} }, g, k), g.lab.boundary.shape) <= 0);
+  attachRoads(g, { roads: [{ p: [-500, 50, 500, 50] }] });
+  for (let k = 0; k < 30; k++) { const p = beaconSpot({ lab: {} }, g, k); assert.ok(Math.abs(p.y - 50) < 1e-9 && p.x >= -0.01 && p.x <= 100.01, `on the street inside: ${p.x}`); }
 });
 
 test('area beacon: on a street within the radius; move button jumps it', async () => {
   const { beaconSpot, attachRoads, reduceLab } = await import('../core/lab.js');
   const g = loadGame(JSON.parse(readFileSync(new URL('./fixture-game.json', import.meta.url))));
-  loadLab(g, { beacon: { mode: 'area', areaRadius: 200, seed: 'x', every: 5, radius: 25, spots: [] } });
+  loadLab(g, { beacon: { areaRadius: 200, seed: 'x', every: 5, radius: 25, spots: [] } });
   // no street data: anywhere in the circle
   for (let k = 0; k < 20; k++) { const p = beaconSpot({ lab: {} }, g, k); assert.ok(Math.hypot(p.x, p.y) <= 200); }
   attachRoads(g, { roads: [{ p: [-500, 50, 500, 50] }, { p: [0, -1000, 0, -900] }] });

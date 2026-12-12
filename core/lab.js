@@ -3,9 +3,9 @@
 // (game.lab is then set). Each mechanic has an on/off switch in state.lab.enabled.
 // All timing is relative to state.lab.startedAt ("Start test game").
 import { toLocal, signedDistance } from './geo.js';
-import { MECH_ACTIONS, initialMech, reduceMech, tickMech, mechScore, mechView, mechAlerts, isContaminated, attachPlaces, attachPaint, itemForCode, reduceItemCode } from './mech/index.js';
+import { MECH_ACTIONS, initialMech, reduceMech, tickMech, mechScore, mechView, mechAlerts, isContaminated, attachMech, attachMechAfter, itemForCode, reduceItemCode, giveRandom, effect, insideBoundary } from './mech/index.js';
 
-export const MECHANICS = ['dark', 'fog', 'score', 'beacon', 'outage', 'contamination', 'journal', 'paint', 'inventory', 'codes', 'messages'];
+export const MECHANICS = ['dark', 'fog', 'score', 'beacon', 'boundary', 'outage', 'contamination', 'journal', 'paint', 'inventory', 'codes', 'messages'];
 export const TICK_MAX_MS = 30000; // longer gaps (phone asleep) don't earn zone time
 
 // --- Game clock --------------------------------------------------------
@@ -89,7 +89,7 @@ export function occurrence(spec, state, game, now) {
 // opts.dayStartMs: local midnight of the game evening (for "21:30" times).
 export function loadLab(game, data, { dayStartMs = null } = {}) {
   const loc = ([lat, lon]) => toLocal(game.origin, lat, lon);
-  attachPlaces(game, data.codes); // places unlocked by codes (core/mech/places.js)
+  attachMech(game, data); // places unlocked by codes (core/mech/)
   const zoneOf = (pt) => game.zones.find((z) => signedDistance(pt, z.shape) <= 0)?.id ?? null;
   game.lab = {
     ...data,
@@ -97,7 +97,7 @@ export function loadLab(game, data, { dayStartMs = null } = {}) {
     beacon: data.beacon && { ...data.beacon, spots: data.beacon.spots.map(loc) },
     pointZone: Object.fromEntries(game.points.map((p) => [p.id, zoneOf(p.shape.center)])),
   };
-  attachPaint(game); // cells for painting zones (core/mech/paint.js)
+  attachMechAfter(game); // paint cells, forge, boundary (core/mech/)
   return game;
 }
 
@@ -132,7 +132,6 @@ export function darkNow(state, game, now) {
   const zones = d.zones?.length ? d.zones : game.zones.map((z) => z.id);
   // order "random": each occurrence picks a zone from the seed (never the same twice in a row)
   const pick = (k) => {
-    if (d.order !== 'random') return zones[k % zones.length];
     if (k < 0 || zones.length < 2) return zones[0];
     const prev = k > 0 ? pick(k - 1) : null;
     const rest = zones.filter((z) => z !== prev);
@@ -153,7 +152,7 @@ export function isZoneDark(state, game, zoneId, now) {
 export function isPointLocked(state, game, pointId, now) {
   if (game.lab && labStatus(state) === 'ended') return true;
   const z = game.lab?.pointZone?.[pointId];
-  return !!z && isZoneDark(state, game, z, now);
+  return !!z && isZoneDark(state, game, z, now) && !effect(state, game, 'darkWorks');
 }
 
 // --- Beacon ------------------------------------------------------------
@@ -164,7 +163,9 @@ export function beaconAt(state, game, now) {
   if (!o || o.k < 0) return null;
   const n = Math.max(1, Math.round(b.count ?? 1));
   const centers = Array.from({ length: n }, (_, i) => beaconSpot(state, game, o.k, i));
-  return { period: o.k, center: centers[0], centers, radius: b.radius, movesInMs: o.nextInMs };
+  // Detector: where the beacon goes next
+  const next = effect(state, game, 'detector') ? Array.from({ length: n }, (_, i) => beaconSpot(state, game, o.k + 1, i)) : null;
+  return { period: o.k, center: centers[0], centers, next, radius: b.radius, movesInMs: o.nextInMs };
 }
 
 // Where the beacon stands in occurrence k.
@@ -176,40 +177,41 @@ export function beaconAt(state, game, now) {
 //     without one, each start of the game draws new places.
 export function beaconSpot(state, game, k, i = 0) {
   const b = game.lab.beacon;
-  const n = Math.max(1, Math.round(b.count ?? 1));
   const shift = state.lab?.beaconShift ?? 0; // "move now" button presses
-  if (b.mode !== 'random' && b.mode !== 'area') return b.spots[((k + shift) * n + i) % b.spots.length];
-  const rnd = gameRng(state, game, `beacon:${k}:${i}:${shift}`);
-  if (b.mode === 'area') return areaSpot(game, b.areaRadius ?? 300, rnd);
-  const zones = game.zones.filter((z) => !b.zones?.length || b.zones.includes(z.id));
-  const z = zones[Math.floor(rnd() * zones.length)];
-  const pts = z.shape.type === 'circle'
-    ? [{ x: z.shape.center.x - z.shape.radius, y: z.shape.center.y - z.shape.radius }, { x: z.shape.center.x + z.shape.radius, y: z.shape.center.y + z.shape.radius }]
-    : z.shape.points;
-  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
-  for (let i = 0; i < 60; i++) {
-    const p = { x: Math.min(...xs) + rnd() * (Math.max(...xs) - Math.min(...xs)), y: Math.min(...ys) + rnd() * (Math.max(...ys) - Math.min(...ys)) };
-    if (signedDistance(p, z.shape) <= 0) return p;
-  }
-  return z.shape.type === 'circle' ? z.shape.center : { x: xs.reduce((a, v) => a + v, 0) / xs.length, y: ys.reduce((a, v) => a + v, 0) / ys.length };
+  return areaSpot(game, b.areaRadius ?? 600, gameRng(state, game, `beacon:${k}:${i}:${shift}`));
 }
 
+// Inside the game boundary (hranice) when there is one, else within R m of the square.
 function areaSpot(game, R, rnd) {
-  const segs = (game.lab.roadSegs ?? []).filter((g) => Math.hypot(g.mx, g.my) <= R);
+  const hasB = !!game.lab.boundary?.shape;
+  const ok = (p) => (hasB ? insideBoundary(game, p) : Math.hypot(p.x, p.y) <= R);
+  const segs = (game.lab.roadSegs ?? []).filter((g) => ok({ x: g.mx, y: g.my }));
   const total = segs.reduce((a, g) => a + g.len, 0);
   if (total > 0) {
     let p;
-    for (let i = 0; i < 40; i++) { // long segments can stick out of the circle: retry
+    for (let i = 0; i < 200; i++) { // long segments can stick out of the area: retry
       let r = rnd() * total;
       const g = segs.find((s) => (r -= s.len) <= 0) ?? segs[segs.length - 1];
       const t = rnd();
       p = { x: g.ax + (g.bx - g.ax) * t, y: g.ay + (g.by - g.ay) * t };
-      if (Math.hypot(p.x, p.y) <= R) break;
+      if (ok(p)) break;
     }
     return p;
   }
-  const a = rnd() * 2 * Math.PI, d = R * Math.sqrt(rnd());
-  return { x: d * Math.cos(a), y: d * Math.sin(a) };
+  // No street data yet: anywhere inside the boundary (or the circle)
+  const pts = hasB ? game.lab.boundary.shape.points : null;
+  let p;
+  for (let i = 0; i < 100; i++) {
+    if (pts) {
+      const xs = pts.map((q) => q.x), ys = pts.map((q) => q.y);
+      p = { x: Math.min(...xs) + rnd() * (Math.max(...xs) - Math.min(...xs)), y: Math.min(...ys) + rnd() * (Math.max(...ys) - Math.min(...ys)) };
+    } else {
+      const a = rnd() * 2 * Math.PI, d = Math.min(R, 450) * Math.sqrt(rnd());
+      p = { x: d * Math.cos(a), y: d * Math.sin(a) };
+    }
+    if (ok(p)) break;
+  }
+  return p;
 }
 
 // Street/path segments from the offline basemap (same local coordinates),
@@ -308,12 +310,13 @@ function tick(state, game, t) {
   }
   let out = { ...state, lab: { ...lab, lastTick: t, zoneMs, beaconPeriod, beaconHits } };
   if (caught) out = addPoints(out, 'beacon', game.lab.beacon.points ?? 20, 'Chycený maják', t);
+  if (caught) out = giveRandom(out, game, 'base', `beaconItem:${beaconPeriod}`, t, 'maják'); // inventory
   return tickMech(out, game, t, dt); // outage, contamination
 }
 
 // Does time in this zone earn points now? (Other mechanics add conditions here.)
 export function zoneEarns(state, game, zoneId, t) {
-  return !isZoneDark(state, game, zoneId, t)
+  return (!isZoneDark(state, game, zoneId, t) || !!effect(state, game, 'darkWorks')) // Svítilna
     && !(on(state, 'contamination') && isContaminated(state, game, zoneId, t));
 }
 
@@ -416,6 +419,8 @@ export function labView(state, game, now) {
     dark,
     darkInfo: dn && { zone: dn.zone && zoneName(dn.zone), backInMs: dn.backInMs, next: dn.next.inMs != null ? { zone: zoneName(dn.next.zone), inMs: dn.next.inMs } : null },
     end: endO && endO.k < 0 ? { inMs: endO.nextInMs, place: L.end.place } : null,
+    // Meeting point (end.placeAt): shown on the map once the game is over
+    endPlace: L.end?.placeAt ? { ...toLocal(game.origin, L.end.placeAt[0], L.end.placeAt[1]), name: L.end.place ?? 'Místo srazu', show: !!ended } : null,
     beacon: beaconAt(state, game, now), beaconHits: lab.beaconHits,
     score, zoneMin, codesFound, messages, mech,
   };

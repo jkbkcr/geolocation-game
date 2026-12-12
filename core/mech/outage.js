@@ -7,12 +7,15 @@
 // The zone of each outage comes from the game seed, so all phones with the
 // same seed get the same faults at the same time.
 import { occurrence, gameRng, addPoints } from '../lab.js';
+import { effect, giveRandom } from './inventory.js';
 import { pickZones, zoneName } from './pick.js';
 
 export const initialOutage = () => ({ checked: null, fixMs: {}, result: {}, fixedAt: {} });
 
 const cfg = (game) => game.lab?.outage;
-const spec = (c) => ({ at: c.at ?? 3, every: c.every, duration: c.deadline ?? 5 });
+// Items (Nářadí) give more time and a faster repair.
+const spec = (c, state, game) => ({ at: c.at ?? 3, every: c.every, duration: (c.deadline ?? 5) + (effect(state, game, 'outageExtraMin') ?? 0) });
+const fixMsNeeded = (c, state, game) => (c.fixSec ?? 10) * 1000 * (effect(state, game, 'outageFix') ?? 1);
 
 export function outageZone(state, game, k) {
   return pickZones(game, cfg(game).zones, 1, gameRng(state, game, `outage:${k}`))[0];
@@ -22,7 +25,7 @@ export function outageZone(state, game, k) {
 export function outageNow(state, game, now) {
   const c = cfg(game);
   if (!c) return null;
-  const o = occurrence(spec(c), state, game, now);
+  const o = occurrence(spec(c, state, game), state, game, now);
   if (!o) return null;
   return {
     k: o.k,
@@ -46,10 +49,11 @@ export function tickOutage(state, game, t, dt) {
   let s = state;
   if (o.active && !result[o.k]) {
     if (s.zones[o.zone]?.inside) fixMs[o.k] = (fixMs[o.k] ?? 0) + dt;
-    if ((fixMs[o.k] ?? 0) >= (c.fixSec ?? 10) * 1000) {
+    if ((fixMs[o.k] ?? 0) >= fixMsNeeded(c, s, game)) {
       result[o.k] = 'fixed'; fixedAt[o.k] = t;
       // logged even with 0 points, so it shows in the Přehled history
       s = addPoints(s, 'outage', c.reward ?? 0, `Porucha opravena: ${zoneName(game, o.zone)}`, t);
+      s = giveRandom(s, game, 'part', `outageItem:${o.k}`, t, 'za opravu'); // a spare part for the forge
     }
   }
   // Every outage whose time is up and wasn't fixed costs points (once).
@@ -76,7 +80,7 @@ export function outageView(state, game, now) {
     id: `outage-${state.lab?.startedAt}-${o.k}`,
     zone: o.zone, zoneName: o.zone && zoneName(game, o.zone),
     endsInMs: o.endsInMs,
-    progress: o.active ? Math.min(1, (out.fixMs[o.k] ?? 0) / ((c.fixSec ?? 10) * 1000)) : 0,
+    progress: o.active ? Math.min(1, (out.fixMs[o.k] ?? 0) / fixMsNeeded(c, state, game)) : 0,
     justFixed: fixed && now - (out.fixedAt?.[o.k] ?? 0) < 8000, // "✓ opravena" shows for 8 s only
     nextInMs: o.nextInMs,
     fixed: Object.values(out.result).filter((r) => r === 'fixed').length,

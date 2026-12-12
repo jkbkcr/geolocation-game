@@ -5,17 +5,27 @@ import { tickContamination, contaminationView, contaminationPoints, isContaminat
 import { journalEntries, reduceNote } from './journal.js';
 import { attachPlaces, isPointHidden, placePoints } from './places.js';
 import { attachPaint, paintAt, paintScore, paintView } from './paint.js';
-import { itemForCode, reduceItemCode, zoneRate, inventoryView } from './inventory.js';
+import { itemForCode, reduceItemCode, zoneRate, inventoryView, attachForge, forgeFence, reduceCraft, tickForge, giveRandom, effect } from './inventory.js';
+import { attachBoundary, boundaryFence, boundaryView, insideBoundary } from './boundary.js';
 import { zoneEarns, labStatus } from '../lab.js';
 
-export { isContaminated, isPointHidden, attachPlaces, attachPaint, itemForCode, reduceItemCode };
-export const MECH_MECHANICS = ['outage', 'contamination', 'journal', 'paint', 'inventory'];
-export const MECH_ACTIONS = ['lab:note', 'lab:noteDelete'];
-export const initialMech = () => ({ outage: initialOutage(), contamMs: {}, notes: [], painted: {}, items: [], zoneBonusMs: {} });
+export { isContaminated, isPointHidden, itemForCode, reduceItemCode, giveRandom, effect, insideBoundary };
+
+// Called once from loadLab: precompute shapes for the mechanics here.
+export function attachMech(game, data) {
+  attachPlaces(game, data.codes);
+}
+export function attachMechAfter(game) {
+  attachPaint(game); attachForge(game); attachBoundary(game);
+}
+export const MECH_MECHANICS = ['boundary', 'outage', 'contamination', 'journal', 'paint', 'inventory'];
+export const MECH_ACTIONS = ['lab:note', 'lab:noteDelete', 'lab:craft'];
+export const initialMech = () => ({ outage: initialOutage(), contamMs: {}, notes: [], painted: {}, items: [], itemCodes: [], zoneBonusMs: {}, inForge: false, crafting: null, outside: false, outsideCount: 0 });
 
 const on = (state, m) => !!state.lab?.enabled?.[m];
 
-export function reduceMech(state, action) {
+export function reduceMech(state, action, game) {
+  if (action.type === 'lab:craft') return reduceCraft(state, game, action);
   return reduceNote(state, action);
 }
 
@@ -24,6 +34,7 @@ export function tickMech(state, game, t, dt) {
   let s = state;
   if (on(s, 'outage')) s = tickOutage(s, game, t, dt);
   if (on(s, 'contamination')) s = tickContamination(s, game, t, dt);
+  if (on(s, 'inventory')) s = tickForge(s, game, t, dt);
   // Items (e.g. the sword): zones pay faster. The extra is kept apart so the
   // overview shows it as its own line.
   const rate = zoneRate(s, game);
@@ -35,11 +46,15 @@ export function tickMech(state, game, t, dt) {
   return s;
 }
 
-// After every position fix (core/state.js): paint the zones around you.
+// After every position fix (core/state.js): paint zones, forge, boundary.
 export function onPositionMech(state, game) {
-  if (!game.lab || !on(state, 'paint') || labStatus(state) !== 'running' || !state.position) return state;
-  if (state.position.t < state.lab.startedAt) return state;
-  return paintAt(state, game, state.position, state.position.accuracy ?? 0);
+  if (!game.lab || !state.lab || !state.position) return state;
+  let s = state;
+  if (on(s, 'inventory')) s = forgeFence(s, game);
+  if (labStatus(s) !== 'running' || s.position.t < s.lab.startedAt) return s;
+  if (on(s, 'boundary')) s = boundaryFence(s, game);
+  if (on(s, 'paint')) s = paintAt(s, game, s.position, s.position.accuracy ?? 0);
+  return s;
 }
 
 // Score items for the points overview (SCORE_SOURCES in core/lab.js).
@@ -65,8 +80,15 @@ export function mechScore(state, game, { now }) {
 const mmss = (ms) => { const s = Math.max(0, Math.round((ms ?? 0) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 export function mechAlerts(m) {
   const out = [];
-  const C = m?.contamination, O = m?.outage;
-  if (C?.inside) out.push({ kind: 'danger', text: `☢ ZAMOŘENÁ ZÓNA ${C.insideName}! Ztrácíš ${C.perMinute} b/min – odejdi. (ztraceno ${C.lost} b)` });
+  const C = m?.contamination, O = m?.outage, B = m?.boundary, F = m?.inventory?.forge;
+  if (B?.outside) out.push({ kind: 'danger', text: `🚧 JSI MIMO HERNÍ ÚZEMÍ${B.distance ? ` (${B.distance} m za hranicí)` : ''}! Vrať se zpátky.` });
+  if (F?.crafting) out.push({ kind: F.inside ? 'info' : 'warn', text: F.inside
+    ? `⚒ Kuješ ${F.crafting.makes?.name ?? ''}: ${Math.round(F.crafting.progress * 100)} % – zůstaň v kovárně`
+    : `⚒ Kování přerušeno – vrať se do kovárny (${Math.round(F.crafting.progress * 100)} %)` });
+  else if (F?.inside) out.push({ kind: 'info', text: '⚒ Jsi v kovárně – v inventáři 🎒 můžeš kovat předměty' });
+  if (C?.inside) out.push(C.protected
+    ? { kind: 'warn', text: `😷 Zamořená zóna ${C.insideName} – plynová maska tě chrání` }
+    : { kind: 'danger', text: `☢ ZAMOŘENÁ ZÓNA ${C.insideName}! Ztrácíš ${C.perMinute} b/min – odejdi. (ztraceno ${C.lost} b)` });
   if (O?.active) out.push({ kind: O.progress > 0 ? 'warn' : 'danger', text: O.progress > 0
     ? `⚠ Opravuješ poruchu: ${Math.round(O.progress * 100)} % – zůstaň v zóně ${O.zoneName}`
     : `⚠ PORUCHA v zóně ${O.zoneName}! Dojdi tam do ${mmss(O.endsInMs)}, jinak −${O.penalty} b.` });
@@ -82,6 +104,7 @@ export function mechView(state, game, now) {
     journal: on(state, 'journal') ? journalEntries(state, game, now) : null,
     paint: on(state, 'paint') ? paintView(state, game) : null,
     inventory: on(state, 'inventory') ? inventoryView(state, game) : null,
+    boundary: on(state, 'boundary') ? boundaryView(state, game) : null,
     places: game.points.filter((p) => p.unlock && !isPointHidden(state, game, p)).map((p) => ({ id: p.id, title: p.title })),
     
   };

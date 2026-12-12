@@ -6,6 +6,7 @@
 //                              "perMinute": 2, "zones": [] }
 import { occurrence, gameRng, addPoints } from '../lab.js';
 import { pickZones, zoneName } from './pick.js';
+import { effect } from './inventory.js';
 
 const cfg = (game) => game.lab?.contamination;
 const spec = (c) => ({ at: c.at ?? 8, every: c.every, duration: c.duration ?? 8 });
@@ -26,7 +27,7 @@ export function isContaminated(state, game, zoneId, now) {
 // Lab tick: count time spent inside contaminated zones.
 export function tickContamination(state, game, t, dt) {
   const now = contaminatedNow(state, game, t);
-  if (!now?.zones.length) return state;
+  if (!now?.zones.length || effect(state, game, 'noContamination')) return state; // gas mask
   const inside = now.zones.filter((z) => state.zones[z]?.inside);
   if (!inside.length) return state;
   const ms = { ...(state.lab.contamMs ?? {}) };
@@ -50,6 +51,7 @@ export function contaminationView(state, game, now) {
     zones: c.zones,
     names: c.zones.map((z) => zoneName(game, z)),
     inside: here.length > 0,
+    protected: !!effect(state, game, 'noContamination'),
     insideName: here.map((z) => zoneName(game, z)).join(', '),
     endsInMs: c.endsInMs, nextInMs: c.nextInMs,
     perMinute: cfg(game).perMinute ?? 2,
