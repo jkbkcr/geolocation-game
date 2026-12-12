@@ -161,5 +161,5 @@ form.inline button { width: auto; margin-top: 0; }
 #locmenu button.on { color: var(--accent); border-color: var(--accent); }
 #joy { position: absolute; left: 16px; bottom: 36px; width: 120px; height: 120px; border-radius: 50%; background: rgba(20,20,20,.7); border: 2px solid #3a3a3a; touch-action: none; }
 #joyKnob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: #3a4a3a; border: 2px solid #6f8f6f; pointer-events: none; }
-#joyFast { position: absolute; left: 146px; bottom: 36px; width: 48px; height: 48px; padding: 0; font-size: 20px; }
+#joyFast { position: absolute; left: 146px; bottom: 36px; width: 56px; height: 48px; padding: 0; font-size: 17px; font-weight: 700; }
 #joyFast.on { color: #f0d890; border-color: #c0a050; background: #2a2410; }

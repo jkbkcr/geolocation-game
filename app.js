@@ -85,7 +85,7 @@ async function main() {
     provider = new SimulatedWalker({ origin: game.origin, ...data.sim, speedMps: (data.sim?.speedMps ?? 1.4) * speed });
     map.onTap = (x, y) => provider.goTo(x, y);   // tap the map to walk there
   } else if (MODE === 'virtual') {
-    provider = new SimulatedWalker({ origin: game.origin, noiseM: 1.5 });
+    provider = new SimulatedWalker({ origin: game.origin, noiseM: 1.5, intervalMs: 500 });
     provider.name = 'VIRT';
     try { const p = JSON.parse(localStorage.getItem('geogame:virtpos')); if (p) provider.jumpTo(p.x, p.y); } catch {}
     map.onTap = (x, y) => provider.jumpTo(x, y); // tap the map to jump there
@@ -182,7 +182,7 @@ function setupLocationMenu(provider, startProvider, panel) {
     $('locstate').textContent = {
       gps: `Teď: skutečné GPS.${perms}`,
       shift: `Teď: posunuté GPS – chodíš doopravdy, ale ve hře jsi na náměstí.${perms}`,
-      virtual: 'Teď: virtuální poloha – pohyb joystickem vlevo dole, klepnutím na mapu se přeneseš.',
+      virtual: 'Teď: virtuální poloha – pohyb joystickem vlevo dole (tlačítko vedle mění rychlost 1× / 5× / 20× / 50×), klepnutím na mapu se přeneseš.',
       sim: 'Teď: simulace – chodec sám chodí po trase, klepnutím na mapu ho pošleš jinam.',
     }[MODE];
   };
@@ -197,26 +197,32 @@ function setupLocationMenu(provider, startProvider, panel) {
 }
 
 // Virtual position: on-screen joystick (drag = walk, further = faster),
-// ⚡ makes it 5x faster for crossing the town quickly.
+// The speed button cycles 1× → 5× → 20× → 50× walking speed (remembered).
 function setupJoystick(walker) {
   const host = document.getElementById('mapwrap') ?? document.body;
-  host.insertAdjacentHTML('beforeend', '<div id="joy"><div id="joyKnob"></div></div><button id="joyFast" aria-label="Rychle">⚡</button>');
+  host.insertAdjacentHTML('beforeend', '<div id="joy"><div id="joyKnob"></div></div><button id="joyFast" aria-label="Rychlost"></button>');
   const joy = document.getElementById('joy'), knob = document.getElementById('joyKnob'), fast = document.getElementById('joyFast');
-  const R = 50, WALK = 1.4;
+  const R = 50, WALK = 1.4, SPEEDS = [1, 5, 20, 50];
+  let speed = Number(localStorage.getItem('geogame:joySpeed')) || 5;
+  const showSpeed = () => { fast.textContent = `${speed}×`; fast.classList.toggle('on', speed > 1); };
+  showSpeed();
   let id = null;
   const move = (e) => {
     const r = joy.getBoundingClientRect();
     let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
     const d = Math.hypot(dx, dy); if (d > R) { dx *= R / d; dy *= R / d; }
     knob.style.transform = `translate(${dx}px, ${dy}px)`;
-    const k = (fast.classList.contains('on') ? 5 : 1) * WALK / R;
+    const k = speed * WALK / R;
     walker.setVelocity(dx * k, -dy * k);   // screen down = south
   };
   const end = () => { id = null; knob.style.transform = ''; walker.setVelocity(0, 0); };
   joy.addEventListener('pointerdown', (e) => { id = e.pointerId; joy.setPointerCapture(id); move(e); e.stopPropagation(); });
   joy.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
   joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
-  fast.addEventListener('click', () => fast.classList.toggle('on'));
+  fast.addEventListener('click', () => {
+    speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+    localStorage.setItem('geogame:joySpeed', speed); showSpeed();
+  });
 }
 
 function gpsError(err) {
