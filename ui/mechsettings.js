@@ -48,13 +48,13 @@ registerSection({
   id: 'paint', title: 'Vybarvování zón',
   html: ({ L, field }) => { const P = L.paint ?? {}; return `
     <p class="small">Kudy tým v zóně projde, tam se zóna vybarví. Zóna je rozdělená na čtverečky.</p>
-    ${field('s_pnBrush', 'Vybarví se kolem hráče (m)', P.brush ?? 10, 'poloměr „štětce“ kolem polohy', 'number')}
+    ${field('s_pnBrush', 'Vybarví se kolem hráče (m)', P.brush ?? 15, 'poloměr „štětce“ kolem polohy', 'number')}
     ${field('s_pnCell', 'Velikost čtverečku (m)', P.cell ?? 8, 'menší = jemnější vybarvování', 'number')}
-    ${field('s_pnPer10', 'Body za každých 10 % zóny', P.per10 ?? 2, '', 'number')}
-    ${field('s_pnFull', 'Zóna je vybarvená od (%)', P.full ?? 90, 'celou zónu kvůli GPS skoro nejde projít, proto ne 100', 'number')}
-    ${field('s_pnBonus', 'Bonus za vybarvenou zónu', P.bonus ?? 30, '', 'number')}
+    ${field('s_pnCell1', 'Body za vybarvený čtvereček', P.perCell ?? 0.5, 'větší zóna = víc bodů (Náměstí má asi 95 čtverečků)', 'number')}
+    ${field('s_pnFull', 'Zóna je vybarvená od (%)', P.full ?? 85, 'celou zónu kvůli GPS skoro nejde projít, proto ne 100', 'number')}
+    ${field('s_pnBonus', 'Bonus za vybarvenou zónu', P.bonus ?? 10, '', 'number')}
     ${field('s_pnAcc', 'Nebarvit při GPS horší než (m)', P.maxAccuracy ?? 25, '', 'number')}`; },
-  collect: ({ clean, num }) => ({ lab: { paint: clean({ brush: num($('s_pnBrush').value), cell: num($('s_pnCell').value), per10: num($('s_pnPer10').value),
+  collect: ({ clean, num }) => ({ lab: { paint: clean({ brush: num($('s_pnBrush').value), cell: num($('s_pnCell').value), perCell: num($('s_pnCell1').value), per10: 0,
     full: num($('s_pnFull').value), bonus: num($('s_pnBonus').value), maxAccuracy: num($('s_pnAcc').value) }) } }),
 }, { after: 'journal' });
 

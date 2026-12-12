@@ -6,8 +6,8 @@
   },
   "dark": {
     "at": 5,
-    "every": 20,
-    "duration": 10,
+    "every": 10,
+    "duration": 8,
     "zones": [
       "zamek",
       "reka",
@@ -22,11 +22,11 @@
     "order": "random"
   },
   "beacon": {
-    "radius": 25,
-    "points": 20,
+    "radius": 30,
+    "points": 25,
     "spots": [],
     "at": 0,
-    "every": 5,
+    "every": 6,
     "areaRadius": 600
   },
   "codes": [
@@ -104,7 +104,7 @@
     }
   ],
   "end": {
-    "at": "+90",
+    "at": "+60",
     "place": "Náměstí u morového sloupu",
     "text": "Konec hry! Vraťte se na náměstí k morovému sloupu.",
     "placeAt": [
@@ -117,29 +117,29 @@
     "trail": 40
   },
   "outage": {
-    "at": 3,
-    "every": 15,
-    "deadline": 5,
-    "fixSec": 10,
-    "penalty": 10,
-    "reward": 0,
+    "at": 6,
+    "every": 12,
+    "deadline": 7,
+    "fixSec": 20,
+    "penalty": 15,
+    "reward": 5,
     "zones": []
   },
   "contamination": {
-    "at": 8,
-    "every": 20,
-    "duration": 8,
+    "at": 12,
+    "every": 15,
+    "duration": 10,
     "count": 1,
-    "perMinute": 2,
+    "perMinute": 3,
     "zones": []
   },
   "journal": {},
   "paint": {
     "cell": 8,
-    "brush": 10,
-    "per10": 2,
-    "bonus": 30,
-    "full": 90,
+    "brush": 15,
+    "perCell": 0.5,
+    "bonus": 10,
+    "full": 85,
     "maxAccuracy": 25
   },
   "items": [

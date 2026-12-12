@@ -2,10 +2,10 @@
 // a zone paints the ground around you (a grid of small cells). Points for
 // every 10 % painted and a bonus when the zone is (almost) fully painted.
 //
-// lab.json  "paint": { "cell": 8, "brush": 10, "per10": 2, "bonus": 30,
-//                      "full": 90, "maxAccuracy": 25 }
+// lab.json  "paint": { "cell": 8, "brush": 15, "perCell": 0.5, "bonus": 10,
+//                      "full": 85, "maxAccuracy": 25 }
 //   cell: grid cell size (m); brush: painted radius around you (m);
-//   per10: points for each 10 % of a zone; bonus: extra points at `full` %.
+//   perCell: points per painted square; bonus: extra points at `full` %.
 import { signedDistance } from '../geo.js';
 
 const cfg = (game) => game.lab?.paint ?? {};
@@ -39,7 +39,7 @@ export function attachPaint(game) {
 export function paintAt(state, game, pos, accuracy) {
   const c = cfg(game), cells = game.lab?.paintCells;
   if (!cells || accuracy > (c.maxAccuracy ?? 25)) return state;
-  const r = c.brush ?? 10;
+  const r = c.brush ?? 15;
   let painted = state.lab.painted ?? {}, changed = false;
   for (const z of game.zones) {
     if (signedDistance(pos, z.shape) > r) continue;
@@ -61,14 +61,17 @@ export function paintScore(state, game) {
   const c = cfg(game), sh = paintShares(state, game), items = [];
   for (const z of game.zones) {
     const pct = sh[z.id] * 100;
-    const pts = Math.floor(pct / 10) * (c.per10 ?? 2) + (pct >= (c.full ?? 90) ? (c.bonus ?? 30) : 0);
+    const n = state.lab?.painted?.[z.id]?.length ?? 0;
+    // perCell: points for every painted square (bigger zones pay more);
+    // per10 (older setting): points for every 10 % of the zone
+    const pts = Math.floor(n * (c.perCell ?? 0.5)) + Math.floor(pct / 10) * (c.per10 ?? 0) + (pct >= (c.full ?? 85) ? (c.bonus ?? 10) : 0);
     if (pts) items.push({ src: 'paint', pts, label: `${z.name} (${Math.round(pct)} %)` });
   }
   return items;
 }
 
 export function paintView(state, game) {
-  const sh = paintShares(state, game), full = cfg(game).full ?? 90;
+  const sh = paintShares(state, game), full = cfg(game).full ?? 85;
   return {
     size: game.lab?.paintSize ?? 8,
     cells: game.lab?.paintCells ?? {},
