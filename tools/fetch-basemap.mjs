@@ -4,6 +4,10 @@
 //
 //   node tools/fetch-basemap.mjs                 # download via Overpass API
 //   node tools/fetch-basemap.mjs --input osm.json  # convert a saved Overpass response
+//                                                   # or an OSM API map.json (api.openstreetmap.org/api/0.6/map.json?bbox=…)
+//
+// Multipolygons (e.g. the castle with its courtyard) are kept with their
+// holes: such an area is { r: [outer, inner, …] } instead of a flat array.
 //   node tools/fetch-basemap.mjs --half 600        # area: origin ± 600 m (default 450)
 //   node tools/fetch-basemap.mjs --query           # print the Overpass query (e.g. for curl behind a proxy)
 //
@@ -27,6 +31,10 @@ const query = `[out:json][timeout:60];
   way["natural"="water"](${bb});
   way["waterway"~"river|stream|canal"](${bb});
   relation["natural"="water"](${bb});
+  relation["type"="multipolygon"]["building"](${bb});
+  relation["type"="multipolygon"]["leisure"~"park|garden|pitch"](${bb});
+  relation["type"="multipolygon"]["landuse"~"grass|meadow|forest|cemetery"](${bb});
+  relation["type"="multipolygon"]["natural"="wood"](${bb});
   way["leisure"~"park|garden|pitch"](${bb});
   way["landuse"~"grass|meadow|forest|cemetery"](${bb});
   way["natural"="wood"](${bb});
@@ -37,7 +45,7 @@ if (args.includes('--query')) { console.log(query); process.exit(0); }
 
 let osm;
 if (arg('--input')) {
-  osm = JSON.parse(readFileSync(arg('--input')));
+  osm = withGeometry(JSON.parse(readFileSync(arg('--input'))));
 } else {
   const res = await fetch('https://overpass-api.de/api/interpreter', {
     method: 'POST',
@@ -59,19 +67,76 @@ const ROAD = {
 };
 
 const out = { attribution: '© OpenStreetMap contributors', half, roads: [], buildings: [], water: [], waterways: [], green: [] };
+const areaKind = (t) => t.building ? 'buildings' : t.natural === 'water' ? 'water'
+  : (/^(park|garden|pitch)$/.test(t.leisure ?? '') || /^(grass|meadow|forest|cemetery)$/.test(t.landuse ?? '') || t.natural === 'wood') ? 'green' : null;
+const inRelation = new Set();
 for (const el of osm.elements) {
-  const t = el.tags ?? {};
-  const geoms = el.type === 'way' ? [el.geometry] : (el.members ?? []).filter((m) => m.role === 'outer' && m.geometry).map((m) => m.geometry);
-  for (const g of geoms) {
-    if (!g || g.length < 2) continue;
-    const pts = line(g);
-    if (t.highway && ROAD[t.highway]) out.roads.push({ k: ROAD[t.highway], n: t.name, p: pts });
-    else if (t.building) out.buildings.push(pts);
-    else if (t.natural === 'water') out.water.push(pts);
-    else if (t.waterway) out.waterways.push({ k: t.waterway, p: pts });
-    else if (t.leisure || t.landuse || t.natural === 'wood') out.green.push(pts);
+  if (el.type !== 'relation' || el.tags?.type !== 'multipolygon') continue;
+  const kind = areaKind(el.tags);
+  if (!kind) continue;
+  const outer = rings((el.members ?? []).filter((m) => m.type === 'way' && m.role !== 'inner' && m.geometry).map((m) => m.geometry));
+  const inner = rings((el.members ?? []).filter((m) => m.type === 'way' && m.role === 'inner' && m.geometry).map((m) => m.geometry));
+  for (const m of el.members ?? []) if (m.type === 'way') inRelation.add(m.ref);
+  // each outer ring with the holes that lie inside it
+  for (const o of outer) {
+    const holes = inner.filter((h) => pointInRing(h[0], o));
+    out[kind].push(holes.length ? { r: [line(o), ...holes.map(line)] } : line(o));
   }
+}
+for (const el of osm.elements) {
+  if (el.type !== 'way' || !el.geometry || el.geometry.length < 2) continue;
+  const t = el.tags ?? {};
+  const pts = line(el.geometry);
+  if (t.highway && ROAD[t.highway]) out.roads.push({ k: ROAD[t.highway], n: t.name, p: pts });
+  else if (t.waterway && /^(river|stream|canal)$/.test(t.waterway)) out.waterways.push({ k: t.waterway, p: pts });
+  else if (areaKind(t) && !(inRelation.has(el.id) && !t.building)) out[areaKind(t)].push(pts);
 }
 writeFileSync(new URL('data/basemap.json', root), JSON.stringify(out));
 console.log(`basemap.json: ${out.roads.length} roads, ${out.buildings.length} buildings, ${out.water.length} water, ${out.waterways.length} waterways, ${out.green.length} green`);
 console.log('Remember to bump VERSION in sw.js.');
+
+// Join way pieces into closed rings (a multipolygon's outer can be split into several ways).
+function rings(parts) {
+  const key = (g) => `${g.lat},${g.lon}`;
+  const left = parts.map((p) => [...p]);
+  const done = [];
+  while (left.length) {
+    let ring = left.shift();
+    let grown = true;
+    while (key(ring[0]) !== key(ring[ring.length - 1]) && grown) {
+      grown = false;
+      for (let i = 0; i < left.length; i++) {
+        const p = left[i], end = key(ring[ring.length - 1]);
+        if (key(p[0]) === end) ring = ring.concat(p.slice(1));
+        else if (key(p[p.length - 1]) === end) ring = ring.concat([...p].reverse().slice(1));
+        else continue;
+        left.splice(i, 1); grown = true; break;
+      }
+    }
+    if (ring.length >= 4) done.push(ring);
+  }
+  return done;
+}
+
+function pointInRing(pt, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i], b = ring[j];
+    if ((a.lat > pt.lat) !== (b.lat > pt.lat) && pt.lon < ((b.lon - a.lon) * (pt.lat - a.lat)) / (b.lat - a.lat) + a.lon) inside = !inside;
+  }
+  return inside;
+}
+
+// OSM API map.json (nodes + ways with node ids) -> Overpass "out geom" shape.
+function withGeometry(data) {
+  if (!data.elements?.some((e) => e.type === 'node')) return data;
+  const nodes = new Map(data.elements.filter((e) => e.type === 'node').map((n) => [n.id, { lat: n.lat, lon: n.lon }]));
+  const ways = new Map();
+  for (const w of data.elements.filter((e) => e.type === 'way')) {
+    const g = (w.nodes ?? []).map((id) => nodes.get(id)).filter(Boolean);
+    ways.set(w.id, g);
+  }
+  return { elements: data.elements.filter((e) => e.type !== 'node').map((e) => e.type === 'way'
+    ? { ...e, geometry: ways.get(e.id) }
+    : { ...e, members: (e.members ?? []).map((m) => (m.type === 'way' && ways.get(m.ref)?.length ? { ...m, geometry: ways.get(m.ref) } : m)) }) };
+}

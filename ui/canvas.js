@@ -125,13 +125,23 @@ export class MapView {
     };
     ctx.save();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.fillStyle = '#0b1a10'; for (const p of b.green) { poly(p, true); ctx.fill(); }
-    ctx.fillStyle = '#0c1a2c'; for (const p of b.water) { poly(p, true); ctx.fill(); }
+    // An area is a flat [x,y,…] ring, or { r: [outer, hole, …] } (multipolygon, e.g. the castle courtyard)
+    const area = (a) => {
+      if (!a.r) { poly(a, true); return; }
+      ctx.beginPath();
+      for (const ring of a.r) for (let i = 0; i < ring.length; i += 2) {
+        const [x, y] = this.toScreen({ x: ring[i], y: ring[i + 1] });
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        if (i === ring.length - 2) ctx.closePath();
+      }
+    };
+    ctx.fillStyle = '#0b1a10'; for (const p of b.green) { area(p); ctx.fill('evenodd'); }
+    ctx.fillStyle = '#0c1a2c'; for (const p of b.water) { area(p); ctx.fill('evenodd'); }
     ctx.strokeStyle = '#13263d';
     for (const w of b.waterways) { ctx.lineWidth = Math.max(1, (w.k === 'river' ? 12 : 3) * this.scale); poly(w.p); ctx.stroke(); }
     if (this.scale > 0.6) {
       ctx.fillStyle = '#161616'; ctx.strokeStyle = '#242424'; ctx.lineWidth = 1;
-      for (const p of b.buildings) { poly(p, true); ctx.fill(); ctx.stroke(); }
+      for (const p of b.buildings) { area(p); ctx.fill('evenodd'); ctx.stroke(); }
     }
     const W = { major: 9, minor: 6, service: 3.5, path: 2 };
     const C = { major: '#3e3e3e', minor: '#343434', service: '#2a2a2a', path: '#2e2e2e' };
