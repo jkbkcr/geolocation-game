@@ -31,10 +31,13 @@ test('outage: fixed when you get there in time, -10 when you do not', () => {
   s = walk(g, s, at(g, z0), 60000, 90000, (s, t, dt) => tickOutage(s, g, t, dt));
   assert.equal(s.lab.outage.result[0], 'fixed');
   assert.equal(outageView(s, g, 90000).active, false);
+  const fixedT = s.lab.outage.fixedAt[0];
+  assert.equal(outageView(s, g, fixedT + 2000).justFixed, true, '"opravena" shows briefly');
+  assert.equal(outageView(s, g, fixedT + 9000).justFixed, false, '…and then goes away');
   // second outage at 11 min: stay away until its deadline (14 min) passes
   s = walk(g, s, far, 95000, 15 * 60000, (s, t, dt) => tickOutage(s, g, t, dt));
   assert.equal(s.lab.outage.result[1], 'failed');
-  assert.deepEqual(s.lab.log.map((e) => e.pts), [-10]);
+  assert.deepEqual(s.lab.log.map((e) => e.pts), [0, -10]); // fix logged (0 b) for the history
 });
 
 test('outage: same seed = same zones, other seed may differ', () => {

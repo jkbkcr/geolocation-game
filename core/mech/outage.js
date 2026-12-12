@@ -9,7 +9,7 @@
 import { occurrence, gameRng, addPoints } from '../lab.js';
 import { pickZones, zoneName } from './pick.js';
 
-export const initialOutage = () => ({ checked: null, fixMs: {}, result: {} });
+export const initialOutage = () => ({ checked: null, fixMs: {}, result: {}, fixedAt: {} });
 
 const cfg = (game) => game.lab?.outage;
 const spec = (c) => ({ at: c.at ?? 3, every: c.every, duration: c.deadline ?? 5 });
@@ -42,13 +42,14 @@ export function tickOutage(state, game, t, dt) {
   let out = state.lab.outage ?? initialOutage();
   // First look after start: don't punish outages from before the game began.
   if (out.checked == null) out = { ...out, checked: o.active ? o.k - 1 : o.k };
-  const fixMs = { ...out.fixMs }, result = { ...out.result };
+  const fixMs = { ...out.fixMs }, result = { ...out.result }, fixedAt = { ...out.fixedAt };
   let s = state;
   if (o.active && !result[o.k]) {
     if (s.zones[o.zone]?.inside) fixMs[o.k] = (fixMs[o.k] ?? 0) + dt;
     if ((fixMs[o.k] ?? 0) >= (c.fixSec ?? 10) * 1000) {
-      result[o.k] = 'fixed';
-      if (c.reward) s = addPoints(s, 'outage', c.reward, `Porucha opravena: ${zoneName(game, o.zone)}`, t);
+      result[o.k] = 'fixed'; fixedAt[o.k] = t;
+      // logged even with 0 points, so it shows in the Přehled history
+      s = addPoints(s, 'outage', c.reward ?? 0, `Porucha opravena: ${zoneName(game, o.zone)}`, t);
     }
   }
   // Every outage whose time is up and wasn't fixed costs points (once).
@@ -61,7 +62,7 @@ export function tickOutage(state, game, t, dt) {
     }
     checked = k;
   }
-  return { ...s, lab: { ...s.lab, outage: { checked, fixMs, result } } };
+  return { ...s, lab: { ...s.lab, outage: { checked, fixMs, result, fixedAt } } };
 }
 
 export function outageView(state, game, now) {
@@ -76,7 +77,7 @@ export function outageView(state, game, now) {
     zone: o.zone, zoneName: o.zone && zoneName(game, o.zone),
     endsInMs: o.endsInMs,
     progress: o.active ? Math.min(1, (out.fixMs[o.k] ?? 0) / ((c.fixSec ?? 10) * 1000)) : 0,
-    justFixed: fixed,
+    justFixed: fixed && now - (out.fixedAt?.[o.k] ?? 0) < 8000, // "✓ opravena" shows for 8 s only
     nextInMs: o.nextInMs,
     fixed: Object.values(out.result).filter((r) => r === 'fixed').length,
     failed: Object.values(out.result).filter((r) => r === 'failed').length,

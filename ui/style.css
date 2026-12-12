@@ -163,3 +163,16 @@ form.inline button { width: auto; margin-top: 0; }
 #joyKnob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: #3a4a3a; border: 2px solid #6f8f6f; pointer-events: none; }
 #joyFast { position: absolute; left: 146px; bottom: 36px; width: 56px; height: 48px; padding: 0; font-size: 17px; font-weight: 700; }
 #joyFast.on { color: #f0d890; border-color: #c0a050; background: #2a2410; }
+#zonebar .zb.msg { pointer-events: auto; position: relative; padding-right: 44px; background: rgba(30,24,10,.95); border-color: #5a4a20; border-left-color: #e0b040; color: #e0c888; }
+#zonebar .zb.msg .close { position: absolute; top: 4px; right: 4px; padding: 4px 10px; }
+#zonebar .zb.msg img { max-height: 25vh; }
+#zonebar .zb.soon { font-size: 12px; color: #b09a60; border-left-color: #6a5a30; padding: 4px 10px; }
+#zonebar .zb img { display: block; max-width: 100%; border-radius: 6px; margin: 4px 0; }
+#zonebar .zb p { margin: 2px 0 0; }
+#labfeed { max-height: 88vh; overflow: auto; padding-top: 0; }
+#labfeed .tabs { position: sticky; top: 0; display: flex; gap: 6px; background: var(--panel); padding: 12px 0 8px; z-index: 1; }
+#labfeed .tabs button { flex: 1; margin: 0; font-size: 14px; }
+#labfeed .tabs button.on { color: #f0d890; border-color: #8a7030; background: #1c170a; }
+#labfeed h3 { font-size: 14px; color: #c0a868; margin: 14px 0 4px; }
+#labfeed img { display: block; max-width: 100%; max-height: 40vh; border-radius: 8px; margin: 6px 0; }
+.log .tag { font-size: 12px; color: #c0a868; }

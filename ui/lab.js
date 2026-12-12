@@ -49,14 +49,13 @@ export class LabUI {
         <button id="hudScore" hidden>0 b</button>
         <button id="labHelpBtn" aria-label="Nápověda">?</button>
       </div>
-      <div id="hudNext"></div>
-      <div id="labmsg" hidden></div>`);
+      <div id="hudNext"></div>`);
     const map = $('map'), wrap = document.createElement('div');
     wrap.id = 'mapwrap'; map.before(wrap); wrap.append(map);
     wrap.insertAdjacentHTML('beforeend', '<div id="zonebar"></div>');
 
     // --- Bottom tools ---
-    $('cluesBtn').insertAdjacentHTML('afterend', '<button id="labCodeBtn" hidden>Kód</button><button id="labMsgsBtn" hidden>Zprávy<span id="msgBadge" hidden></span></button>');
+    $('cluesBtn').insertAdjacentHTML('afterend', '<button id="labCodeBtn" hidden>Kód</button><button id="labMsgsBtn">Přehled<span id="msgBadge" hidden></span></button>');
 
     // --- Dialogs ---
     const helpList = () => this.mechanics().map((m) => `<li><b>${esc(label(m))}</b><br>${esc(HELP[m] ?? '')}</li>`).join('');
@@ -78,20 +77,24 @@ export class LabUI {
         <p class="small">Kód dostanete od rozhodčího nebo je napsaný na žetonu.</p>
         <form id="labcode" class="inline"><input id="labcodeIn" placeholder="např. SVETLO" autocomplete="off" autocapitalize="characters"><button>OK</button></form>
         <p id="labcodeMsg"></p><button data-close>Zavřít</button></dialog>
-      <dialog id="labpoints"><h2>Body</h2><div id="labpointsBody"></div><button data-close>Zavřít</button></dialog>
-      <dialog id="labmsgs"><h2>Zprávy od vedoucího</h2><div id="labmsgsBody"></div><button data-close>Zavřít</button></dialog>
+      <dialog id="labfeed"><div class="tabs"><button data-tab="events">Události a zprávy</button><button data-tab="stats">Body a statistika</button></div>
+        <div id="labfeedBody"></div><button data-close>Zavřít</button></dialog>
       <dialog id="labend"><h2>Konec hry</h2><div id="labendBody"></div><button data-close>Zavřít</button></dialog>`);
     const fillHelp = () => { for (const u of document.querySelectorAll('[data-help]')) u.innerHTML = helpList(); };
     fillHelp();
-    for (const b of document.querySelectorAll('#labintro [data-close], #labhelp [data-close], #labcodeDlg [data-close], #labpoints [data-close], #labmsgs [data-close], #labend [data-close]')) {
+    for (const b of document.querySelectorAll('#labintro [data-close], #labhelp [data-close], #labcodeDlg [data-close], #labfeed [data-close], #labend [data-close]')) {
       b.addEventListener('click', () => b.closest('dialog').close());
     }
     $('labHelpBtn').addEventListener('click', () => { fillHelp(); (this.last?.[1].lab.started ? $('labhelp') : $('labintro')).showModal(); });
-    $('hudScore').addEventListener('click', () => { this.renderPoints(); $('labpoints').showModal(); });
-    $('labMsgsBtn').addEventListener('click', () => {
-      for (const m of this.last?.[1].lab.messages ?? []) this.seen.add(m.id);
-      this.saveSeen(); this.renderMsgs(); $('labmsgs').showModal(); this.update(...this.last);
-    });
+    // Přehled: one place for everything that happened + live statistics
+    const openFeed = (tab) => {
+      this.tab = tab;
+      if (tab === 'events') { for (const m of this.last?.[1].lab.messages ?? []) this.seen.add(m.id); this.saveSeen(); }
+      this.renderFeed(); if (!$('labfeed').open) $('labfeed').showModal(); this.update(...this.last);
+    };
+    $('hudScore').addEventListener('click', () => openFeed('stats'));
+    $('labMsgsBtn').addEventListener('click', () => openFeed('events'));
+    $('labfeed').querySelector('.tabs').addEventListener('click', (e) => { const t = e.target.dataset.tab; if (t) openFeed(t); });
 
     // --- Start ---
     // Zahájit: only from "not started" (Vynulovat first to play again).
@@ -164,7 +167,7 @@ export class LabUI {
       document.dispatchEvent(new CustomEvent('labsettings', { detail: b.dataset.set }));
     });
 
-    $('labmsg').addEventListener('click', (e) => {
+    $('zonebar').addEventListener('click', (e) => {
       if (!e.target.closest('.close')) return;
       this.seen.add(this.msgId); this.saveSeen(); this.update(...this.last);
     });
@@ -183,27 +186,37 @@ export class LabUI {
   when(t) { const g = this.gameAt(t); return `${clock(t)}${g != null && g > -5000 ? ` <span class="dim">· hra ${dur(Math.max(0, g))}</span>` : ''}`; }
 
   // Points overview: total, by source, per zone, history
-  pointsHtml(P) {
+  pointsHtml(P, withTotal = true) {
     const row = (a, b, c = '') => `<tr><td>${a}</td><td class="n">${c}</td><td class="n">${b}</td></tr>`;
     const sign = (n) => (n > 0 ? `+${n}` : `${n}`);
-    return `<p class="total">${P.total} b</p>
+    return `${withTotal ? `<p class="total">${P.total} b</p>` : ''}
       <table class="pts"><tbody>${P.bySrc.length ? P.bySrc.map((b) => row(esc(b.label), `<b>${sign(b.pts)}</b>`, b.src === 'zone' ? '' : `${b.count}×`)).join('') : row('Zatím žádné body', '')}</tbody></table>
       ${P.zones.length ? `<h3>Zóny</h3><table class="pts"><tbody>${P.zones.map((z) => row(esc(z.label), sign(z.pts), `${Math.floor(z.min)} min`)).join('')}</tbody></table>` : ''}
-      ${P.log.length ? `<h3>Historie</h3><ul class="log">${P.log.map((l) => `<li><span class="${l.pts < 0 ? 'bad' : 'ok'}">${sign(l.pts)}</span> ${esc(l.label ?? '')}<br><small>${this.when(l.t)}</small></li>`).join('')}</ul>` : ''}`;
+      `;
   }
-  renderPoints() { $('labpointsBody').innerHTML = this.pointsHtml(this.last[1].lab.points); }
-
   msgHtml(m) { return `${m.image ? `<img src="${esc(m.image)}" alt="">` : ''}${m.text ? `<p>${esc(m.text)}</p>` : ''}`; }
-  renderMsgs() {
-    const ms = [...this.last[1].lab.messages].reverse();
-    $('labmsgsBody').innerHTML = ms.length
-      ? `<ul class="msgs">${ms.map((m) => `<li><small>${this.when(m.at)}</small>${this.msgHtml(m)}</li>`).join('')}</ul>`
-      : '<p class="small">Zatím žádné zprávy.</p>';
+
+  // Události: leader messages + every points event (clues, beacon, codes, outages…), newest first
+  eventsHtml(L) {
+    const sign = (n) => (n > 0 ? `+${n}` : n < 0 ? `${n}` : '✓');
+    const items = [
+      ...L.messages.map((m) => ({ t: m.at, html: `<span class="tag">📣 vedoucí</span>${this.msgHtml(m)}` })),
+      ...L.points.log.map((l) => ({ t: l.t, html: `<span class="${l.pts < 0 ? 'bad' : 'ok'}">${sign(l.pts)}</span> ${esc(l.label ?? '')}` })),
+    ].sort((a, b) => b.t - a.t);
+    return items.length ? `<ul class="log">${items.map((i) => `<li><small>${this.when(i.t)}</small><br>${i.html}</li>`).join('')}</ul>` : '<p class="small">Zatím se nic nestalo.</p>';
+  }
+  renderFeed() {
+    const L = this.last[1].lab;
+    for (const b of document.querySelectorAll('#labfeed [data-tab]')) b.classList.toggle('on', b.dataset.tab === this.tab);
+    const html = this.tab === 'stats' ? this.statsHtml(L) : this.eventsHtml(L);
+    if ($('labfeedBody').dataset.html !== html) { $('labfeedBody').innerHTML = html; $('labfeedBody').dataset.html = html; }
   }
 
-  renderEnd() {
-    const L = this.last[1].lab, S = L.stats;
-    $('labendBody').innerHTML = `
+  renderEnd() { $('labendBody').innerHTML = this.statsHtml(this.last[1].lab); }
+
+  statsHtml(L) {
+    const S = L.stats, O = L.mech?.outage;
+    return `${L.score != null ? `<p class="total">${L.score} b</p>` : ''}
       <table class="pts stats"><tbody>
         <tr><td>Odehraný čas</td><td class="n">${dur(S.playedMs ?? 0)}</td></tr>
         <tr><td>Ušlá vzdálenost</td><td class="n">${(S.walkedM / 1000).toFixed(2)} km</td></tr>
@@ -211,8 +224,9 @@ export class LabUI {
         <tr><td>Navštívené zóny</td><td class="n">${S.zones} / ${S.zonesTotal}</td></tr>
         ${L.enabled.beacon ? `<tr><td>Chycené majáky</td><td class="n">${S.beacons}</td></tr>` : ''}
         ${L.enabled.codes ? `<tr><td>Kódy</td><td class="n">${S.codes}</td></tr>` : ''}
+        ${O ? `<tr><td>Poruchy opravené / neopravené</td><td class="n">${O.fixed} / ${O.failed}</td></tr>` : ''}
       </tbody></table>
-      ${L.score != null ? `<h3>Body</h3>${this.pointsHtml(L.points)}` : ''}`;
+      ${L.score != null ? `<h3>Body</h3>${this.pointsHtml(L.points, false)}` : ''}`;
   }
 
   update(state, view) {
@@ -243,41 +257,36 @@ export class LabUI {
     }
 
     // What happens next
-    const next = [];
+    const next = [], soon = [];
     if (L.started && !L.ended) {
       const D = L.darkInfo;
-      if (D?.zone) next.push(`🌑 ${esc(D.zone)} – tma ještě ${dur(D.backInMs)}`);
-      else if (D?.next?.inMs != null) next.push(`${esc(D.next.zone)} zhasne za ${dur(D.next.inMs)}`);
-      if (L.beacon?.movesInMs != null) next.push(`✦ přesun za ${dur(L.beacon.movesInMs)}`);
-      if (L.end && L.end.inMs > 0) next.push(`konec za ${dur(L.end.inMs)}`);
+      if (D?.zone) soon.push(`🌑 ${esc(D.zone)} – tma ještě ${dur(D.backInMs)}`);
+      else if (D?.next?.inMs != null) soon.push(`${esc(D.next.zone)} zhasne za ${dur(D.next.inMs)}`);
+      if (L.beacon?.movesInMs != null) next.push(`✦ maják se přesune za ${dur(L.beacon.movesInMs)}`);
+      if (L.end && L.end.inMs > 0) soon.push(`konec za ${dur(L.end.inMs)}`);
     }
     $('hudNext').innerHTML = `<span class="ver">LAB ${esc(document.body.dataset.ver ?? '')}</span>${next.length ? ' · ' + next.join(' · ') : !L.started ? ' · hru zahájíš v ⋯' : ''}`;
     if (!L.started && !this.introShown) { this.introShown = true; $('labintro').showModal(); }
 
-    // Zone bar over the map: where you are + warnings from mechanics
+    // One place for everything current (over the map): warnings, the newest
+    // unread leader message, the zone you're in, what comes next.
+    const unseen = L.messages.filter((m) => !this.seen.has(m.id));
+    const msg = unseen[unseen.length - 1];
+    this.msgId = msg?.id;
+    if (msg && this.buzzedMsg !== msg.id) { this.buzzedMsg = msg.id; navigator.vibrate?.([200, 100, 200]); }
     const bars = [];
+    if (msg) bars.push(`<div class="zb msg"><button class="close" aria-label="Zavřít">✕</button><small>📣 ${clock(msg.at)}</small>${this.msgHtml(msg)}</div>`);
     for (const a of L.alerts ?? []) bars.push(`<div class="zb ${esc(a.kind ?? 'info')}">${esc(a.text)}</div>`);
     if (L.started) for (const z of L.here ?? []) {
       if (z.dark) bars.push(`<div class="zb dark" style="--zc:${esc(z.color)}">🌑 <b>${esc(z.name)}</b> je zhasnutá – teď nedává body</div>`);
       else bars.push(`<div class="zb ${z.earning ? 'earning' : ''}" style="--zc:${esc(z.color)}"><i></i>Jsi v zóně <b>${esc(z.name)}</b>${z.pts != null ? ` · tady <b>${z.pts} b</b>` : ''}</div>`);
     }
+    if (soon.length) bars.push(`<div class="zb soon">${soon.join(' · ')}</div>`);
     const html = bars.join('');
     if ($('zonebar').dataset.html !== html) { $('zonebar').innerHTML = html; $('zonebar').dataset.html = html; }
 
-    // Messages: banner for the newest unseen one, history behind the button
-    const unseen = L.messages.filter((m) => !this.seen.has(m.id));
-    const msg = unseen[unseen.length - 1];
-    this.msgId = msg?.id;
-    $('labmsg').hidden = !msg;
-    if (msg && $('labmsg').dataset.id !== msg.id) {
-      navigator.vibrate?.([200, 100, 200]);
-      $('labmsg').dataset.id = msg.id;
-      $('labmsg').innerHTML = `<button class="close" aria-label="Zavřít">✕</button><small>📣 ${clock(msg.at)}</small>${this.msgHtml(msg)}`;
-    }
-    $('labMsgsBtn').hidden = !L.enabled.messages && !L.messages.length;
     $('msgBadge').hidden = !unseen.length; $('msgBadge').textContent = unseen.length;
-    if ($('labmsgs').open) this.renderMsgs();
-    if ($('labpoints').open) this.renderPoints();
+    if ($('labfeed').open) this.renderFeed();
 
     // End of game: statistics once per game
     const endKey = `geogame:${this.game.id}:labend`;
