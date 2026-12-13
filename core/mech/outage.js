@@ -9,7 +9,7 @@
 import { occurrence, gameRng, addPoints, occurrenceStartGameMs, darkZonesIn, atGameMs, gameSeed } from '../lab.js';
 import { contaminatedNow } from './contamination.js';
 import { insideType, safeZones } from './zonetypes.js';
-import { effect, giveRandom } from './inventory.js';
+import { effect } from './inventory.js';
 import { pickZones, zoneName } from './pick.js';
 
 export const initialOutage = () => ({ checked: null, fixMs: {}, result: {}, fixedAt: {} });
@@ -69,12 +69,15 @@ export function tickOutage(state, game, t, dt) {
   let s = state;
   if (o.active && !result[o.k]) {
     // In the zone itself, or from the Rozvodna (zone types)
-    if (s.zones[o.zone]?.inside || insideType(s, game, 'power')) fixMs[o.k] = (fixMs[o.k] ?? 0) + dt;
+    if (s.zones[o.zone]?.inside || (insideType(s, game, 'power') && !s.lab.powerUsed)) fixMs[o.k] = (fixMs[o.k] ?? 0) + dt; // Rozvodna: once per game
     if ((fixMs[o.k] ?? 0) >= fixMsNeeded(c, s, game)) {
       result[o.k] = 'fixed'; fixedAt[o.k] = t;
       // logged even with 0 points, so it shows in the Přehled history
       s = addPoints(s, 'outage', c.reward ?? 0, `Porucha opravena: ${zoneName(game, o.zone)}`, t);
-      s = giveRandom(s, game, 'part', `outageItem:${o.k}`, t, 'za opravu'); // a spare part for the forge
+      // A spare part for the forge: the player picks which one (Inventář)
+      if (s.lab.enabled?.inventory) s = { ...s, lab: { ...s.lab, partsToPick: (s.lab.partsToPick ?? 0) + 1 } };
+      // Fixed from the Rozvodna (not standing in the zone): its one use is gone
+      if (!s.zones[o.zone]?.inside && insideType(s, game, 'power')) s = { ...s, lab: { ...s.lab, powerUsed: true } };
     }
   }
   // Every outage whose time is up and wasn't fixed costs points (once).

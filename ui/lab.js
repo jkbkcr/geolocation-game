@@ -40,7 +40,7 @@ const LEGEND = [
   ['?', 'Žlutý čárkovaný kruh = tady někde je indicie. Projdi ho, až najdeš přesné místo, objeví se Prozkoumat.'],
   ['📍', 'Modrý kruh = místo odemčené kódem.'],
   ['✦', 'Oranžový kruh = maják. Stůj v něm, až se přesune. 📡 čárkovaně = kam půjde příště (Detektor), 🧭 šipka na okraji = směr k němu.'],
-  ['📚', 'Ikona před názvem zóny = typ zóny: 📚 Knihovna, ⚡ Rozvodna, 🏪 Tržiště, 🕯 Kaple.'],
+  ['📚', 'Ikona před názvem zóny = typ zóny: 📚 Knihovna, ⚡ Rozvodna, 🏪 Tržiště, 🍞 Pekárna, 🕯 Kaple.'],
   ['⚠', 'Červená blikající zóna = porucha, dojdi ji opravit.'],
   ['☢', 'Žlutozeleně šrafovaná zóna = zamoření, ber body pryč.'],
   ['⚒', 'Oranžová plocha = kovárna.'],

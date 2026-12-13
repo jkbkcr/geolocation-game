@@ -57,19 +57,20 @@ export function reduceItemCode(state, game, it, t) {
   return giveItem(state, game, it.id, t, 'kód');
 }
 
-// A random item of one kind (seeded). Prefers items the recipes still need:
-// an item used in two recipes (Drát, Baterie) is preferred until you got 2.
+// A random item of one kind (seeded), every item of that kind equally likely.
 export function giveRandom(state, game, kind, key, t, why) {
   if (!on(state)) return state;
   const pool = catalog(game).filter((it) => (it.kind ?? 'base') === kind);
   if (!pool.length) return state;
-  const need = {};
-  for (const r of game.lab?.forge?.recipes ?? []) for (const id of r.needs) need[id] = (need[id] ?? 0) + 1;
-  const got = state.lab.got ?? {};
-  const wanted = pool.filter((it) => (got[it.id] ?? 0) < Math.max(1, need[it.id] ?? 0));
-  const from = wanted.length ? wanted : pool;
-  const it = from[Math.floor(gameRng(state, game, key)() * from.length)];
+  const it = pool[Math.floor(gameRng(state, game, key)() * pool.length)];
   return giveItem(state, game, it.id, t, why);
+}
+
+// Fixed outage: the player picks one of the parts (state.lab.partsToPick).
+export function reducePickPart(state, game, { id, t }) {
+  if (!on(state) || !(state.lab.partsToPick > 0) || itemDef(game, id)?.kind !== 'part') return state;
+  const s = { ...state, lab: { ...state.lab, partsToPick: state.lab.partsToPick - 1 } };
+  return giveItem(s, game, id, t, 'za opravu');
 }
 
 const owned = (state, game) => (state.lab?.items ?? []).map((x, i) => ({ ...itemDef(game, x.id), at: x.t, i, charge: x.charge })).filter((x) => x.id);

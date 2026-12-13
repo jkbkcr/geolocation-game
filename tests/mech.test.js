@@ -175,16 +175,15 @@ test('boundary: warning outside (with slack), beacon catch gives a base item', (
   assert.ok(v.lab.alerts.some((a) => a.kind === 'danger'));
 });
 
-test('outage parts: an item needed in two recipes comes twice before repeats', async () => {
-  const { giveRandom } = await import('../core/mech/inventory.js');
-  const g = mk({
-    items: [{ id: 'filter', kind: 'part' }, { id: 'bulb', kind: 'part' }, { id: 'wire', kind: 'part' }],
-    forge: { recipes: [{ makes: 'x', needs: ['filter'] }, { makes: 'y', needs: ['bulb'] }, { makes: 'z', needs: ['wire'] }, { makes: 'w', needs: ['wire'] }] },
-  });
+test('fixed outage: the player picks one of the parts', async () => {
+  const { reducePickPart } = await import('../core/mech/inventory.js');
+  const g = mk({ items: [{ id: 'filter', kind: 'part' }, { id: 'bulb', kind: 'part' }, { id: 'sword', kind: 'base' }] });
   let s = reduce(start(g), { type: 'lab:toggle', mechanic: 'inventory', on: true, t: 0 }, g);
-  for (let k = 0; k < 4; k++) s = giveRandom(s, g, 'part', `o:${k}`, k, '');
-  const n = (id) => s.lab.items.filter((x) => x.id === id).length;
-  assert.deepEqual([n('filter'), n('bulb'), n('wire')], [1, 1, 2]);
+  s = { ...s, lab: { ...s.lab, partsToPick: 1 } };
+  assert.equal(reducePickPart(s, g, { id: 'sword', t: 1 }), s, 'only parts');
+  s = reducePickPart(s, g, { id: 'bulb', t: 1 });
+  assert.deepEqual(s.lab.items.map((x) => x.id), ['bulb']);
+  assert.equal(reducePickPart(s, g, { id: 'filter', t: 2 }), s, 'only one pick per repair');
 });
 
 test('review: outage and contamination never pick a busy zone, both still happen', async () => {
@@ -272,4 +271,39 @@ test('new items: backpack limit, battery runs out and recharges, library, market
   s = reduce(s, { type: 'lab:trade', give, get: 'compass', t: T + 70000 }, g);
   assert.equal(s.lab.items.length, n0 - 1);
   assert.ok(s.lab.items.some((x) => x.id === 'compass'));
+});
+
+test('market + bakery: buy flour for points, bake bread, sell it', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { loadGame } = await import('../core/game.js');
+  const { loadLab } = await import('../core/lab.js');
+  const { initialState, reduce } = await import('../core/state.js');
+  const { view } = await import('../core/rules.js');
+  const { zoneOfType } = await import('../core/mech/zonetypes.js');
+  const { toLatLon, signedDistance } = await import('../core/geo.js');
+  const g = loadGame(JSON.parse(readFileSync(new URL('../data/game.json', import.meta.url))));
+  loadLab(g, JSON.parse(readFileSync(new URL('../data/lab.json', import.meta.url))));
+  let s = initialState(g);
+  for (const m of ['inventory', 'zonetypes', 'codes', 'score']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
+  s = reduce(s, { type: 'lab:start', t: 0 }, g);
+  const go = (typeId, t) => {
+    const z = g.zones.find((x) => x.id === zoneOfType(s, g, typeId)[0]);
+    const c = g.lab.paintCells[z.id].reduce((b, p) => (signedDistance(p, z.shape) < signedDistance(b, z.shape) ? p : b));
+    const ll = toLatLon(g.origin, c.x, c.y);
+    for (let k = 0; k < 3; k++) s = reduce(s, { type: 'position', fix: { ...ll, accuracy: 5 }, t: t + k * 1000 }, g);
+  };
+  go('market', 0);
+  s = reduce(s, { type: 'lab:buy', t: 5000 }, g);
+  assert.ok(!s.lab.items.some((x) => x.id === 'flour'), 'no points, no flour');
+  s = { ...s, lab: { ...s.lab, log: [...s.lab.log, { t: 1, src: 'code', pts: 50, label: 'test' }] } };
+  s = reduce(s, { type: 'lab:buy', t: 6000 }, g);
+  assert.ok(s.lab.items.some((x) => x.id === 'flour'));
+  go('bakery', 30000);
+  s = reduce(s, { type: 'lab:bake', t: 33000 }, g);
+  for (let t = 35000; t <= 100000; t += 5000) s = reduce(s, { type: 'tick', t }, g);
+  assert.ok(s.lab.items.some((x) => x.id === 'bread'), 'baked');
+  go('market', 130000);
+  const before = view(s, g, 133000).lab.points.total;
+  s = reduce(s, { type: 'lab:sell', t: 134000 }, g);
+  assert.equal(view(s, g, 135000).lab.points.total - before, 30);
 });

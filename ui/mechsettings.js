@@ -62,7 +62,7 @@ const escS = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '
 const FX = [['compass', 'šipka k majáku'], ['detector', 'ukáže příští maják'], ['noContamination', 'chrání před zamořením'], ['hintsInFog', 'indicie vidět přes mlhu'], ['tools', 'rychlejší oprava poruchy']];
 const itemCard = (it = {}) => `<div class="row-card" data-item data-id="${escS(it.id)}">
     <div class="row"><input data-k="icon" placeholder="Ikona" value="${escS(it.icon)}" style="max-width:4.5em"><input data-k="name" placeholder="Název = kód (např. Meč)" value="${escS(it.name)}"></div>
-    <select data-k="kind">${[['base', 'Základní (maják, kód)'], ['part', 'Díl (oprava poruchy, kód)'], ['crafted', 'Z kovárny (bez kódu)']].map(([k, l]) => `<option value="${k}" ${(it.kind ?? 'base') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <select data-k="kind">${[['base', 'Základní (maják, kód)'], ['part', 'Díl (oprava poruchy, kód)'], ['crafted', 'Z kovárny (bez kódu)'], ['goods', 'Zboží (mouka, chléb)']].map(([k, l]) => `<option value="${k}" ${(it.kind ?? 'base') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <label class="f"><span>Body v zónách × (násobek)</span><input data-k="zoneRate" type="number" step="any" placeholder="1" value="${escS(it.zoneRate)}"></label>
     <div class="zones">${FX.map(([k, l]) => `<label class="cb"><input type="checkbox" data-fx="${k}" ${(k === 'tools' ? it.outageFix : it[k]) ? 'checked' : ''}> ${l}</label>`).join('')}</div>
     <input data-k="text" placeholder="Popis" value="${escS(it.text)}">
@@ -123,7 +123,7 @@ registerSection({
     const items = (L.items ?? []).filter((it) => it.kind !== 'crafted' && it.codes?.length);
     return `<p class="small">Kódy se píšou tlačítkem <b>Kód</b> dole. Na velikosti písmen ani diakritice nezáleží. Kód předmětu jde zadat opakovaně, pokaždé přidá další kus. Kód místa platí jednou.</p>
       <h4>Předměty (kód = název)</h4>
-      <ul class="codes">${items.map((it) => `<li>${escS(it.icon ?? '')} <b>${escS(it.name.toUpperCase())}</b> – ${escS(it.kind === 'part' ? 'díl' : 'základní')}</li>`).join('')}</ul>
+      <ul class="codes">${items.map((it) => `<li>${escS(it.icon ?? '')} <b>${escS(it.name.toUpperCase())}</b> – ${escS(it.kind === 'part' ? 'díl' : it.kind === 'goods' ? 'zboží' : 'základní')}</li>`).join('')}</ul>
       <p class="small">Předměty z kovárny kódem získat nejdou. Pro test kovárny: ${(L.forge?.recipes ?? []).map((r) => {
         const nm = (id) => (L.items ?? []).find((x) => x.id === id)?.name ?? id;
         return `${escS(nm(r.makes))} = ${r.needs.map((id) => `<b>${escS(nm(id).toUpperCase())}</b>`).join(' + ')}`;

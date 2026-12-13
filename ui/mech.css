@@ -57,3 +57,6 @@ body.contaminated::after { content: ''; position: fixed; inset: 0; pointer-event
 #inventory .cb input { width: 18px; height: 18px; }
 #inventory .f { display: flex; gap: 8px; align-items: center; margin: 6px 0; font-size: 14px; }
 #inventory select { flex: 1; background: #0a0a0a; color: var(--fg); border: 1px solid #2a2a2a; border-radius: 8px; padding: 8px; font: inherit; }
+#inventory #partWrap h3, #inventory #bakeWrap h3 { color: #9ac0f0; }
+#inventory #partBox button { display: inline-block; width: auto; margin: 4px 6px 0 0; }
+#inventory #marketBox .row { display: flex; gap: 6px; } #inventory #marketBox .row button { flex: 1; margin-top: 0; }

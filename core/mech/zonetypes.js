@@ -7,12 +7,15 @@
 //                         "libraryCooldownMin": 5, "tradeGive": 2 }
 //   library   Knihovna: once per visit learn one recipe you don't know yet;
 //             after you leave, the next one only after libraryCooldownMin.
-//   power     Rozvodna: standing here repairs the current outage from afar.
-//   market    Tržiště: swap `tradeGive` base items for one base item you pick.
-//   chapel    Kaple: recharges batteries; never contaminated, no outage.
+//   power     Rozvodna: once per game repairs the current outage from afar;
+//             staying powerChargeMin minutes recharges all batteries.
+//   market    Tržiště: swap `tradeGive` base items for one base item you pick;
+//             buy Mouka for flourPrice points, sell Chléb for breadPrice.
+//   bakery    Pekárna: bake Mouka into Chléb (bakeSec, stay inside).
+//   chapel    Kaple: just a safe place: never contaminated, no outage.
 // minCells: only zones with at least this many paint cells (8×8 m) get it.
-import { gameRng, gameSeed, addPoints } from '../lab.js';
-import { itemDef, giveItem, recipeKnownIdx } from './inventory.js';
+import { gameRng, gameSeed, addPoints, pointsOverview } from '../lab.js';
+import { itemDef, giveItem, recipeKnownIdx, backpack } from './inventory.js';
 
 const cfg = (game) => game.lab?.zoneTypes;
 const on = (state) => !!state.lab?.enabled?.zonetypes;
@@ -83,13 +86,52 @@ export function reduceTrade(state, game, { give = [], get, t }) {
   return giveItem(s, game, get, t, 'tržiště');
 }
 
-// --- Kaple ---------------------------------------------------------------
-// Lab tick: batteries of items you carry are full again while you're inside.
-export function tickChapel(state, game) {
-  if (!on(state) || !insideType(state, game, 'chapel')) return state;
-  const items = state.lab.items ?? [];
-  if (!items.some((x) => itemDef(game, x.id)?.battery && x.charge < itemDef(game, x.id).battery * 60000)) return state;
-  return { ...state, lab: { ...state.lab, items: items.map((x) => { const d = itemDef(game, x.id); return d?.battery ? { ...x, charge: d.battery * 60000 } : x; }) } };
+// Mouka and Chléb (market + bakery)
+const FLOUR = 'flour', BREAD = 'bread';
+export function reduceBuy(state, game, { t }) {
+  const price = cfg(game)?.flourPrice ?? 10;
+  if (!on(state) || !insideType(state, game, 'market') || !itemDef(game, FLOUR)) return state;
+  if ((state.lab.items ?? []).length >= backpack(game) || pointsOverview(state, game, t).total < price) return state;
+  return giveItem(addPoints(state, 'market', -price, '🏪 Koupena mouka', t), game, FLOUR, t, 'tržiště');
+}
+export function reduceSell(state, game, { t }) {
+  const items = state.lab.items ?? [], i = items.findIndex((x) => x.id === BREAD);
+  if (!on(state) || !insideType(state, game, 'market') || i < 0) return state;
+  const s = { ...state, lab: { ...state.lab, items: items.filter((_, j) => j !== i) } };
+  return addPoints(s, 'market', cfg(game)?.breadPrice ?? 30, '🏪 Prodán chléb', t);
+}
+export function reduceBake(state, game) {
+  if (!on(state) || !insideType(state, game, 'bakery') || state.lab.baking || !(state.lab.items ?? []).some((x) => x.id === FLOUR)) return state;
+  return { ...state, lab: { ...state.lab, baking: { ms: 0 } } };
+}
+
+// Lab tick: baking goes on while you're in the bakery; the Rozvodna charges
+// batteries after powerChargeMin minutes inside (starts again on leaving).
+export function tickZoneTypes(state, game, t, dt) {
+  if (!on(state)) return state;
+  let lab = state.lab;
+  if (lab.baking) {
+    const items = lab.items ?? [], i = items.findIndex((x) => x.id === FLOUR);
+    if (i < 0) lab = { ...lab, baking: null };
+    else {
+      const ms = lab.baking.ms + (insideType(state, game, 'bakery') ? dt : 0);
+      if (ms < (cfg(game).bakeSec ?? 60) * 1000) lab = { ...lab, baking: { ms } };
+      else {
+        lab = { ...lab, baking: null, items: items.map((x, j) => (j === i ? { id: BREAD, t } : x)) };
+        lab = addPoints({ ...state, lab }, 'item', 0, '🍞 Upečen chléb', t).lab;
+      }
+    }
+  }
+  const inPower = insideType(state, game, 'power');
+  const need = (cfg(game).powerChargeMin ?? 3) * 60000;
+  const items = lab.items ?? [];
+  const charging = items.some((x) => itemDef(game, x.id)?.battery && x.charge < itemDef(game, x.id).battery * 60000);
+  const powerMs = inPower && charging ? (lab.powerMs ?? 0) + dt : 0;
+  if (powerMs >= need) {
+    lab = { ...lab, powerMs: 0, items: items.map((x) => { const d = itemDef(game, x.id); return d?.battery ? { ...x, charge: d.battery * 60000 } : x; }) };
+    lab = addPoints({ ...state, lab }, 'item', 0, '⚡ Baterie nabité v Rozvodně', t).lab;
+  } else if (powerMs !== (lab.powerMs ?? 0)) lab = { ...lab, powerMs };
+  return lab === state.lab ? state : { ...state, lab };
 }
 
 export function zoneTypesView(state, game, now) {
@@ -100,6 +142,9 @@ export function zoneTypesView(state, game, now) {
     byZone: Object.fromEntries(Object.entries(map).map(([z, t]) => [z, { id: t.id, name: t.name, icon: t.icon, text: t.text }])),
     here,
     library: { inside: !!L.inside, learned: !!L.learned, readyInMs: Math.max(0, (L.readyAt ?? 0) - now), canLearn: canLearn(state, game, now) },
-    market: insideType(state, game, 'market') ? { give: cfg(game).tradeGive ?? 2 } : null,
+    market: insideType(state, game, 'market') ? { give: cfg(game).tradeGive ?? 2, flourPrice: cfg(game).flourPrice ?? 10, breadPrice: cfg(game).breadPrice ?? 30 } : null,
+    bakery: insideType(state, game, 'bakery') || state.lab?.baking ? { inside: insideType(state, game, 'bakery'), bakeSec: cfg(game).bakeSec ?? 60,
+      progress: state.lab?.baking ? Math.min(1, state.lab.baking.ms / ((cfg(game).bakeSec ?? 60) * 1000)) : null } : null,
+    power: { used: !!state.lab?.powerUsed, charging: insideType(state, game, 'power') ? (state.lab?.powerMs ?? 0) / ((cfg(game).powerChargeMin ?? 3) * 60000) : null },
   };
 }

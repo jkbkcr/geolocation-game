@@ -384,7 +384,7 @@ const isOutside = (state) => on(state, 'boundary') && !!state.lab?.outside;
 // computed. Every source shows up in the points overview by its `src`.
 export const SRC_LABELS = {
   zone: 'Čas v zónách', clue: 'Prozkoumané indicie', beacon: 'Maják',
-  code: 'Kódy', place: 'Odemčená místa', outage: 'Poruchy', contamination: 'Zamoření', paint: 'Vybarvené zóny', item: 'Předměty',
+  code: 'Kódy', place: 'Odemčená místa', market: 'Tržiště', outage: 'Poruchy', contamination: 'Zamoření', paint: 'Vybarvené zóny', item: 'Předměty',
 };
 export function addPoints(state, src, pts, label, t) {
   const lab = state.lab ?? initialLab();

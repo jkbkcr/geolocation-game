@@ -9,15 +9,15 @@ const clock = (t) => new Date(t).toLocaleTimeString('cs-CZ', { hour: '2-digit', 
 
 export const MECH_LABELS = {
   outage: 'Porucha', contamination: 'Zamoření', journal: 'Deník (indicie jako zápisy)',
-  paint: 'Vybarvování zón', inventory: 'Inventář, předměty a kovárna', boundary: 'Hranice hry', zonetypes: 'Typy zón (Knihovna, Rozvodna, Tržiště, Kaple)',
+  paint: 'Vybarvování zón', inventory: 'Inventář, předměty a kovárna', boundary: 'Hranice hry', zonetypes: 'Typy zón (Knihovna, Rozvodna, Tržiště, Pekárna, Kaple)',
 };
 export const MECH_HELP = {
   outage: 'V některé zóně vypukne porucha (⚠ červeně na mapě). Dojdi do ní do vypršení času a chvíli v ní zůstaň, tím ji opravíš. Když to nestihneš, přijdeš o body.',
   contamination: 'Některá zóna je zamořená radiací (☢ žlutozeleně na mapě). Dokud v ní stojíš, odečítají se ti body každou minutu a obrazovka bliká žlutě. Zóna v té době nedává žádné body. Plynová maska tě ochrání a zóna ti pak dál dává body.',
   journal: 'Každá prozkoumaná indicie nebo místo se zapíše do Deníku (tlačítko Deník dole). Můžeš si tam psát i vlastní poznámky.',
   paint: 'Na začátku jsou všechny zóny nevybarvené. Kudy v zóně projdeš, tam se vybarví. Za každý vybarvený kousek dostaneš body (velké zóny dají víc) a za skoro celou vybarvenou zónu bonus. Kolik procent máš, ukazuje 🎨 pod názvem zóny.',
-  inventory: 'Předměty najdeš pod tlačítkem Inventář dole. Získáš je za chycený maják (jen někdy), za opravenou poruchu nebo kódem (kód = jméno předmětu, např. MEČ). Do batohu se vejde 5 věcí. V Kovárně (⚒ na mapě) z nich vykuješ silnější předměty; Plynovou masku a Svítilnu umíš hned, další recepty se naučíš v Knihovně. Svítilna a Rádio běží na baterii (20 min), novou baterii vyměníš v Inventáři.',
-  zonetypes: 'Čtyři zóny mají na začátku hry zvláštní typ (ikona u názvu na mapě): 📚 Knihovna – při každé návštěvě se nauč jeden nový recept, po odchodu musíš 5 min počkat na další. ⚡ Rozvodna – odtud opravíš poruchu na dálku. 🏪 Tržiště – vyměň 2 základní předměty za 1, který si vybereš. 🕯 Kaple – nabije baterie a nikdy tam není zamoření ani porucha. Kovárna ⚒ je pořád na svém místě.',
+  inventory: 'Předměty najdeš pod tlačítkem Inventář dole. Získáš je za chycený maják (jen někdy), za opravenou poruchu nebo kódem (kód = jméno předmětu, např. MEČ). Do batohu se vejde 5 věcí. V Kovárně (⚒ na mapě) z nich vykuješ silnější předměty; Plynovou masku a Svítilnu umíš hned, další recepty se naučíš v Knihovně. Svítilna a Rádio běží na baterii (20 min): vyměň ji za novou Baterii v Inventáři, nebo ji nabij v Rozvodně. Za opravenou poruchu si vybereš díl.',
+  zonetypes: 'Pět zón má na začátku hry zvláštní typ (ikona u názvu na mapě): 📚 Knihovna – při každé návštěvě se nauč jeden nový recept, po odchodu musíš 5 min počkat na další. ⚡ Rozvodna – jednou za hru odtud opravíš poruchu na dálku; když tu vydržíš 3 min, nabiješ baterie. 🏪 Tržiště – vyměň 2 základní předměty za 1, kup mouku, prodej chléb za body. 🍞 Pekárna – z mouky upečeš chléb. 🕯 Kaple – bezpečné místo, nikdy tam není zamoření ani porucha. Kovárna ⚒ je pořád na svém místě.',
   boundary: 'Červená přerušovaná čára je hranice hry. Když ji překročíš, obrazovka tě upozorní a dokud se nevrátíš, nezískáváš body za zóny, maják ani vybarvování. Majáky se objevují jen uvnitř.',
 };
 
@@ -46,12 +46,18 @@ export class MechUI {
     // the inventory is on), tap = the inventory dialog with the forge.
     $('menuBtn').insertAdjacentHTML('beforebegin', '<button id="invBtn" hidden>Inventář<span id="invCount" hidden></span></button>');
     document.body.insertAdjacentHTML('beforeend', `<dialog id="inventory"><h2>Inventář</h2><div id="invList"></div>
+      <div id="partWrap" hidden><h3>🔧 Díl za opravu</h3><div id="partBox"></div></div>
+      <div id="bakeWrap" hidden><h3>🍞 Pekárna</h3><div id="bakeBox"></div></div>
       <div id="libWrap" hidden><h3>📚 Knihovna</h3><div id="libBox"></div></div>
       <div id="marketWrap" hidden><h3>🏪 Tržiště</h3><div id="marketBox"></div></div>
       <div id="forgeWrap" hidden><h3>⚒ Kovárna</h3><div id="forgeBox"></div></div><button data-close>Zavřít</button></dialog>`);
     $('libBox').addEventListener('click', (e) => { const b = e.target.closest('[data-learn]'); if (b) send({ type: 'lab:learn', recipe: Number(b.dataset.learn) }); });
     $('marketBox').addEventListener('change', () => this.marketReady());
+    $('partBox').addEventListener('click', (e) => { const b = e.target.closest('[data-part]'); if (b) send({ type: 'lab:pickPart', id: b.dataset.part }); });
+    $('bakeBox').addEventListener('click', (e) => { if (e.target.closest('#bakeGo')) send({ type: 'lab:bake' }); });
     $('marketBox').addEventListener('click', (e) => {
+      if (e.target.closest('#buyFlour')) { send({ type: 'lab:buy' }); return; }
+      if (e.target.closest('#sellBread')) { send({ type: 'lab:sell' }); return; }
       if (!e.target.closest('#tradeGo')) return;
       const give = [...$('marketBox').querySelectorAll('[data-give]:checked')].map((c) => Number(c.dataset.give));
       send({ type: 'lab:trade', give, get: $('tradeGet').value });
@@ -108,7 +114,20 @@ export class MechUI {
 
       // Zone types: Knihovna (learn a recipe), Tržiště (swap base items)
       const Z = M.zoneTypes, inLib = !!Z?.library.inside, mk = Z?.market;
-      $('invBtn').classList.toggle('forge', !!F?.inside || inLib || !!mk);
+      const bk = Z?.bakery;
+      $('invBtn').classList.toggle('forge', !!F?.inside || inLib || !!mk || !!bk?.inside || (M.partsToPick ?? 0) > 0);
+      // Díl za opravu: pick one of the parts
+      $('partWrap').hidden = !(M.partsToPick > 0);
+      const ph = M.partsToPick > 0 ? `<p class="small">Za opravenou poruchu si vyber jeden díl${M.partsToPick > 1 ? ` (${M.partsToPick}×)` : ''}.</p>`
+        + I.all.filter((it) => it.kind === 'part').map((it) => `<button data-part="${esc(it.id)}">${esc(it.icon ?? '')} ${esc(it.name)}</button>`).join('') : '';
+      if ($('partBox').dataset.html !== ph) { $('partBox').innerHTML = ph; $('partBox').dataset.html = ph; }
+      // Pekárna: bake flour into bread
+      $('bakeWrap').hidden = !bk;
+      const flour = I.items.filter((it) => it.id === 'flour').length;
+      const bh = !bk ? '' : bk.progress != null
+        ? `<div class="crafting">🍞 Peču chléb… <div class="bar"><i style="width:${Math.round(bk.progress * 100)}%"></i></div></div>${bk.inside ? '' : '<p class="small">Vrať se do Pekárny, ať chléb dopeče.</p>'}`
+        : `<p class="small">Z 🌾 mouky upečeš 🍞 chléb za ${bk.bakeSec} s (zůstaň v Pekárně). Mouku koupíš na Tržišti.</p><button id="bakeGo" ${flour && bk.inside ? '' : 'disabled'}>Upéct chléb${flour ? '' : ' (nemáš mouku)'}</button>`;
+      if ($('bakeBox').dataset.html !== bh) { $('bakeBox').innerHTML = bh; $('bakeBox').dataset.html = bh; }
       $('libWrap').hidden = !inLib;
       const unknown = (F?.recipes ?? []).filter((r) => !r.known);
       const lh = !inLib ? '' : `<p class="small">${Z.library.canLearn ? 'Vyber si jeden recept, který se naučíš. Další až po odchodu a ' + (this.game.lab.zoneTypes?.libraryCooldownMin ?? 5) + ' min čekání.'
@@ -118,7 +137,10 @@ export class MechUI {
       if ($('libBox').dataset.html !== lh) { $('libBox').innerHTML = lh; $('libBox').dataset.html = lh; }
       $('marketWrap').hidden = !mk;
       const baseOwned = I.items.filter((it) => (it.kind ?? 'base') === 'base');
-      const mh = !mk ? '' : `<p class="small">Zaškrtni ${mk.give} základní předměty, vyber, co za ně chceš, a vyměň.</p>
+      const bread = I.items.filter((it) => it.id === 'bread').length;
+      const mh = !mk ? '' : `<div class="row"><button id="buyFlour" ${(view.lab.score ?? 0) >= mk.flourPrice && (I.max == null || n < I.max) ? '' : 'disabled'}>Koupit 🌾 mouku (−${mk.flourPrice} b)</button>
+        <button id="sellBread" ${bread ? '' : 'disabled'}>Prodat 🍞 chléb (+${mk.breadPrice} b)</button></div>
+        <p class="small">Výměna: zaškrtni ${mk.give} základní předměty, vyber, co za ně chceš, a vyměň.</p>
         ${baseOwned.length ? baseOwned.map((it) => `<label class="cb"><input type="checkbox" data-give="${it.i}"> ${esc(it.icon ?? '')} ${esc(it.name)}</label>`).join('') : '<p>Nemáš žádné základní předměty na výměnu.</p>'}
         <label class="f"><span>Chci</span><select id="tradeGet">${I.all.filter((it) => (it.kind ?? 'base') === 'base').map((it) => `<option value="${esc(it.id)}">${esc(it.icon ?? '')} ${esc(it.name)}</option>`).join('')}</select></label>
         <button id="tradeGo" disabled>Vyměnit ${mk.give} → 1</button>`;
