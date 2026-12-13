@@ -286,7 +286,7 @@
       "name": "Štětec",
       "icon": "🖌️",
       "kind": "base",
-      "text": "Vybarvuješ v okruhu 25 m.",
+      "text": "Bez něj nevybarvuješ. Vybarvuješ v okruhu 25 m.",
       "paintBrush": 25,
       "codes": [
         "1gby75g"
@@ -509,7 +509,7 @@
       }
     ]
   },
-  "defaultsVersion": 48,
+  "defaultsVersion": 49,
   "backpack": 5,
   "zoneTypes": {
     "_note": "5 zones get a type from the game seed at the start (no rotation). The forge stays its own fixed polygon.",

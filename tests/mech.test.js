@@ -113,6 +113,20 @@ test('paint: walking through a zone paints it and pays per 10 % + bonus', () => 
   assert.ok(item.pts >= 18 + 30);
 });
 
+test('paint: with items on, only a Štětec lets you paint', () => {
+  const g = mk({ paint: { cell: 8, brush: 10 }, items: [{ id: 'brush', name: 'Štětec', codes: [hashCode('STETEC')], paintBrush: 25 }] });
+  let s = start(g);
+  for (const m of ['paint', 'inventory']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
+  const z = g.zones.find((x) => x.id === 'north');
+  const go = (s, t) => reduce(s, { type: 'position', fix: fix(g, z.shape.center), t }, g);
+  s = go(go(s, 1000), 2000);
+  assert.equal(view(s, g, 2000).lab.mech.paint.shares.north, 0, 'no brush, no paint');
+  assert.equal(view(s, g, 2000).lab.mech.paint.canPaint, false);
+  s = reduce(s, { type: 'lab:code', code: 'stetec', t: 3000 }, g);
+  s = go(s, 4000);
+  assert.ok(view(s, g, 4000).lab.mech.paint.shares.north > 0, 'with brush it paints');
+});
+
 test('inventory: code "meč" gives the sword once, zones pay twice as fast', () => {
   const g = mk({ points: { perZoneMinute: 1 }, items: [{ id: 'sword', name: 'Meč', codes: [hashCode('MEC')], zoneRate: 2 }] });
   let s = initialState(g);

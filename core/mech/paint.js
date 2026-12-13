@@ -10,6 +10,9 @@ import { signedDistance } from '../geo.js';
 import { effect } from './inventory.js';
 
 const cfg = (game) => game.lab?.paint ?? {};
+// paint.needsBrush (default true): with the inventory on, painting needs a tool
+export const canPaintNeedsTool = (state, game) => !!state.lab?.enabled?.inventory && cfg(game).needsBrush !== false;
+export const canPaint = (state, game) => !canPaintNeedsTool(state, game) || !!effect(state, game, 'paintBrush');
 
 // Precompute the cells of every zone (centres inside the zone), local metres.
 export function attachPaint(game) {
@@ -40,7 +43,11 @@ export function attachPaint(game) {
 export function paintAt(state, game, pos, accuracy) {
   const c = cfg(game), cells = game.lab?.paintCells;
   if (!cells || accuracy > (c.maxAccuracy ?? 25)) return state;
-  const r = Math.max(c.brush ?? 15, effect(state, game, 'paintBrush') ?? 0); // Štětec
+  // Paint only with a Štětec (or Barevný válec) when items are on; without
+  // the inventory mechanic everyone paints with the default brush.
+  const tool = effect(state, game, 'paintBrush');
+  if (canPaintNeedsTool(state, game) && !tool) return state;
+  const r = Math.max(c.brush ?? 15, tool ?? 0);
   const rate = effect(state, game, 'paintRate') ?? 1; // Barevný válec: new squares count more
   let painted = state.lab.painted ?? {}, changed = false, fresh = 0;
   for (const z of game.zones) {
@@ -81,6 +88,7 @@ export function paintView(state, game) {
     cells: game.lab?.paintCells ?? {},
     painted: state.lab?.painted ?? {},
     shares: sh,
+    canPaint: canPaint(state, game),
     full,
     done: game.zones.filter((z) => sh[z.id] * 100 >= full).length,
   };
