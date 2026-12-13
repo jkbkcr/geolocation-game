@@ -38,7 +38,7 @@ export function registerSection(sec, { after } = {}) {
 registerSection({
   id: 'game', title: 'Hra, hodiny a herní klíč',
   html: ({ L }) => `
-    ${field('s_seed', 'Herní klíč (seed)', L.seed ?? L.beacon?.seed ?? '', 'všechna náhoda ve hře (místa majáku, pořadí zón…). Stejný klíč = stejná hra na všech telefonech. Prázdné = při každém startu jiná.')}
+    ${field('s_seed', 'Herní klíč (seed)', L.seed ?? L.beacon?.seed ?? '', 'všechna náhoda ve hře (místa majáku, pořadí zón…). Stejný klíč = stejná hra na všech telefonech. Prázdné = při každém startu se vylosuje náhodné čtyřmístné číslo (uvidíš ho v menu u stavu hry).')}
     ${field('s_startAt', 'Začátek hry v', L.startAt ?? '', 'např. 15:50 – hra v tu chvíli začne sama na všech telefonech (podle hodin v telefonu). Prázdné = až klepneš na Zahájit hru.')}
     ${field('s_endAt', 'Konec hry', L.end?.at, AT)}
     ${field('s_endPlace', 'Místo srazu', L.end?.place)}

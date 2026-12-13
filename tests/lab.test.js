@@ -208,6 +208,14 @@ test('review: clues are locked before the start and while paused', () => {
   assert.equal(v.focus.lockReason, 'paused');
 });
 
+test('no seed set: a random 4-digit key is drawn at start and shown', () => {
+  const g = loadGame(JSON.parse(JSON.stringify(game)));
+  loadLab(g, {});
+  const s = reduce(initialState(g), { type: 'lab:start', t: 123456 }, g);
+  assert.match(s.lab.seed, /^\d{4}$/);
+  assert.equal(view(s, g, 123457).lab.seed, s.lab.seed);
+});
+
 test('review: a pause does not reshuffle the random game (no seed set)', async () => {
   const { gameRng } = await import('../core/lab.js');
   let s = reduce(initialState(game2), { type: 'lab:start', t: 1000 }, game2);

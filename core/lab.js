@@ -59,7 +59,8 @@ export const waitingMs = (state, now) => { const r = rawGameMs(state, now); retu
 // --- One seed for the whole game ----------------------------------------
 // Everything random in the lab (beacon places, random dark order, other
 // mechanics) draws from gameRng. Same seed + same key = same numbers on
-// every phone, offline. No seed: the start time is used (new each start).
+// every phone, offline. No seed: a random 4-digit key drawn at start (shown
+// in the menu; type it into settings to replay the same game).
 // The fallback is fixed when the game starts (state.lab.seed), so a pause
 // (which shifts startedAt) doesn't reshuffle beacons, dark zones and outages.
 export function gameSeed(state, game) {
@@ -304,7 +305,7 @@ export function reduceLab(state, action, game) {
       // Pressed by hand after that time: start now from 0. The automatic start
       // (action.auto) and phones opened a little late keep the shared clock.
       const at = fixed != null && (fixed > t || (action.auto && fixed > t - 2 * 3600000)) ? fixed : t;
-      return { ...state, lab: { ...initialLab(lab.enabled), startedAt: at, seed: String(at), lastTick: Math.max(t, at) } };
+      return { ...state, lab: { ...initialLab(lab.enabled), startedAt: at, seed: String(1000 + Math.floor(rng(`seed:${at}`)() * 9000)), lastTick: Math.max(t, at) } };
     }
     case 'lab:beaconMove': // debug: jump the beacon to a new place right now
       return { ...state, lab: { ...state.lab, beaconShift: (state.lab.beaconShift ?? 0) + 1 } };
@@ -491,7 +492,7 @@ export function labView(state, game, now) {
   return {
     fog: { radius: Math.max(L.fog?.radius ?? 80, effect(state, game, 'fogRadius') ?? 0), trail: L.fog?.trail ?? 40 }, // Lucerna
     started: e != null, status, ended: !!ended, elapsedMs: e, enabled, waitingMs: waitingMs(state, now),
-    here: waiting ? [] : here, alerts: status === 'running' && !waiting ? mechAlerts(mech) : [], points, stats, seed: game.lab.seed ?? game.lab.beacon?.seed ?? '',
+    here: waiting ? [] : here, alerts: status === 'running' && !waiting ? mechAlerts(mech) : [], points, stats, seed: game.lab.seed || game.lab.beacon?.seed || state.lab?.seed || '',
     dark: waiting ? [] : dark,
     darkInfo: !waiting && dn && { zone: dn.zone && zoneName(dn.zone), backInMs: dn.backInMs, next: dn.next.inMs != null ? { zone: zoneName(dn.next.zone), inMs: dn.next.inMs } : null },
     end: endO && endO.k < 0 ? { inMs: endO.nextInMs, place: L.end.place } : null,
