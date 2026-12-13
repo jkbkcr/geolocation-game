@@ -17,6 +17,13 @@ export function applyOverrides(gameData, labData, overrides = {}) {
   const lab = merge(labData, rest);
   if (clues) lab.clues = clues;
   if (journal) lab.journal = journal;
+  // Messages: settings saved on a phone keep their own list, but default
+  // messages added later ("added": defaultsVersion when added) are appended.
+  if (Array.isArray(rest.messages) && Array.isArray(labData.messages)) {
+    const since = overrides.lab?.savedWith ?? 0;
+    const fresh = labData.messages.filter((m) => (m.added ?? 0) > since && !rest.messages.some((x) => x.text === m.text && x.image === m.image));
+    lab.messages = [...rest.messages, ...fresh];
+  }
   // Items: new default items (lab.json) are added to an older saved list,
   // so settings saved before a new item existed don't hide it.
   if (Array.isArray(rest.items) && Array.isArray(labData.items)) {

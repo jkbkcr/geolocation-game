@@ -92,7 +92,8 @@
     {
       "at": 3,
       "text": "Zpráva od game mastera: posílám posilu!",
-      "image": "data/img/sexymartin.jpg"
+      "image": "data/img/sexymartin.jpg",
+      "added": 33
     },
     {
       "at": 5,
@@ -426,5 +427,6 @@
         ]
       }
     ]
-  }
+  },
+  "defaultsVersion": 37
 }

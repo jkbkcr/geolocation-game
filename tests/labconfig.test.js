@@ -23,3 +23,11 @@ test('older saved items list gets the new default items added', async () => {
   const r = applyOverrides({ settings: {}, points: [] }, { items: [{ id: 'sword', zoneRate: 2 }, { id: 'rag' }] }, { lab: { items: [{ id: 'sword', zoneRate: 5 }] } });
   assert.deepEqual(r.lab.items, [{ id: 'sword', zoneRate: 5 }, { id: 'rag' }]);
 });
+
+test('default messages added later show up in older saved settings', () => {
+  const defs = { messages: [{ at: 1, text: 'a' }, { at: 3, text: 'm', image: 'x.jpg', added: 33 }] };
+  const old = applyOverrides({ settings: {}, points: [] }, defs, { lab: { messages: [{ at: 2, text: 'mine' }] } });
+  assert.deepEqual(old.lab.messages.map((m) => m.text), ['mine', 'm']);
+  const newer = applyOverrides({ settings: {}, points: [] }, defs, { lab: { savedWith: 37, messages: [{ at: 2, text: 'mine' }] } });
+  assert.deepEqual(newer.lab.messages.map((m) => m.text), ['mine'], 'deleted on purpose after v37 stays deleted');
+});

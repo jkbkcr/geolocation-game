@@ -214,6 +214,7 @@ export class LabSettings {
   // Read the form into an overrides object.
   collect() {
     const c = this.ctx();
-    return SECTIONS.reduce((acc, s) => deepMerge(acc, s.collect(c) ?? {}), { game: {}, lab: {} });
+    // savedWith: which defaults this was saved against (newer default messages get added later)
+    return SECTIONS.reduce((acc, s) => deepMerge(acc, s.collect(c) ?? {}), { game: {}, lab: { savedWith: this.lab.defaultsVersion ?? 0 } });
   }
 }
