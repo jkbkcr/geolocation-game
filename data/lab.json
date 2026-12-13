@@ -1,7 +1,7 @@
 {
   "_note": "TEST VERSION ONLY. All texts, codes and timings are placeholders. Schedules: {at, every?, duration?}. at: number or \"+45\" = minutes of game time (shifts with start/pause); \"21:30\" = fixed phone clock time (before 12:00 = after midnight). every = repeat every N minutes, duration = how long each lasts. Codes are hashed (each can unlock a new place: codes[].place): node tools/lab-code.mjs WORD.",
   "points": {
-    "perZoneMinute": 2,
+    "perZoneMinute": 10,
     "perClue": 10
   },
   "beacon": {
@@ -9,7 +9,7 @@
     "points": 12,
     "spots": [],
     "at": 0,
-    "every": 6,
+    "every": 3,
     "areaRadius": 600,
     "itemChance": 100
   },
@@ -85,7 +85,7 @@
     }
   ],
   "end": {
-    "at": "+90",
+    "at": "+60",
     "place": "Náměstí u morového sloupu",
     "text": "Konec hry! Vraťte se na náměstí k morovému sloupu.",
     "placeAt": [
@@ -99,19 +99,19 @@
   },
   "outage": {
     "at": 6,
-    "every": 14,
-    "deadline": 10,
-    "fixSec": 20,
+    "every": 6,
+    "deadline": 6,
+    "fixSec": 40,
     "penalty": 10,
     "reward": 15,
     "zones": []
   },
   "contamination": {
-    "at": 12,
-    "every": 18,
+    "at": 8,
+    "every": 8,
     "duration": 10,
-    "count": 1,
-    "perMinute": 3,
+    "count": 2,
+    "perMinute": 60,
     "zones": []
   },
   "journal": {},
@@ -121,7 +121,8 @@
     "perCell": 0.5,
     "bonus": 10,
     "full": 90,
-    "maxAccuracy": 25
+    "maxAccuracy": 25,
+    "per10": 0
   },
   "items": [
     {
@@ -509,7 +510,7 @@
       }
     ]
   },
-  "defaultsVersion": 49,
+  "defaultsVersion": 52,
   "backpack": 5,
   "zoneTypes": {
     "_note": "5 zones get a type from the game seed at the start (no rotation). The forge stays its own fixed polygon.",
