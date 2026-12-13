@@ -254,8 +254,9 @@
       "name": "Svítilna",
       "icon": "🔦",
       "kind": "crafted",
-      "text": "Zhasnuté zóny ti dál dávají body a indicie v nich jdou prozkoumat.",
-      "darkWorks": true
+      "text": "Zhasnuté zóny ti dál dávají body a jejich indicie jdou prozkoumat. Baterie vydrží 20 min.",
+      "darkWorks": true,
+      "battery": 20
     },
     {
       "id": "tools",
@@ -282,6 +283,66 @@
       "text": "Ukazuje šipku k majáku i místo, kam se maják přesune příště.",
       "detector": true,
       "compass": true
+    },
+    {
+      "id": "lantern",
+      "name": "Lucerna",
+      "icon": "🏮",
+      "kind": "base",
+      "text": "V mlze vidíš 130 m kolem sebe.",
+      "fogRadius": 130,
+      "codes": [
+        "1pdmaqk"
+      ]
+    },
+    {
+      "id": "boots",
+      "name": "Boty",
+      "icon": "👟",
+      "kind": "base",
+      "text": "Maják tě chytí i 10 m za svým okrajem.",
+      "beaconReach": 10,
+      "codes": [
+        "1a6gj7m"
+      ]
+    },
+    {
+      "id": "brush",
+      "name": "Štětec",
+      "icon": "🖌️",
+      "kind": "base",
+      "text": "Vybarvuješ v okruhu 25 m.",
+      "paintBrush": 25,
+      "codes": [
+        "1gby75g"
+      ]
+    },
+    {
+      "id": "radio",
+      "name": "Rádio",
+      "icon": "📻",
+      "kind": "crafted",
+      "text": "Poruchu a zamoření ohlásí 2 min předem. Baterie vydrží 20 min.",
+      "forecast": 2,
+      "battery": 20
+    },
+    {
+      "id": "roller",
+      "name": "Barevný válec",
+      "icon": "🎨",
+      "kind": "crafted",
+      "text": "Nově vybarvené čtverečky dávají ×2 body.",
+      "paintRate": 2,
+      "paintBrush": 25
+    },
+    {
+      "id": "suit",
+      "name": "Ochranný oblek",
+      "icon": "🥼",
+      "kind": "crafted",
+      "text": "Zamoření tě neohrozí a zamořená zóna ti dává body ×2.",
+      "noContamination": true,
+      "contamPays": 2
     }
   ],
   "boundary": {
@@ -410,14 +471,16 @@
         "needs": [
           "wire",
           "rope"
-        ]
+        ],
+        "clue": "za-kostelem"
       },
       {
         "makes": "sharpsword",
         "needs": [
           "sword",
           "whetstone"
-        ]
+        ],
+        "clue": "proud"
       },
       {
         "makes": "detector",
@@ -425,9 +488,36 @@
           "compass",
           "battery",
           "wire"
-        ]
+        ],
+        "clue": "matejku"
+      },
+      {
+        "makes": "radio",
+        "needs": [
+          "wire",
+          "battery",
+          "bulb"
+        ],
+        "clue": "pekarna"
+      },
+      {
+        "makes": "roller",
+        "needs": [
+          "brush",
+          "rope"
+        ],
+        "clue": "pivovar"
+      },
+      {
+        "makes": "suit",
+        "needs": [
+          "mask",
+          "rag"
+        ],
+        "clue": "fara"
       }
     ]
   },
-  "defaultsVersion": 39
+  "defaultsVersion": 40,
+  "backpack": 5
 }

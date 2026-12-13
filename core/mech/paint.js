@@ -7,6 +7,7 @@
 //   cell: grid cell size (m); brush: painted radius around you (m);
 //   perCell: points per painted square; bonus: extra points at `full` %.
 import { signedDistance } from '../geo.js';
+import { effect } from './inventory.js';
 
 const cfg = (game) => game.lab?.paint ?? {};
 
@@ -39,16 +40,19 @@ export function attachPaint(game) {
 export function paintAt(state, game, pos, accuracy) {
   const c = cfg(game), cells = game.lab?.paintCells;
   if (!cells || accuracy > (c.maxAccuracy ?? 25)) return state;
-  const r = c.brush ?? 15;
-  let painted = state.lab.painted ?? {}, changed = false;
+  const r = Math.max(c.brush ?? 15, effect(state, game, 'paintBrush') ?? 0); // Štětec
+  const rate = effect(state, game, 'paintRate') ?? 1; // Barevný válec: new squares count more
+  let painted = state.lab.painted ?? {}, changed = false, fresh = 0;
   for (const z of game.zones) {
     if (signedDistance(pos, z.shape) > r) continue;
     const have = new Set(painted[z.id] ?? []);
     const before = have.size;
     cells[z.id].forEach((cell, i) => { if (Math.hypot(cell.x - pos.x, cell.y - pos.y) <= r) have.add(i); });
-    if (have.size !== before) { painted = { ...painted, [z.id]: [...have] }; changed = true; }
+    if (have.size !== before) { painted = { ...painted, [z.id]: [...have] }; changed = true; fresh += have.size - before; }
   }
-  return changed ? { ...state, lab: { ...state.lab, painted } } : state;
+  if (!changed) return state;
+  const paintBonus = (state.lab.paintBonus ?? 0) + (rate > 1 ? fresh * (rate - 1) : 0);
+  return { ...state, lab: { ...state.lab, painted, paintBonus } };
 }
 
 // Per zone: share painted (0..1).

@@ -62,6 +62,7 @@ export function contaminationView(state, game, now) {
   if (!c) return null;
   const here = c.zones.filter((z) => state.zones[z]?.inside);
   return {
+    k: c.k,
     zones: c.zones,
     names: c.zones.map((z) => zoneName(game, z)),
     inside: here.length > 0,

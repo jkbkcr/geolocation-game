@@ -355,7 +355,7 @@ function tickTo(state, game, t) {
       const p = state.position;
       const n = b.centers.length;
       const hit = Array.from({ length: n }, (_, i) => beaconSpot(state, game, beaconPeriod, i))
-        .some((c) => Math.hypot(p.x - c.x, p.y - c.y) <= b.radius + 5);
+        .some((c) => Math.hypot(p.x - c.x, p.y - c.y) <= b.radius + 5 + (effect(state, game, 'beaconReach') ?? 0)); // Boty
       if (hit && t - p.t < 20000 && !isOutside(state)) { beaconHits += 1; caught = true; }
     }
     beaconPeriod = b.period;
@@ -470,7 +470,7 @@ export function labView(state, game, now) {
   };
 
   return {
-    fog: { radius: L.fog?.radius ?? 80, trail: L.fog?.trail ?? 40 },
+    fog: { radius: Math.max(L.fog?.radius ?? 80, effect(state, game, 'fogRadius') ?? 0), trail: L.fog?.trail ?? 40 }, // Lucerna
     started: e != null, status, ended: !!ended, elapsedMs: e, enabled, waitingMs: waitingMs(state, now),
     here: waiting ? [] : here, alerts: status === 'running' && !waiting ? mechAlerts(mech) : [], points, stats, seed: game.lab.seed ?? game.lab.beacon?.seed ?? '',
     dark: waiting ? [] : dark,

@@ -207,3 +207,40 @@ test('review: outage and contamination never pick a busy zone, both still happen
   }
   assert.ok(outs > 0 && contams > 0);
 });
+
+test('new items: backpack limit, battery runs out and recharges, recipes from clues', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { loadGame } = await import('../core/game.js');
+  const { loadLab } = await import('../core/lab.js');
+  const { initialState, reduce } = await import('../core/state.js');
+  const { view } = await import('../core/rules.js');
+  const g = loadGame(JSON.parse(readFileSync(new URL('../data/game.json', import.meta.url))));
+  loadLab(g, JSON.parse(readFileSync(new URL('../data/lab.json', import.meta.url))));
+  let s = reduce(initialState(g), { type: 'lab:toggle', mechanic: 'inventory', on: true, t: 0 }, g);
+  s = reduce(s, { type: 'lab:start', t: 0 }, g);
+  for (const c of ['Baterie', 'Žárovka', 'Baterie', 'Lano', 'Hadr', 'Meč']) s = reduce(s, { type: 'lab:code', code: c, t: 1 }, g);
+  assert.equal(s.lab.items.length, 5, 'backpack holds 5');
+  assert.match(s.lab.log.at(-1).label, /Batoh je plný/);
+  // Svítilna (known from the start): craft it in the forge
+  const fx = g.lab.forge.shape.points.reduce((a, p) => ({ x: a.x + p.x / 4, y: a.y + p.y / 4 }), { x: 0, y: 0 });
+  const { toLatLon } = await import('../core/geo.js');
+  const ll = toLatLon(g.origin, fx.x, fx.y);
+  s = reduce(s, { type: 'position', fix: { ...ll, accuracy: 5 }, t: 2 }, g);
+  const iFlash = g.lab.forge.recipes.findIndex((r) => r.makes === 'flashlight');
+  s = reduce(s, { type: 'lab:craft', recipe: iFlash, t: 3 }, g);
+  for (let t = 5000; t <= 30000; t += 5000) s = reduce(s, { type: 'tick', t }, g);
+  const fl = s.lab.items.findIndex((x) => x.id === 'flashlight');
+  assert.ok(fl >= 0, 'crafted');
+  // Runs out after 20 min
+  for (let t = 35000; t <= 21 * 60000; t += 5000) s = reduce(s, { type: 'tick', t }, g);
+  let v = view(s, g, 21 * 60000);
+  assert.equal(v.lab.mech.inventory.items.find((x) => x.id === 'flashlight').works, false);
+  s = reduce(s, { type: 'lab:recharge', index: s.lab.items.findIndex((x) => x.id === 'flashlight'), t: 21 * 60000 }, g);
+  v = view(s, g, 21 * 60000 + 1);
+  assert.equal(v.lab.mech.inventory.items.find((x) => x.id === 'flashlight').works, true);
+  assert.equal(s.lab.items.filter((x) => x.id === 'battery').length, 0, 'battery used up');
+  // Rádio recipe is unknown until its clue is explored
+  const radio = v.lab.mech.inventory.forge.recipes.find((r) => r.makes?.id === 'radio');
+  assert.equal(radio.known, false);
+  assert.equal(v.lab.mech.inventory.forge.recipes.find((r) => r.makes?.id === 'mask').known, true);
+});

@@ -2,6 +2,7 @@
 // notes, yellow screen edge + vibration in contamination, vibration on a new
 // outage. Reads view.lab.mech (see core/mech/index.js).
 import { journalText } from '../core/mech/journal.js';
+import { recipeText } from '../core/mech/inventory.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -16,7 +17,7 @@ export const MECH_HELP = {
   contamination: 'Některá zóna je zamořená radiací (☢ žlutozeleně na mapě). Dokud v ní stojíš, odečítají se ti body každou minutu a obrazovka bliká žlutě. Zóna v té době nedává žádné body. Plynová maska tě ochrání a zóna ti pak dál dává body.',
   journal: 'Každá prozkoumaná indicie nebo místo se zapíše do Deníku (tlačítko Deník dole). Můžeš si tam psát i vlastní poznámky.',
   paint: 'Na začátku jsou všechny zóny nevybarvené. Kudy v zóně projdeš, tam se vybarví. Za každý vybarvený kousek dostaneš body (velké zóny dají víc) a za skoro celou vybarvenou zónu bonus. Kolik procent máš, ukazuje 🎨 pod názvem zóny.',
-  inventory: 'Předměty najdeš pod tlačítkem Inventář dole. Získáš je za chycený maják, za opravenou poruchu nebo kódem (kód = jméno předmětu, např. MEČ). V Kovárně (⚒ na mapě) z nich vykuješ silnější předměty.',
+  inventory: 'Předměty najdeš pod tlačítkem Inventář dole. Získáš je za chycený maják, za opravenou poruchu nebo kódem (kód = jméno předmětu, např. MEČ). Do batohu se vejde 5 věcí. V Kovárně (⚒ na mapě) z nich vykuješ silnější předměty; některé recepty znáš hned, další ti prozradí indicie. Svítilna a Rádio běží na baterii (20 min), novou baterii vyměníš v Inventáři.',
   boundary: 'Červená přerušovaná čára je hranice hry. Když ji překročíš, obrazovka tě upozorní a dokud se nevrátíš, nezískáváš body za zóny, maják ani vybarvování. Majáky se objevují jen uvnitř.',
 };
 
@@ -48,6 +49,15 @@ export class MechUI {
       <div id="forgeWrap" hidden><h3>⚒ Kovárna</h3><div id="forgeBox"></div></div><button data-close>Zavřít</button></dialog>`);
     $('invBtn').addEventListener('click', () => $('inventory').showModal());
     $('forgeBox').addEventListener('click', (e) => { const b = e.target.closest('[data-recipe]'); if (b) send({ type: 'lab:craft', recipe: Number(b.dataset.recipe) }); });
+    // Item buttons: new battery, throw away (two taps)
+    $('invList').addEventListener('click', (e) => {
+      const r = e.target.closest('[data-recharge]');
+      if (r) { send({ type: 'lab:recharge', index: Number(r.dataset.recharge) }); return; }
+      const d = e.target.closest('[data-drop]');
+      if (!d) return;
+      if (!d.dataset.armed) { d.dataset.armed = '1'; d.textContent = 'Opravdu?'; return; }
+      send({ type: 'lab:drop', index: Number(d.dataset.drop) });
+    });
     $('inventory').querySelector('[data-close]').addEventListener('click', () => $('inventory').close());
     // The Indicie button becomes Deník while the journal is on.
     $('cluesBtn').addEventListener('click', (e) => {
@@ -78,9 +88,12 @@ export class MechUI {
       const n = I.items.length, F = I.forge;
       $('invCount').hidden = !n; $('invCount').textContent = n;
       $('invBtn').classList.toggle('forge', !!F?.inside);
-      const mine = I.all.filter((it) => it.count);
-      const html = (mine.length
-        ? `<div class="inv">${mine.map((it) => `<div class="item"><span class="ic">${esc(it.icon ?? '◆')}</span><b>${esc(it.name)}${it.count > 1 ? ` ×${it.count}` : ''}</b><small>${esc(it.text ?? '')}</small></div>`).join('')}</div>`
+      const full = I.max != null && n >= I.max;
+      const html = (I.max != null ? `<p class="small bag ${full ? 'full' : ''}">🎒 Batoh: ${n} / ${I.max}${full ? ' – plný, další předmět propadne. Něco vyhoď nebo vykuj.' : ''}</p>` : '')
+        + (n
+        ? `<div class="inv">${I.items.map((it) => `<div class="item ${it.works ? '' : 'dead'}"><span class="ic">${esc(it.icon ?? '◆')}</span><b>${esc(it.name)}</b><small>${esc(it.text ?? '')}</small>`
+          + (it.battery ? `<small class="bat">${it.works ? `🔋 ${it.chargeMin} min` : '🪫 vybitá'}</small>${I.batteries > (it.id === 'battery' ? 1 : 0) && it.chargeMin < it.battery ? `<button data-recharge="${it.i}">Vyměnit baterii</button>` : ''}` : '')
+          + `<button class="drop" data-drop="${it.i}">Vyhodit</button></div>`).join('')}</div>`
         : '<p>Zatím nemáš žádný předmět. Získáš je za chycený maják, za opravenou poruchu nebo kódem od rozhodčího.</p>')
         + (I.zoneRate !== 1 ? `<p class="rate">Teď získáváš v zónách body <b>×${esc(+I.zoneRate.toFixed(2))}</b>.</p>` : '');
       if ($('invList').dataset.html !== html) { $('invList').innerHTML = html; $('invList').dataset.html = html; }
@@ -90,7 +103,9 @@ export class MechUI {
       const fh = !showForge ? ''
         : `<p class="small">${F.inside ? `Jsi v kovárně. Vyber, co chceš vykovat (trvá ${F.craftSec} s, musíš zůstat uvnitř).` : 'Vrať se do kovárny, ať můžeš kování dokončit.'}</p>
           ${F.crafting ? `<div class="crafting">⚒ Kuješ ${esc(F.crafting.makes?.icon ?? '')} ${esc(F.crafting.makes?.name ?? '')}… <div class="bar"><i style="width:${Math.round(F.crafting.progress * 100)}%"></i></div></div>` : ''}
-          ${F.recipes.map((r) => `<div class="recipe ${r.ready ? 'ready' : ''}"><span>${esc(r.makes?.icon ?? '')} <b>${esc(r.makes?.name ?? '?')}</b> = ${r.needs.map((x) => `${esc(x.icon ?? '')} ${esc(x.name)}`).join(' + ')}</span>
+          ${F.recipes.map((r) => !r.known
+            ? `<div class="recipe unknown"><span>❓ <b>Neznámý recept</b> – odhalí ho indicie ${esc(r.clue ?? '')}</span></div>`
+            : `<div class="recipe ${r.ready ? 'ready' : ''}"><span>${esc(r.makes?.icon ?? '')} <b>${esc(r.makes?.name ?? '?')}</b> = ${r.needs.map((x) => `${esc(x.icon ?? '')} ${esc(x.name)}`).join(' + ')}</span>
             <button data-recipe="${r.i}" ${r.ready && F.inside && !F.crafting ? '' : 'disabled'}>Kovat</button></div>`).join('')}`;
       if ($('forgeBox').dataset.html !== fh) { $('forgeBox').innerHTML = fh; $('forgeBox').dataset.html = fh; }
     }
@@ -99,14 +114,19 @@ export class MechUI {
     if (M.journal) {
       const items = M.journal.map((e) => e.kind === 'note'
         ? `<li class="note"><div class="meta"><span>${clock(e.t)} · poznámka</span><button class="del" data-t="${e.t}">Smazat</button></div>${esc(e.text)}</li>`
-        : `<li><div class="meta"><span>${clock(e.t)} · ${e.kind === 'place' ? 'místo' : 'indicie'}</span></div><b>${esc(e.title)}</b><br>${esc(e.text)}</li>`).join('') || '<li>Zatím prázdný. Prozkoumej první místo.</li>';
+        : `<li><div class="meta"><span>${clock(e.t)} · ${e.kind === 'place' ? 'místo' : 'indicie'}</span></div><b>${esc(e.title)}</b><br>${esc(e.text)}${e.recipe ? `<div class="recipeNote">⚒ ${esc(e.recipe)}</div>` : ''}</li>`).join('') || '<li>Zatím prázdný. Prozkoumej první místo.</li>';
       if ($('journalList').dataset.html !== items) { $('journalList').innerHTML = items; $('journalList').dataset.html = items; }
     }
   }
 
   // Clue card text: the journal entry (lab.json "journal") while the journal is on.
+  // A clue that reveals a recipe says so (also without the journal).
   clueBody(state, view) {
-    if (!view.lab?.mech?.journal || !view.focus) return null;
-    return `<p class="jtext">${esc(journalText(this.game, view.focus.id))}</p><p class="small">📖 Zapsáno do Deníku.</p>`;
+    if (!view.focus) return null;
+    const M = view.lab?.mech;
+    const rec = M?.inventory ? recipeText(this.game, view.focus.id) : null;
+    const recHtml = rec ? `<p class="recipeNote">⚒ ${esc(rec)} – teď ho můžeš vykovat v Kovárně.</p>` : '';
+    if (!M?.journal) return rec ? `${esc(view.found.find((c) => c.id === view.focus.id)?.text ?? '')}${recHtml}` : null;
+    return `<p class="jtext">${esc(journalText(this.game, view.focus.id))}</p>${recHtml}<p class="small">📖 Zapsáno do Deníku.</p>`;
   }
 }

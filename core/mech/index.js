@@ -5,11 +5,13 @@ import { tickContamination, contaminationView, contaminationPoints, isContaminat
 import { journalEntries, reduceNote } from './journal.js';
 import { attachPlaces, isPointHidden } from './places.js';
 import { attachPaint, paintAt, paintScore, paintView } from './paint.js';
-import { itemForCode, reduceItemCode, zoneRate, inventoryView, attachForge, forgeFence, reduceCraft, tickForge, giveRandom, effect } from './inventory.js';
+import { itemForCode, reduceItemCode, zoneRate, inventoryView, attachForge, forgeFence, reduceCraft, tickForge, giveRandom, effect, tickBattery, reduceRecharge, reduceDrop, recipeText } from './inventory.js';
+import { outageZone } from './outage.js';
+import { contaminationZones } from './contamination.js';
 import { attachBoundary, boundaryFence, boundaryView, insideBoundary } from './boundary.js';
 import { zoneEarns, isPlaying } from '../lab.js';
 
-export { isContaminated, isPointHidden, itemForCode, reduceItemCode, giveRandom, effect, insideBoundary };
+export { isContaminated, isPointHidden, itemForCode, reduceItemCode, giveRandom, effect, insideBoundary, recipeText };
 
 // Called once from loadLab: precompute shapes for the mechanics here.
 export function attachMech(game, data) {
@@ -18,13 +20,15 @@ export function attachMech(game, data) {
 export function attachMechAfter(game) {
   attachPaint(game); attachForge(game); attachBoundary(game);
 }
-export const MECH_ACTIONS = ['lab:note', 'lab:noteDelete', 'lab:craft'];
+export const MECH_ACTIONS = ['lab:note', 'lab:noteDelete', 'lab:craft', 'lab:recharge', 'lab:drop'];
 export const initialMech = () => ({ outage: initialOutage(), contamMs: {}, notes: [], painted: {}, items: [], got: {}, zoneBonusMs: {}, inForge: false, crafting: null, outside: false, outsideCount: 0 });
 
 const on = (state, m) => !!state.lab?.enabled?.[m];
 
 export function reduceMech(state, action, game) {
   if (action.type === 'lab:craft') return reduceCraft(state, game, action);
+  if (action.type === 'lab:recharge') return reduceRecharge(state, game, action);
+  if (action.type === 'lab:drop') return reduceDrop(state, game, action);
   return reduceNote(state, action);
 }
 
@@ -33,16 +37,19 @@ export function tickMech(state, game, t, dt) {
   let s = state;
   if (on(s, 'outage')) s = tickOutage(s, game, t, dt);
   if (on(s, 'contamination')) s = tickContamination(s, game, t, dt);
-  if (on(s, 'inventory')) s = tickForge(s, game, t, dt);
-  // Items (e.g. the sword): zones pay faster. The extra is kept apart so the
-  // overview shows it as its own line.
-  const rate = zoneRate(s, game);
-  if (rate !== 1 && on(s, 'score')) {
-    const bonus = { ...(s.lab.zoneBonusMs ?? {}) };
-    for (const z of game.zones) if (s.zones[z.id]?.inside && zoneEarns(s, game, z.id, t)) bonus[z.id] = (bonus[z.id] ?? 0) + dt * (rate - 1);
-    s = { ...s, lab: { ...s.lab, zoneBonusMs: bonus } };
+  if (on(s, 'inventory')) s = tickBattery(tickForge(s, game, t, dt), game, dt);
+  // Items (e.g. the sword): zones pay faster; Ochranný oblek: contaminated
+  // zones pay more. The extra is kept apart so the overview shows it as its own line.
+  if (!on(s, 'score')) return s;
+  const contam = on(s, 'contamination') ? effect(s, game, 'contamPays') : null;
+  const bonus = { ...(s.lab.zoneBonusMs ?? {}) };
+  let changed = false;
+  for (const z of game.zones) {
+    if (!s.zones[z.id]?.inside || !zoneEarns(s, game, z.id, t)) continue;
+    const rate = zoneRate(s, game) * (contam && isContaminated(s, game, z.id, t) ? contam : 1);
+    if (rate !== 1) { bonus[z.id] = (bonus[z.id] ?? 0) + dt * (rate - 1); changed = true; }
   }
-  return s;
+  return changed ? { ...s, lab: { ...s.lab, zoneBonusMs: bonus } } : s;
 }
 
 // After every position fix (core/state.js): paint zones, forge, boundary.
@@ -61,6 +68,8 @@ export function onPositionMech(state, game) {
 export function mechScore(state, game, { now }) {
   const items = [];
   if (on(state, 'paint')) items.push(...paintScore(state, game));
+  const pb = Math.floor((state.lab?.paintBonus ?? 0) * (game.lab?.paint?.perCell ?? 0.5));
+  if (on(state, 'paint') && pb) items.push({ src: 'item', pts: pb, label: 'Barevný válec' });
   const bonusMin = Object.values(state.lab?.zoneBonusMs ?? {}).reduce((a, b) => a + b, 0) / 60000;
   const bonus = Math.floor(bonusMin * (game.lab?.points?.perZoneMinute ?? 1));
   if (bonus) items.push({ src: 'item', pts: bonus, label: 'Rychlejší body v zónách' });
@@ -93,16 +102,28 @@ export function mechAlerts(m) {
     : `⚠ PORUCHA v zóně ${O.zoneName}! Dojdi tam do ${mmss(O.endsInMs)}, jinak −${O.penalty} b.` });
   else if (O?.justFixed) out.push({ kind: 'info', text: '✓ Porucha opravena.' });
   if (C?.zones.length && !C.inside) out.push({ kind: 'warn', text: `☢ Zamořeno: ${C.names.join(', ')} – ještě ${mmss(C.endsInMs)}` });
+  // Rádio: what's coming
+  const F2 = m?.forecast;
+  if (F2 && O?.next && !O.active && O.next.inMs <= F2 * 60000) out.push({ kind: 'info', text: `📻 Za ${mmss(O.next.inMs)} vypukne porucha v zóně ${O.next.zoneName}` });
+  if (F2 && C?.next && !C.zones.length && C.next.inMs <= F2 * 60000) out.push({ kind: 'info', text: `📻 Za ${mmss(C.next.inMs)} bude zamořeno: ${C.next.names.join(', ')}` });
+  for (const it of m?.inventory?.items ?? []) if (it.battery && !it.works) out.push({ kind: 'warn', text: `🔋 ${it.name}: vybitá baterie – vyměň ji v Inventáři` });
   return out;
 }
 
 export function mechView(state, game, now) {
+  const O = on(state, 'outage') ? outageView(state, game, now) : null;
+  const C = on(state, 'contamination') ? contaminationView(state, game, now) : null;
+  const zn = (id) => game.zones.find((z) => z.id === id)?.name ?? id;
+  // What comes next (for the Rádio forecast)
+  if (O?.nextInMs != null && O.k != null) O.next = { inMs: O.nextInMs, zoneName: zn(outageZone(state, game, O.k + 1)) };
+  if (C?.nextInMs != null && C.k != null) C.next = { inMs: C.nextInMs, names: contaminationZones(state, game, C.k + 1).map(zn) };
   return {
-    outage: on(state, 'outage') ? outageView(state, game, now) : null,
-    contamination: on(state, 'contamination') ? contaminationView(state, game, now) : null,
+    outage: O,
+    contamination: C,
+    forecast: effect(state, game, 'forecast'),
     journal: on(state, 'journal') ? journalEntries(state, game, now) : null,
     paint: on(state, 'paint') ? paintView(state, game) : null,
-    inventory: on(state, 'inventory') ? inventoryView(state, game) : null,
+    inventory: on(state, 'inventory') ? inventoryView(state, game, now) : null,
     boundary: on(state, 'boundary') ? boundaryView(state, game) : null,
     compass: !!effect(state, game, 'compass'),
     places: game.points.filter((p) => p.unlock && !isPointHidden(state, game, p)).map((p) => ({ id: p.id, title: p.title })),

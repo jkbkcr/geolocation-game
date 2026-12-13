@@ -40,3 +40,10 @@ body.contaminated::after { content: ''; position: fixed; inset: 0; pointer-event
 #invBtn.forge { border-color: #a07020; color: #f0b060; }
 #invBtn[hidden] { display: none; }
 #labset ul.codes { margin: 4px 0 8px; padding-left: 18px; font-size: 13px; } #labset ul.codes li { padding: 2px 0; }
+#inventory .bag { margin: 0 0 6px; } #inventory .bag.full { color: #e0a060; }
+#inventory .item.dead { opacity: .6; }
+#inventory .item .bat { color: #9fe08a; } #inventory .item.dead .bat { color: #e07a5a; }
+#inventory .item button { margin: 4px 0 0; padding: 4px 6px; font-size: 11px; }
+#inventory .item button.drop { color: var(--dim); }
+#inventory .recipe.unknown { color: #666; font-style: italic; }
+.recipeNote { color: #f0b060; margin: 6px 0 0; }
