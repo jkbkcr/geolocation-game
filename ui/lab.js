@@ -161,10 +161,13 @@ export class LabUI {
         <div id="labMechs"></div>
         <h3>Testování</h3>
         <div class="row"><button id="labBeaconMove">✦ Přesunout maják</button><button data-set="">⚙ Všechna nastavení</button></div>
+        <div class="row"><button id="labLog">💾 Uložit log hry</button></div>
+        <p class="small">Stáhne soubor s průběhem hry (body, události, předměty, trasa po 10 s). Pošli mi ho a rozeberu, co potřebuje doladit.</p>
       </section>`);
     this.renderMechs();
     $('labPause').addEventListener('click', () => send({ type: this.last?.[1].lab.status === 'paused' ? 'lab:resume' : 'lab:pause' }));
     $('labEnd').addEventListener('click', () => send({ type: 'lab:end' }));
+    $('labLog').addEventListener('click', () => this.saveLog());
     $('labBeaconMove').addEventListener('click', () => { send({ type: 'lab:beaconMove' }); $('menu').close(); });
     $('labStart').addEventListener('click', () => this.begin());
     // Two taps, so it can't happen by accident
@@ -255,8 +258,45 @@ export class LabUI {
       ${L.score != null ? `<h3>Body</h3>${this.pointsHtml(L.points, false)}` : ''}`;
   }
 
+  // Game log for balancing: positions every 10 s while the game runs (kept in
+  // localStorage, cleared on a new start), saved with the state as JSON.
+  track(state, view) {
+    const L = state.lab, p = state.position;
+    if (L?.startedAt == null || !p || view.lab.status !== 'running') return;
+    const key = 'geogame-lab:track';
+    if (!this.trk || this.trk.start !== L.startedAt) {
+      try { this.trk = JSON.parse(localStorage.getItem(key)); } catch { this.trk = null; }
+      if (this.trk?.start !== L.startedAt) this.trk = { start: L.startedAt, pts: [] };
+    }
+    const last = this.trk.pts.at(-1);
+    if (last && p.t - last[0] < 10000) return;
+    const inZone = Object.entries(state.zones ?? {}).filter(([, z]) => z.inside).map(([id]) => id).join(',');
+    this.trk.pts.push([p.t, Math.round(p.x), Math.round(p.y), Math.round(p.accuracy ?? 0), inZone, view.lab.points?.total ?? null]);
+    try { localStorage.setItem(key, JSON.stringify(this.trk)); } catch {}
+  }
+
+  saveLog() {
+    const [state, view] = this.last ?? [];
+    if (!state) return;
+    const { paintCells, basemap, ...labCfg } = this.game.lab ?? {};
+    const L = state.lab ?? {};
+    const data = {
+      app: document.body.dataset.ver ?? '', savedAt: new Date().toISOString(), seed: view.lab.seed,
+      status: view.lab.status, startedAt: L.startedAt, endedAt: L.endedAt, elapsedMs: view.lab.elapsedMs,
+      points: view.lab.points, enabled: L.enabled,
+      lab: { ...L, painted: Object.fromEntries(Object.entries(L.painted ?? {}).map(([z, c]) => [z, `${c.length}/${paintCells?.[z]?.length ?? '?'}`])) },
+      investigations: state.investigations, track: this.trk?.start === L.startedAt ? this.trk.pts : [],
+      trackFormat: '[t, x, y, accuracy, zones, score]', settings: labCfg,
+    };
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    a.download = `log-hry-${view.lab.seed || 'x'}-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}.json`;
+    document.body.append(a); a.click(); a.remove();
+  }
+
   update(state, view) {
     this.last = [state, view];
+    this.track(state, view);
     const L = view.lab;
     const now = Date.now();
     for (const cb of document.querySelectorAll('#labMechs input')) cb.checked = !!L.enabled[cb.dataset.m];

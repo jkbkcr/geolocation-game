@@ -343,7 +343,10 @@ test('market + bakery: buy flour for an item, bake bread, sell it', async () => 
   go('market', 130000);
   const before = view(s, g, 133000).lab.points.total;
   s = reduce(s, { type: 'lab:sell', t: 134000 }, g);
-  assert.equal(view(s, g, 135000).lab.points.total - before, 30);
+  const { breadPrice, breadDistance } = await import('../core/mech/zonetypes.js');
+  const price = breadPrice(s, g);
+  assert.equal(price, Math.max(10, Math.round(breadDistance(s, g) / 100 * 8)), 'price from the distance');
+  assert.equal(view(s, g, 135000).lab.points.total - before, price);
 });
 
 test('explored clues drop a base item about half the time, once each', async () => {

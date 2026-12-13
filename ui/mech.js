@@ -17,7 +17,7 @@ export const MECH_HELP = {
   journal: 'Každá prozkoumaná indicie nebo místo se zapíše do Deníku (tlačítko Deník dole). Můžeš si tam psát i vlastní poznámky.',
   paint: 'Na začátku jsou všechny zóny nevybarvené. Vybarvovat můžeš, jen když máš 🖌️ Štětec (nebo Barevný válec): kudy s ním v zóně projdeš, tam se vybarví. Za každý vybarvený kousek dostaneš body (velké zóny dají víc) a za skoro celou vybarvenou zónu bonus. Kolik procent máš, ukazuje 🎨 pod názvem zóny.',
   inventory: 'Předměty najdeš pod tlačítkem Inventář dole. Získáš je za chycený maják, za prozkoumanou indicii (s 50% šancí), za opravenou poruchu nebo kódem (kód = jméno předmětu, např. MEČ). Do batohu se vejde 5 věcí. V Kovárně (⚒ na mapě) z nich vykuješ silnější předměty; Plynovou masku a Svítilnu umíš hned, další recepty se naučíš v Knihovně. Svítilna a Rádio běží na baterii (20 min): nabít ji jde jen v Rozvodně (⚡), z prázdné na plnou za 3 min. Za opravenou poruchu si vybereš díl – hned na místě, odchodem ze zóny propadne.',
-  zonetypes: 'Pět zón má na začátku hry zvláštní typ (ikona u názvu na mapě): 📚 Knihovna – při každé návštěvě se nauč jeden nový recept, po odchodu musíš 5 min počkat na další. ⚡ Rozvodna – jednou za hru odtud opravíš poruchu na dálku; dokud tu jsi, nabíjejí se předměty s baterií (Svítilna, Rádio), z prázdné na plnou za 3 min. 🏪 Tržiště – vyměň 2 základní předměty za 1, kup mouku za 1 základní předmět, prodej chléb za body. 🍞 Pekárna – z mouky upečeš chléb. 🕯 Kaple – bezpečné místo, nikdy tam není zamoření ani porucha. Kovárna ⚒ je pořád na svém místě.',
+  zonetypes: 'Pět zón má na začátku hry zvláštní typ (ikona u názvu na mapě): 📚 Knihovna – při každé návštěvě se nauč jeden nový recept, po odchodu musíš 5 min počkat na další. ⚡ Rozvodna – jednou za hru odtud opravíš poruchu na dálku; dokud tu jsi, nabíjejí se předměty s baterií (Svítilna, Rádio), z prázdné na plnou za 3 min. 🏪 Tržiště – vyměň 2 základní předměty za 1, kup mouku za 1 základní předmět, prodej chléb za body (čím dál je Pekárna od Tržiště, tím víc). 🍞 Pekárna – z mouky upečeš chléb. 🕯 Kaple – bezpečné místo, nikdy tam není zamoření ani porucha. Kovárna ⚒ je pořád na svém místě.',
   boundary: 'Červená přerušovaná čára je hranice hry. Když ji překročíš, obrazovka tě upozorní a dokud se nevrátíš, nezískáváš body za zóny, maják ani vybarvování. Majáky se objevují jen uvnitř.',
 };
 
@@ -148,7 +148,8 @@ export class MechUI {
         <label class="f"><span>Chci</span><select id="tradeGet">${I.all.filter((it) => (it.kind ?? 'base') === 'base').map((it) => `<option value="${esc(it.id)}">${esc(it.icon ?? '')} ${esc(it.name)}</option>`).join('')}</select></label>
         <button id="tradeGo" disabled>Vyměnit ${mk.give} → 1</button>
         <div class="row"><button id="buyFlour" disabled>Koupit 🌾 mouku za 1 předmět</button>
-        <button id="sellBread" ${bread ? '' : 'disabled'}>Prodat 🍞 chléb (+${mk.breadPrice} b)</button></div>`;
+        <button id="sellBread" ${bread ? '' : 'disabled'}>Prodat 🍞 chléb (+${mk.breadPrice} b)</button></div>
+        ${mk.dist ? `<p class="small">Pekárna je ${mk.dist} m daleko – čím dál, tím víc bodů za chléb.</p>` : ''}<div></div>`;
       if ($('marketBox').dataset.html !== mh) { $('marketBox').innerHTML = mh; $('marketBox').dataset.html = mh; this.marketNeed = mk?.give; this.marketReady(); }
 
       const showForge = !!F && (F.inside || !!F.crafting);

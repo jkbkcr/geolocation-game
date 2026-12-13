@@ -15,6 +15,7 @@
 //   chapel    Kaple: just a safe place: never contaminated, no outage.
 // minCells: only zones with at least this many paint cells (8×8 m) get it.
 import { gameRng, gameSeed, addPoints } from '../lab.js';
+import { dist } from '../geo.js';
 import { itemDef, giveItem, recipeKnownIdx } from './inventory.js';
 
 const cfg = (game) => game.lab?.zoneTypes;
@@ -96,11 +97,26 @@ export function reduceBuy(state, game, { give, t }) {
   const s = { ...state, lab: { ...state.lab, items: items.filter((_, j) => j !== give) } };
   return giveItem(s, game, FLOUR, t, `za ${itemDef(game, pay.id).name}`);
 }
+// Bread price grows with the distance Tržiště ↔ Pekárna (centre to centre):
+// breadPer100m points per 100 m, at least breadMin. Without breadPer100m the
+// fixed breadPrice is used.
+const centre = (shape) => shape.type === 'circle' ? shape.center
+  : (() => { const p = shape.points ?? []; return { x: p.reduce((a, q) => a + q.x, 0) / (p.length || 1), y: p.reduce((a, q) => a + q.y, 0) / (p.length || 1) }; })();
+export function breadDistance(state, game) {
+  const m = zoneOfType(state, game, 'market')[0], b = zoneOfType(state, game, 'bakery')[0];
+  const zm = game.zones.find((z) => z.id === m), zb = game.zones.find((z) => z.id === b);
+  return zm && zb ? dist(centre(zm.shape), centre(zb.shape)) : null;
+}
+export function breadPrice(state, game) {
+  const c = cfg(game) ?? {}, d = breadDistance(state, game);
+  if (!c.breadPer100m || d == null) return c.breadPrice ?? 30;
+  return Math.max(c.breadMin ?? 10, Math.round(d / 100 * c.breadPer100m));
+}
 export function reduceSell(state, game, { t }) {
   const items = state.lab.items ?? [], i = items.findIndex((x) => x.id === BREAD);
   if (!on(state) || !insideType(state, game, 'market') || i < 0) return state;
   const s = { ...state, lab: { ...state.lab, items: items.filter((_, j) => j !== i) } };
-  return addPoints(s, 'market', cfg(game)?.breadPrice ?? 30, '🏪 Prodán chléb', t);
+  return addPoints(s, 'market', breadPrice(state, game), '🏪 Prodán chléb', t);
 }
 export function reduceBake(state, game) {
   if (!on(state) || !insideType(state, game, 'bakery') || state.lab.baking || !(state.lab.items ?? []).some((x) => x.id === FLOUR)) return state;
@@ -151,7 +167,7 @@ export function zoneTypesView(state, game, now) {
     byZone: Object.fromEntries(Object.entries(map).map(([z, t]) => [z, { id: t.id, name: t.name, icon: t.icon, text: t.text }])),
     here,
     library: { inside: !!L.inside, learned: !!L.learned, readyInMs: Math.max(0, (L.readyAt ?? 0) - now), canLearn: canLearn(state, game, now) },
-    market: insideType(state, game, 'market') ? { give: cfg(game).tradeGive ?? 2, breadPrice: cfg(game).breadPrice ?? 30 } : null,
+    market: insideType(state, game, 'market') ? { give: cfg(game).tradeGive ?? 2, breadPrice: breadPrice(state, game), dist: Math.round(breadDistance(state, game) ?? 0) } : null,
     bakery: insideType(state, game, 'bakery') || state.lab?.baking ? { inside: insideType(state, game, 'bakery'), bakeSec: cfg(game).bakeSec ?? 60,
       progress: state.lab?.baking ? Math.min(1, state.lab.baking.ms / ((cfg(game).bakeSec ?? 60) * 1000)) : null } : null,
     power: { used: !!state.lab?.powerUsed, charging: insideType(state, game, 'power') && (state.lab?.items ?? []).some((x) => itemDef(game, x.id)?.battery && x.charge < itemDef(game, x.id).battery * 60000) },
