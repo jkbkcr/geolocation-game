@@ -87,6 +87,28 @@ export function occurrence(spec, state, game, now) {
   return { k, active, sinceMs: pos - last, endsInMs: active ? dur - (pos - last) : null, nextInMs: every ? last + every - pos : null };
 }
 
+// Game time (ms since start) when occurrence k of a schedule begins.
+export function occurrenceStartGameMs(spec, state, game, k) {
+  const base = isFixed(spec.at) ? resolveAt(spec.at, null, game.lab?.dayStartMs) - (state.lab?.startedAt ?? 0) : resolveAt(spec.at, 0, null);
+  return base + k * (spec.every ?? 0) * 60000;
+}
+
+// Look at the game as it is at game time g (for "which zone is busy then").
+export function atGameMs(state, g) {
+  return [{ ...state, lab: { ...state.lab, pausedAt: null, endedAt: null } }, (state.lab?.startedAt ?? 0) + g];
+}
+
+// Zones that are dark at any moment between game times g0 and g1.
+export function darkZonesIn(state, game, g0, g1) {
+  const out = new Set();
+  for (let g = g0; g <= g1; g += 60000) {
+    const [s, now] = atGameMs(state, g);
+    const z = darkNow(s, game, now)?.zone;
+    if (z) out.add(z);
+  }
+  return [...out];
+}
+
 // Attach lab config to a loaded game (local coordinates, clue→zone lookup).
 // opts.dayStartMs: local midnight of the game evening (for "21:30" times).
 export function loadLab(game, data, { dayStartMs = null } = {}) {
@@ -338,7 +360,7 @@ function tickTo(state, game, t) {
       const n = b.centers.length;
       const hit = Array.from({ length: n }, (_, i) => beaconSpot(state, game, beaconPeriod, i))
         .some((c) => Math.hypot(p.x - c.x, p.y - c.y) <= b.radius + 5);
-      if (hit && t - p.t < 20000) { beaconHits += 1; caught = true; }
+      if (hit && t - p.t < 20000 && !isOutside(state)) { beaconHits += 1; caught = true; }
     }
     beaconPeriod = b.period;
   }
@@ -349,10 +371,13 @@ function tickTo(state, game, t) {
 }
 
 // Does time in this zone earn points now? (Other mechanics add conditions here.)
+// Out of the game boundary nothing pays (the warning tells the player why).
 export function zoneEarns(state, game, zoneId, t) {
   return (!isZoneDark(state, game, zoneId, t) || !!effect(state, game, 'darkWorks')) // Svítilna
-    && !(on(state, 'contamination') && isContaminated(state, game, zoneId, t));
+    && (!(on(state, 'contamination') && isContaminated(state, game, zoneId, t)) || !!effect(state, game, 'noContamination')) // Plynová maska
+    && !isOutside(state);
 }
+const isOutside = (state) => on(state, 'boundary') && !!state.lab?.outside;
 
 // --- Points ------------------------------------------------------------
 // One-off points go into state.lab.log; continuous ones (time in zones) are

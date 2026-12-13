@@ -1,12 +1,12 @@
 {
   "_note": "TEST VERSION ONLY. All texts, codes and timings are placeholders. Schedules: {at, every?, duration?}. at: number or \"+45\" = minutes of game time (shifts with start/pause); \"21:30\" = fixed phone clock time (before 12:00 = after midnight). every = repeat every N minutes, duration = how long each lasts. Codes are hashed (each can unlock a new place: codes[].place): node tools/lab-code.mjs WORD.",
   "points": {
-    "perZoneMinute": 1,
+    "perZoneMinute": 2,
     "perClue": 10
   },
   "dark": {
     "at": 5,
-    "every": 10,
+    "every": 12,
     "duration": 8,
     "zones": [
       "zamek",
@@ -23,10 +23,10 @@
   },
   "beacon": {
     "radius": 30,
-    "points": 25,
+    "points": 12,
     "spots": [],
     "at": 0,
-    "every": 5,
+    "every": 6,
     "areaRadius": 600
   },
   "codes": [
@@ -110,7 +110,7 @@
     }
   ],
   "end": {
-    "at": "+60",
+    "at": "+90",
     "place": "Náměstí u morového sloupu",
     "text": "Konec hry! Vraťte se na náměstí k morovému sloupu.",
     "placeAt": [
@@ -124,16 +124,16 @@
   },
   "outage": {
     "at": 6,
-    "every": 12,
-    "deadline": 7,
+    "every": 14,
+    "deadline": 10,
     "fixSec": 20,
-    "penalty": 15,
-    "reward": 5,
+    "penalty": 10,
+    "reward": 15,
     "zones": []
   },
   "contamination": {
     "at": 12,
-    "every": 15,
+    "every": 18,
     "duration": 10,
     "count": 1,
     "perMinute": 3,
@@ -246,7 +246,7 @@
       "name": "Plynová maska",
       "icon": "😷",
       "kind": "crafted",
-      "text": "V zamořené zóně neztrácíš body.",
+      "text": "Zamoření ti nebere body a zamořená zóna ti dál dává body.",
       "noContamination": true
     },
     {
@@ -271,16 +271,17 @@
       "name": "Ostrý meč",
       "icon": "⚔️",
       "kind": "crafted",
-      "text": "Body za čas v zónách ×3.",
-      "zoneRate": 3
+      "text": "Body za čas v zónách ×2,5.",
+      "zoneRate": 2.5
     },
     {
       "id": "detector",
       "name": "Detektor",
       "icon": "📡",
       "kind": "crafted",
-      "text": "Ukazuje, kam se maják přesune příště.",
-      "detector": true
+      "text": "Ukazuje šipku k majáku i místo, kam se maják přesune příště.",
+      "detector": true,
+      "compass": true
     }
   ],
   "boundary": {
@@ -428,5 +429,5 @@
       }
     ]
   },
-  "defaultsVersion": 38
+  "defaultsVersion": 39
 }

@@ -186,3 +186,24 @@ test('outage parts: an item needed in two recipes comes twice before repeats', a
   const n = (id) => s.lab.items.filter((x) => x.id === id).length;
   assert.deepEqual([n('filter'), n('bulb'), n('wire')], [1, 1, 2]);
 });
+
+test('review: outage and contamination never pick a busy zone, both still happen', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { loadGame } = await import('../core/game.js');
+  const { loadLab, darkNow, initialLab } = await import('../core/lab.js');
+  const { outageNow } = await import('../core/mech/outage.js');
+  const { contaminatedNow } = await import('../core/mech/contamination.js');
+  const g = loadGame(JSON.parse(readFileSync(new URL('../data/game.json', import.meta.url))));
+  loadLab(g, JSON.parse(readFileSync(new URL('../data/lab.json', import.meta.url))));
+  let outs = 0, contams = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const st = { zones: {}, lab: { ...initialLab({ dark: true, outage: true, contamination: true }), startedAt: seed * 1e7 } };
+    for (let m = 0; m < 90; m += 0.5) {
+      const now = st.lab.startedAt + m * 60000;
+      const o = outageNow(st, g, now), c = contaminatedNow(st, g, now), d = darkNow(st, g, now);
+      if (c.zones.length) { contams++; assert.ok(!c.zones.includes(d?.zone), `contamination in dark zone, seed ${seed} min ${m}`); }
+      if (o.active) { outs++; assert.ok(!c.zones.includes(o.zone) && d?.zone !== o.zone, `outage in busy zone, seed ${seed} min ${m}`); }
+    }
+  }
+  assert.ok(outs > 0 && contams > 0);
+});

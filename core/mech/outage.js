@@ -6,7 +6,8 @@
 //                       "penalty": 10, "reward": 0, "zones": [] }
 // The zone of each outage comes from the game seed, so all phones with the
 // same seed get the same faults at the same time.
-import { occurrence, gameRng, addPoints } from '../lab.js';
+import { occurrence, gameRng, addPoints, occurrenceStartGameMs, darkZonesIn, atGameMs, gameSeed } from '../lab.js';
+import { contaminatedNow } from './contamination.js';
 import { effect, giveRandom } from './inventory.js';
 import { pickZones, zoneName } from './pick.js';
 
@@ -17,8 +18,26 @@ const cfg = (game) => game.lab?.outage;
 const spec = (c, state, game) => ({ at: c.at ?? 3, every: c.every, duration: (c.deadline ?? 5) + (effect(state, game, 'outageExtraMin') ?? 0) });
 const fixMsNeeded = (c, state, game) => (c.fixSec ?? 10) * 1000 * (effect(state, game, 'outageFix') ?? 1);
 
+// Zone of outage k: not one that is dark or contaminated while it lasts
+// (both events still happen, just in different zones).
+const memo = new WeakMap();
 export function outageZone(state, game, k) {
-  return pickZones(game, cfg(game).zones, 1, gameRng(state, game, `outage:${k}`))[0];
+  const c = cfg(game), m = memo.get(game) ?? new Map(); memo.set(game, m);
+  const E = state.lab?.enabled ?? {};
+  const key = `${gameSeed(state, game)}|${!!E.dark}|${!!E.contamination}|${k}`;
+  if (!m.has(key)) {
+    const g0 = occurrenceStartGameMs({ at: c.at ?? 3, every: c.every }, state, game, k);
+    const g1 = g0 + (c.deadline ?? 5) * 60000;
+    const avoid = new Set(darkZonesIn(state, game, g0, g1));
+    if (E.contamination) {
+      for (let g = g0; g <= g1; g += 60000) {
+        const [s, now] = atGameMs(state, g);
+        for (const z of contaminatedNow(s, game, now)?.zones ?? []) avoid.add(z);
+      }
+    }
+    m.set(key, pickZones(game, c.zones, 1, gameRng(state, game, `outage:${k}`), [...avoid])[0]);
+  }
+  return m.get(key);
 }
 
 // Current outage: { k, zone, endsInMs } or null; plus when the next one comes.

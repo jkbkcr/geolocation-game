@@ -4,7 +4,7 @@
 //
 // lab.json  "contamination": { "at": 8, "every": 20, "duration": 8, "count": 1,
 //                              "perMinute": 2, "zones": [] }
-import { occurrence, gameRng, addPoints } from '../lab.js';
+import { occurrence, gameRng, occurrenceStartGameMs, darkZonesIn, gameSeed } from '../lab.js';
 import { pickZones, zoneName } from './pick.js';
 import { effect } from './inventory.js';
 
@@ -16,8 +16,22 @@ export function contaminatedNow(state, game, now) {
   if (!c) return null;
   const o = occurrence(spec(c), state, game, now);
   if (!o) return null;
-  const zones = o.k >= 0 && o.active ? pickZones(game, c.zones, c.count ?? 1, gameRng(state, game, `contamination:${o.k}`)) : [];
+  const zones = o.k >= 0 && o.active ? contaminationZones(state, game, o.k) : [];
   return { k: o.k, zones, endsInMs: o.endsInMs, nextInMs: o.nextInMs };
+}
+
+// Zones of contamination k: not ones that are dark meanwhile (both events
+// still happen, just in different zones). Same seed = same zones everywhere.
+const memo = new WeakMap();
+export function contaminationZones(state, game, k) {
+  const c = cfg(game), m = memo.get(game) ?? new Map(); memo.set(game, m);
+  const key = `${gameSeed(state, game)}|${!!state.lab?.enabled?.dark}|${k}`;
+  if (!m.has(key)) {
+    const g0 = occurrenceStartGameMs(spec(c), state, game, k);
+    const avoid = darkZonesIn(state, game, g0, g0 + (c.duration ?? 8) * 60000);
+    m.set(key, pickZones(game, c.zones, c.count ?? 1, gameRng(state, game, `contamination:${k}`), avoid));
+  }
+  return m.get(key);
 }
 
 export function isContaminated(state, game, zoneId, now) {

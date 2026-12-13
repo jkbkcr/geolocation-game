@@ -53,7 +53,7 @@ export function onPositionMech(state, game) {
   if (on(s, 'inventory')) s = forgeFence(s, game);
   if (!isPlaying(s, game, s.position.t)) return s;
   if (on(s, 'boundary')) s = boundaryFence(s, game);
-  if (on(s, 'paint')) s = paintAt(s, game, s.position, s.position.accuracy ?? 0);
+  if (on(s, 'paint') && !(on(s, 'boundary') && s.lab.outside)) s = paintAt(s, game, s.position, s.position.accuracy ?? 0);
   return s;
 }
 
