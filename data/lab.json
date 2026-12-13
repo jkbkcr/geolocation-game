@@ -333,7 +333,7 @@
       "name": "Mouka",
       "icon": "🌾",
       "kind": "goods",
-      "text": "Koupíš na Tržišti. V Pekárně z ní upečeš chléb.",
+      "text": "Koupíš na Tržišti za 1 základní předmět. V Pekárně z ní upečeš chléb.",
       "codes": [
         "154nvxt"
       ]
@@ -518,7 +518,7 @@
       }
     ]
   },
-  "defaultsVersion": 43,
+  "defaultsVersion": 45,
   "backpack": 5,
   "zoneTypes": {
     "_note": "5 zones get a type from the game seed at the start (no rotation). The forge stays its own fixed polygon.",
@@ -542,7 +542,7 @@
         "id": "market",
         "name": "Tržiště",
         "icon": "🏪",
-        "text": "Vyměň 2 základní předměty za 1 základní. Kup mouku (10 b), prodej chléb (30 b)."
+        "text": "Vyměň 2 základní předměty za 1 základní. Mouku koupíš za 1 základní předmět, chléb prodáš za 30 b."
       },
       {
         "id": "chapel",
@@ -558,7 +558,6 @@
         "text": "Z mouky tu upečeš chléb (1 min, musíš zůstat uvnitř)."
       }
     ],
-    "flourPrice": 10,
     "breadPrice": 30,
     "bakeSec": 60,
     "powerChargeMin": 3

@@ -34,7 +34,11 @@ export class MapView {
   }
 
   zoom(f) { this.scale = Math.min(12, Math.max(0.3, this.scale * f)); this.draw(); }
-  setFollow(on) { this.follow = on; this.onFollowChange?.(on); this.draw(); }
+  setFollow(on) {
+    this.follow = on; this.onFollowChange?.(on);
+    if (on && this.state?.position) this.center = { x: this.state.position.x, y: this.state.position.y }; // jump back to me now
+    this.draw();
+  }
 
   toScreen(p) { return [this.w / 2 + (p.x - this.center.x) * this.scale, this.h / 2 - (p.y - this.center.y) * this.scale]; }
   toWorld(sx, sy) { return { x: this.center.x + (sx - this.w / 2) / this.scale, y: this.center.y - (sy - this.h / 2) / this.scale }; }

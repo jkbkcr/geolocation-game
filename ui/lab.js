@@ -35,7 +35,7 @@ const label = (m) => LABELS[m] ?? m;
 
 // Map symbols (? help)
 const LEGEND = [
-  ['🔵', 'Ty (modrý bod) a světlejší kruh = přesnost GPS.'],
+  ['🔵', 'Ty (modrý bod) a světlejší kruh = přesnost GPS. Tlačítko ◎ vpravo: zelené = mapa se pohybuje s tebou, oranžové = mapa stojí (klepni a vrátí se na tebe).'],
   ['▱', 'Barevná plocha s názvem = zóna. Vybarvené čtverečky a 🎨 % = kolik jsi jí prošel.'],
   ['?', 'Žlutý čárkovaný kruh = tady někde je indicie. Projdi ho, až najdeš přesné místo, objeví se Prozkoumat.'],
   ['📍', 'Modrý kruh = místo odemčené kódem.'],

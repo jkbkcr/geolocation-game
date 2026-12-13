@@ -74,7 +74,8 @@ async function main() {
   // Map controls
   const followBtn = document.getElementById('follow');
   map.onFollowChange = (on) => followBtn.classList.toggle('on', on);
-  followBtn.addEventListener('click', () => map.setFollow(true));
+  // ◎ toggles following: on = the map moves with you, you stay in the middle
+  followBtn.addEventListener('click', () => map.setFollow(!map.follow));
   document.getElementById('zin').addEventListener('click', () => map.zoom(1.4));
   document.getElementById('zout').addEventListener('click', () => map.zoom(1 / 1.4));
 

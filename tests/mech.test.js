@@ -273,7 +273,7 @@ test('new items: backpack limit, battery runs out and recharges, library, market
   assert.ok(s.lab.items.some((x) => x.id === 'compass'));
 });
 
-test('market + bakery: buy flour for points, bake bread, sell it', async () => {
+test('market + bakery: buy flour for an item, bake bread, sell it', async () => {
   const { readFileSync } = await import('node:fs');
   const { loadGame } = await import('../core/game.js');
   const { loadLab } = await import('../core/lab.js');
@@ -293,11 +293,11 @@ test('market + bakery: buy flour for points, bake bread, sell it', async () => {
     for (let k = 0; k < 3; k++) s = reduce(s, { type: 'position', fix: { ...ll, accuracy: 5 }, t: t + k * 1000 }, g);
   };
   go('market', 0);
-  s = reduce(s, { type: 'lab:buy', t: 5000 }, g);
-  assert.ok(!s.lab.items.some((x) => x.id === 'flour'), 'no points, no flour');
-  s = { ...s, lab: { ...s.lab, log: [...s.lab.log, { t: 1, src: 'code', pts: 50, label: 'test' }] } };
-  s = reduce(s, { type: 'lab:buy', t: 6000 }, g);
-  assert.ok(s.lab.items.some((x) => x.id === 'flour'));
+  s = reduce(s, { type: 'lab:buy', give: 0, t: 5000 }, g);
+  assert.ok(!s.lab.items.some((x) => x.id === 'flour'), 'nothing to pay with');
+  s = reduce(s, { type: 'lab:code', code: 'Lano', t: 5500 }, g);
+  s = reduce(s, { type: 'lab:buy', give: 0, t: 6000 }, g);
+  assert.deepEqual(s.lab.items.map((x) => x.id), ['flour'], 'paid with the rope');
   go('bakery', 30000);
   s = reduce(s, { type: 'lab:bake', t: 33000 }, g);
   for (let t = 35000; t <= 100000; t += 5000) s = reduce(s, { type: 'tick', t }, g);

@@ -10,12 +10,12 @@
 //   power     Rozvodna: once per game repairs the current outage from afar;
 //             staying powerChargeMin minutes recharges all batteries.
 //   market    Tržiště: swap `tradeGive` base items for one base item you pick;
-//             buy Mouka for flourPrice points, sell Chléb for breadPrice.
+//             buy Mouka for one base item, sell Chléb for breadPrice points.
 //   bakery    Pekárna: bake Mouka into Chléb (bakeSec, stay inside).
 //   chapel    Kaple: just a safe place: never contaminated, no outage.
 // minCells: only zones with at least this many paint cells (8×8 m) get it.
-import { gameRng, gameSeed, addPoints, pointsOverview } from '../lab.js';
-import { itemDef, giveItem, recipeKnownIdx, backpack } from './inventory.js';
+import { gameRng, gameSeed, addPoints } from '../lab.js';
+import { itemDef, giveItem, recipeKnownIdx } from './inventory.js';
 
 const cfg = (game) => game.lab?.zoneTypes;
 const on = (state) => !!state.lab?.enabled?.zonetypes;
@@ -88,11 +88,13 @@ export function reduceTrade(state, game, { give = [], get, t }) {
 
 // Mouka and Chléb (market + bakery)
 const FLOUR = 'flour', BREAD = 'bread';
-export function reduceBuy(state, game, { t }) {
-  const price = cfg(game)?.flourPrice ?? 10;
+// Mouka costs one base item (index into state.lab.items).
+export function reduceBuy(state, game, { give, t }) {
+  const items = state.lab.items ?? [], pay = items[give];
   if (!on(state) || !insideType(state, game, 'market') || !itemDef(game, FLOUR)) return state;
-  if ((state.lab.items ?? []).length >= backpack(game) || pointsOverview(state, game, t).total < price) return state;
-  return giveItem(addPoints(state, 'market', -price, '🏪 Koupena mouka', t), game, FLOUR, t, 'tržiště');
+  if (!pay || (itemDef(game, pay.id)?.kind ?? 'base') !== 'base') return state;
+  const s = { ...state, lab: { ...state.lab, items: items.filter((_, j) => j !== give) } };
+  return giveItem(s, game, FLOUR, t, `za ${itemDef(game, pay.id).name}`);
 }
 export function reduceSell(state, game, { t }) {
   const items = state.lab.items ?? [], i = items.findIndex((x) => x.id === BREAD);
@@ -142,7 +144,7 @@ export function zoneTypesView(state, game, now) {
     byZone: Object.fromEntries(Object.entries(map).map(([z, t]) => [z, { id: t.id, name: t.name, icon: t.icon, text: t.text }])),
     here,
     library: { inside: !!L.inside, learned: !!L.learned, readyInMs: Math.max(0, (L.readyAt ?? 0) - now), canLearn: canLearn(state, game, now) },
-    market: insideType(state, game, 'market') ? { give: cfg(game).tradeGive ?? 2, flourPrice: cfg(game).flourPrice ?? 10, breadPrice: cfg(game).breadPrice ?? 30 } : null,
+    market: insideType(state, game, 'market') ? { give: cfg(game).tradeGive ?? 2, breadPrice: cfg(game).breadPrice ?? 30 } : null,
     bakery: insideType(state, game, 'bakery') || state.lab?.baking ? { inside: insideType(state, game, 'bakery'), bakeSec: cfg(game).bakeSec ?? 60,
       progress: state.lab?.baking ? Math.min(1, state.lab.baking.ms / ((cfg(game).bakeSec ?? 60) * 1000)) : null } : null,
     power: { used: !!state.lab?.powerUsed, charging: insideType(state, game, 'power') ? (state.lab?.powerMs ?? 0) / ((cfg(game).powerChargeMin ?? 3) * 60000) : null },

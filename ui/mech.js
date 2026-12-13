@@ -17,7 +17,7 @@ export const MECH_HELP = {
   journal: 'Každá prozkoumaná indicie nebo místo se zapíše do Deníku (tlačítko Deník dole). Můžeš si tam psát i vlastní poznámky.',
   paint: 'Na začátku jsou všechny zóny nevybarvené. Kudy v zóně projdeš, tam se vybarví. Za každý vybarvený kousek dostaneš body (velké zóny dají víc) a za skoro celou vybarvenou zónu bonus. Kolik procent máš, ukazuje 🎨 pod názvem zóny.',
   inventory: 'Předměty najdeš pod tlačítkem Inventář dole. Získáš je za chycený maják (jen někdy), za opravenou poruchu nebo kódem (kód = jméno předmětu, např. MEČ). Do batohu se vejde 5 věcí. V Kovárně (⚒ na mapě) z nich vykuješ silnější předměty; Plynovou masku a Svítilnu umíš hned, další recepty se naučíš v Knihovně. Svítilna a Rádio běží na baterii (20 min): vyměň ji za novou Baterii v Inventáři, nebo ji nabij v Rozvodně. Za opravenou poruchu si vybereš díl.',
-  zonetypes: 'Pět zón má na začátku hry zvláštní typ (ikona u názvu na mapě): 📚 Knihovna – při každé návštěvě se nauč jeden nový recept, po odchodu musíš 5 min počkat na další. ⚡ Rozvodna – jednou za hru odtud opravíš poruchu na dálku; když tu vydržíš 3 min, nabiješ baterie. 🏪 Tržiště – vyměň 2 základní předměty za 1, kup mouku, prodej chléb za body. 🍞 Pekárna – z mouky upečeš chléb. 🕯 Kaple – bezpečné místo, nikdy tam není zamoření ani porucha. Kovárna ⚒ je pořád na svém místě.',
+  zonetypes: 'Pět zón má na začátku hry zvláštní typ (ikona u názvu na mapě): 📚 Knihovna – při každé návštěvě se nauč jeden nový recept, po odchodu musíš 5 min počkat na další. ⚡ Rozvodna – jednou za hru odtud opravíš poruchu na dálku; když tu vydržíš 3 min, nabiješ baterie. 🏪 Tržiště – vyměň 2 základní předměty za 1, kup mouku za 1 základní předmět, prodej chléb za body. 🍞 Pekárna – z mouky upečeš chléb. 🕯 Kaple – bezpečné místo, nikdy tam není zamoření ani porucha. Kovárna ⚒ je pořád na svém místě.',
   boundary: 'Červená přerušovaná čára je hranice hry. Když ji překročíš, obrazovka tě upozorní a dokud se nevrátíš, nezískáváš body za zóny, maják ani vybarvování. Majáky se objevují jen uvnitř.',
 };
 
@@ -56,7 +56,7 @@ export class MechUI {
     $('partBox').addEventListener('click', (e) => { const b = e.target.closest('[data-part]'); if (b) send({ type: 'lab:pickPart', id: b.dataset.part }); });
     $('bakeBox').addEventListener('click', (e) => { if (e.target.closest('#bakeGo')) send({ type: 'lab:bake' }); });
     $('marketBox').addEventListener('click', (e) => {
-      if (e.target.closest('#buyFlour')) { send({ type: 'lab:buy' }); return; }
+      if (e.target.closest('#buyFlour')) { const c = $('marketBox').querySelector('[data-give]:checked'); if (c) send({ type: 'lab:buy', give: Number(c.dataset.give) }); return; }
       if (e.target.closest('#sellBread')) { send({ type: 'lab:sell' }); return; }
       if (!e.target.closest('#tradeGo')) return;
       const give = [...$('marketBox').querySelectorAll('[data-give]:checked')].map((c) => Number(c.dataset.give));
@@ -138,12 +138,12 @@ export class MechUI {
       $('marketWrap').hidden = !mk;
       const baseOwned = I.items.filter((it) => (it.kind ?? 'base') === 'base');
       const bread = I.items.filter((it) => it.id === 'bread').length;
-      const mh = !mk ? '' : `<div class="row"><button id="buyFlour" ${(view.lab.score ?? 0) >= mk.flourPrice && (I.max == null || n < I.max) ? '' : 'disabled'}>Koupit 🌾 mouku (−${mk.flourPrice} b)</button>
-        <button id="sellBread" ${bread ? '' : 'disabled'}>Prodat 🍞 chléb (+${mk.breadPrice} b)</button></div>
-        <p class="small">Výměna: zaškrtni ${mk.give} základní předměty, vyber, co za ně chceš, a vyměň.</p>
+      const mh = !mk ? '' : `<p class="small">Zaškrtni základní předměty: 1 = koupíš za něj 🌾 mouku, ${mk.give} = vyměníš je za předmět, který vybereš dole.</p>
         ${baseOwned.length ? baseOwned.map((it) => `<label class="cb"><input type="checkbox" data-give="${it.i}"> ${esc(it.icon ?? '')} ${esc(it.name)}</label>`).join('') : '<p>Nemáš žádné základní předměty na výměnu.</p>'}
         <label class="f"><span>Chci</span><select id="tradeGet">${I.all.filter((it) => (it.kind ?? 'base') === 'base').map((it) => `<option value="${esc(it.id)}">${esc(it.icon ?? '')} ${esc(it.name)}</option>`).join('')}</select></label>
-        <button id="tradeGo" disabled>Vyměnit ${mk.give} → 1</button>`;
+        <button id="tradeGo" disabled>Vyměnit ${mk.give} → 1</button>
+        <div class="row"><button id="buyFlour" disabled>Koupit 🌾 mouku za 1 předmět</button>
+        <button id="sellBread" ${bread ? '' : 'disabled'}>Prodat 🍞 chléb (+${mk.breadPrice} b)</button></div>`;
       if ($('marketBox').dataset.html !== mh) { $('marketBox').innerHTML = mh; $('marketBox').dataset.html = mh; this.marketNeed = mk?.give; this.marketReady(); }
 
       const showForge = !!F && (F.inside || !!F.crafting);
@@ -170,6 +170,7 @@ export class MechUI {
   marketReady() {
     const n = $('marketBox').querySelectorAll('[data-give]:checked').length;
     if ($('tradeGo')) $('tradeGo').disabled = n !== this.marketNeed;
+    if ($('buyFlour')) $('buyFlour').disabled = n !== 1;
   }
 
   // Clue card text: the journal entry (lab.json "journal") while the journal is on.
