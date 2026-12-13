@@ -156,13 +156,11 @@ export class LabUI {
         <h3>Hra</h3>
         <p id="labState" class="small"></p>
         <div class="row"><button id="labStart">▶ Zahájit</button><button id="labPause">Pauza</button><button id="labEnd">Ukončit</button></div>
-        <details id="orgmenu"><summary>Pro organizátora</summary>
-          <button id="labReset">Vynulovat (zpět před začátek)</button>
-          <h3>Mechaniky <span class="small">zapnout · ⚙ nastavit</span></h3>
-          <div id="labMechs"></div>
-          <h3>Testování</h3>
-          <div class="row"><button id="labBeaconMove">✦ Přesunout maják</button><button data-set="">⚙ Všechna nastavení</button></div>
-        </details>
+        <button id="labReset">Vynulovat (zpět před začátek)</button>
+        <h3>Mechaniky <span class="small">zapnout · ⚙ nastavit</span></h3>
+        <div id="labMechs"></div>
+        <h3>Testování</h3>
+        <div class="row"><button id="labBeaconMove">✦ Přesunout maják</button><button data-set="">⚙ Všechna nastavení</button></div>
       </section>`);
     this.renderMechs();
     $('labPause').addEventListener('click', () => send({ type: this.last?.[1].lab.status === 'paused' ? 'lab:resume' : 'lab:pause' }));

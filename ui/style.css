@@ -180,7 +180,5 @@ body.lab.noclue #hint, body.lab.noclue #investigate { display: none; }
 #hudNext { cursor: pointer; }
 #hudNext .chip.more { color: var(--dim); border-color: #2a2a2a; background: #0e0e0e; }
 #zonebar .zb.more { pointer-events: auto; font-size: 12px; color: var(--dim); padding: 4px 10px; border-left-color: #444; text-align: center; }
-#orgmenu { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 6px; }
-#orgmenu summary { font-size: 14px; color: #8a7a4a; padding: 6px 0; }
 #labhelp details { margin: 8px 0; font-size: 14px; }
 #labhelp .legend .sym { display: inline-block; width: 24px; text-align: center; color: #c0a868; }
