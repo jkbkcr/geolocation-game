@@ -161,13 +161,15 @@ export class LabUI {
         <div id="labMechs"></div>
         <h3>Testování</h3>
         <div class="row"><button id="labBeaconMove">✦ Přesunout maják</button><button data-set="">⚙ Všechna nastavení</button></div>
-        <div class="row"><button id="labLog">💾 Uložit log hry</button></div>
-        <p class="small">Stáhne soubor s průběhem hry (body, události, předměty, trasa po 10 s). Pošli mi ho a rozeberu, co potřebuje doladit.</p>
+        <div class="row"><button id="labLog">💾 Uložit log hry</button><label class="cb"><input type="checkbox" id="labLogPos"> ukládat polohu</label></div>
+        <p class="small">Stáhne soubor s průběhem hry (body, události, předměty, po 10 s zóna a skóre, se zaškrtnutím i poloha). Pošli mi ho a rozeberu, co potřebuje doladit.</p>
       </section>`);
     this.renderMechs();
     $('labPause').addEventListener('click', () => send({ type: this.last?.[1].lab.status === 'paused' ? 'lab:resume' : 'lab:pause' }));
     $('labEnd').addEventListener('click', () => send({ type: 'lab:end' }));
     $('labLog').addEventListener('click', () => this.saveLog());
+    $('labLogPos').checked = localStorage.getItem('geogame-lab:logPos') !== '0';
+    $('labLogPos').addEventListener('change', (e) => localStorage.setItem('geogame-lab:logPos', e.target.checked ? '1' : '0'));
     $('labBeaconMove').addEventListener('click', () => { send({ type: 'lab:beaconMove' }); $('menu').close(); });
     $('labStart').addEventListener('click', () => this.begin());
     // Two taps, so it can't happen by accident
@@ -271,7 +273,8 @@ export class LabUI {
     const last = this.trk.pts.at(-1);
     if (last && p.t - last[0] < 10000) return;
     const inZone = Object.entries(state.zones ?? {}).filter(([, z]) => z.inside).map(([id]) => id).join(',');
-    this.trk.pts.push([p.t, Math.round(p.x), Math.round(p.y), Math.round(p.accuracy ?? 0), inZone, view.lab.points?.total ?? null]);
+    const pos = localStorage.getItem('geogame-lab:logPos') !== '0'; // the player can turn position logging off
+    this.trk.pts.push(pos ? [p.t, Math.round(p.x), Math.round(p.y), Math.round(p.accuracy ?? 0), inZone, view.lab.points?.total ?? null] : [p.t, null, null, null, inZone, view.lab.points?.total ?? null]);
     try { localStorage.setItem(key, JSON.stringify(this.trk)); } catch {}
   }
 
@@ -285,7 +288,8 @@ export class LabUI {
       status: view.lab.status, startedAt: L.startedAt, endedAt: L.endedAt, elapsedMs: view.lab.elapsedMs,
       points: view.lab.points, enabled: L.enabled,
       lab: { ...L, painted: Object.fromEntries(Object.entries(L.painted ?? {}).map(([z, c]) => [z, `${c.length}/${paintCells?.[z]?.length ?? '?'}`])) },
-      investigations: state.investigations, track: this.trk?.start === L.startedAt ? this.trk.pts : [],
+      investigations: state.investigations, positions: localStorage.getItem('geogame-lab:logPos') !== '0',
+      track: (this.trk?.start === L.startedAt ? this.trk.pts : []).map((r) => (localStorage.getItem('geogame-lab:logPos') !== '0' ? r : [r[0], null, null, null, r[4], r[5]])),
       trackFormat: '[t, x, y, accuracy, zones, score]', settings: labCfg,
     };
     const a = document.createElement('a');
