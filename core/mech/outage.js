@@ -8,7 +8,7 @@
 // same seed get the same faults at the same time.
 import { occurrence, gameRng, addPoints, occurrenceStartGameMs, darkZonesIn, atGameMs, gameSeed } from '../lab.js';
 import { contaminatedNow } from './contamination.js';
-import { insideType, safeZones } from './zonetypes.js';
+import { insideType, safeZones, zoneOfType } from './zonetypes.js';
 import { effect } from './inventory.js';
 import { pickZones, zoneName } from './pick.js';
 
@@ -74,8 +74,12 @@ export function tickOutage(state, game, t, dt) {
       result[o.k] = 'fixed'; fixedAt[o.k] = t;
       // logged even with 0 points, so it shows in the Přehled history
       s = addPoints(s, 'outage', c.reward ?? 0, `Porucha opravena: ${zoneName(game, o.zone)}`, t);
-      // A spare part for the forge: the player picks which one (Inventář)
-      if (s.lab.enabled?.inventory) s = { ...s, lab: { ...s.lab, partsToPick: (s.lab.partsToPick ?? 0) + 1 } };
+      // A spare part for the forge: the player picks one right away, while
+      // still in the zone where they fixed it (leaving = the part is lost).
+      if (s.lab.enabled?.inventory) {
+        const here = s.zones[o.zone]?.inside ? o.zone : zoneOfType(s, game, 'power').find((z) => s.zones[z]?.inside);
+        s = { ...s, lab: { ...s.lab, partsToPick: (s.lab.partsToPick ?? 0) + 1, partZone: here } };
+      }
       // Fixed from the Rozvodna (not standing in the zone): its one use is gone
       if (!s.zones[o.zone]?.inside && insideType(s, game, 'power')) s = { ...s, lab: { ...s.lab, powerUsed: true } };
     }

@@ -66,11 +66,21 @@ export function giveRandom(state, game, kind, key, t, why) {
   return giveItem(state, game, it.id, t, why);
 }
 
-// Fixed outage: the player picks one of the parts (state.lab.partsToPick).
+// Fixed outage: the player picks one of the parts (state.lab.partsToPick),
+// only while still in the zone where it was fixed (state.lab.partZone).
 export function reducePickPart(state, game, { id, t }) {
   if (!on(state) || !(state.lab.partsToPick > 0) || itemDef(game, id)?.kind !== 'part') return state;
+  if (state.lab.partZone && !state.zones?.[state.lab.partZone]?.inside) return state;
   const s = { ...state, lab: { ...state.lab, partsToPick: state.lab.partsToPick - 1 } };
   return giveItem(s, game, id, t, 'za opravu');
+}
+
+// Walked out of the zone before picking: the part is lost.
+export function partFence(state, game, t) {
+  const L = state.lab;
+  if (!(L?.partsToPick > 0) || !L.partZone || state.zones?.[L.partZone]?.inside) return state;
+  const s = { ...state, lab: { ...L, partsToPick: 0, partZone: null } };
+  return addPoints(s, 'item', 0, '🔧 Díl za opravu propadl – odešel jsi ze zóny bez výběru', t);
 }
 
 const owned = (state, game) => (state.lab?.items ?? []).map((x, i) => ({ ...itemDef(game, x.id), at: x.t, i, charge: x.charge })).filter((x) => x.id);

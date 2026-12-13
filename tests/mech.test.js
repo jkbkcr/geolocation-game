@@ -186,6 +186,19 @@ test('fixed outage: the player picks one of the parts', async () => {
   assert.equal(reducePickPart(s, g, { id: 'filter', t: 2 }), s, 'only one pick per repair');
 });
 
+test('part pick only while still in the zone where the outage was fixed', async () => {
+  const { reducePickPart, partFence } = await import('../core/mech/inventory.js');
+  const g = mk({ items: [{ id: 'filter', kind: 'part' }] });
+  let s = reduce(start(g), { type: 'lab:toggle', mechanic: 'inventory', on: true, t: 0 }, g);
+  s = { ...s, zones: { z1: { inside: true } }, lab: { ...s.lab, partsToPick: 1, partZone: 'z1' } };
+  assert.equal(partFence(s, g, 1), s, 'still inside: nothing happens');
+  const out = { ...s, zones: { z1: { inside: false } } };
+  assert.equal(reducePickPart(out, g, { id: 'filter', t: 1 }), out, 'outside: no pick');
+  const gone = partFence(out, g, 1);
+  assert.equal(gone.lab.partsToPick, 0, 'leaving loses the part');
+  assert.equal(reducePickPart(s, g, { id: 'filter', t: 1 }).lab.items.length, 1, 'inside: pick works');
+});
+
 test('review: outage and contamination never pick a busy zone, both still happen', async () => {
   const { readFileSync } = await import('node:fs');
   const { loadGame } = await import('../core/game.js');

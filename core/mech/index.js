@@ -5,7 +5,7 @@ import { tickContamination, contaminationView, contaminationPoints, isContaminat
 import { journalEntries, reduceNote } from './journal.js';
 import { attachPlaces, isPointHidden } from './places.js';
 import { attachPaint, paintAt, paintScore, paintView } from './paint.js';
-import { itemForCode, reduceItemCode, zoneRate, inventoryView, attachForge, forgeFence, reduceCraft, tickForge, giveRandom, effect, tickBattery, reduceRecharge, reduceDrop, reducePickPart } from './inventory.js';
+import { itemForCode, reduceItemCode, zoneRate, inventoryView, attachForge, forgeFence, reduceCraft, tickForge, giveRandom, effect, tickBattery, reduceRecharge, reduceDrop, reducePickPart, partFence } from './inventory.js';
 import { libraryFence, reduceLearn, reduceTrade, reduceBuy, reduceSell, reduceBake, tickZoneTypes, zoneTypesView } from './zonetypes.js';
 import { outageZone } from './outage.js';
 import { contaminationZones } from './contamination.js';
@@ -63,7 +63,7 @@ export function tickMech(state, game, t, dt) {
 export function onPositionMech(state, game) {
   if (!game.lab || !state.lab || !state.position) return state;
   let s = state;
-  if (on(s, 'inventory')) s = forgeFence(s, game);
+  if (on(s, 'inventory')) s = partFence(forgeFence(s, game), game, s.position.t);
   s = libraryFence(s, game, s.position.t); // Knihovna: visits and cooldown
   if (!isPlaying(s, game, s.position.t)) return s;
   if (on(s, 'boundary')) s = boundaryFence(s, game);
@@ -132,7 +132,7 @@ export function mechAlerts(m) {
     else if (h.id === 'chapel') out.push({ kind: 'info', text: '🕯 Kaple – tady jsi v bezpečí' });
   }
   if (Z?.bakery && !Z.bakery.inside && Z.bakery.progress != null) out.push({ kind: 'warn', text: `🍞 Pečení přerušeno – vrať se do Pekárny (${Math.round(Z.bakery.progress * 100)} %)` });
-  if ((m?.partsToPick ?? 0) > 0) out.push({ kind: 'info', text: '🔧 Za opravu si vyber díl v Inventáři' });
+  if ((m?.partsToPick ?? 0) > 0) out.push({ kind: 'warn', text: '🔧 Vyber si díl v Inventáři hned – když odejdeš ze zóny, propadne' });
   if (Z && !Z.library.inside && Z.library.readyInMs > 0) out.push({ kind: 'info', text: `📚 Další recept v Knihovně za ${mmss(Z.library.readyInMs)}` });
   for (const it of m?.inventory?.items ?? []) if (it.battery && !it.works) out.push({ kind: 'warn', text: `🔋 ${it.name}: vybitá baterie – vyměň ji v Inventáři` });
   return out;
