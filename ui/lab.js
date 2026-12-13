@@ -161,15 +161,13 @@ export class LabUI {
         <div id="labMechs"></div>
         <h3>Testování</h3>
         <div class="row"><button id="labBeaconMove">✦ Přesunout maják</button><button data-set="">⚙ Všechna nastavení</button></div>
-        <div class="row"><button id="labLog">💾 Uložit log hry</button><button id="labLogPrev" hidden>💾 Log minulé hry</button><label class="cb"><input type="checkbox" id="labLogPos"> ukládat polohu</label></div>
-        <p class="small">Stáhne soubor s průběhem hry (body, události, předměty, po 10 s zóna a skóre, se zaškrtnutím i poloha). Vynulování hru uloží jako „minulou hru“. Pošli mi ho a rozeberu, co potřebuje doladit.</p>
+        <div class="row"><button id="labLog">💾 Uložit log hry</button><label class="cb"><input type="checkbox" id="labLogPos"> ukládat polohu</label></div>
+        <p class="small">Stáhne soubor s průběhem hry (body, události, předměty, po 10 s zóna a skóre, se zaškrtnutím i poloha). Pošli mi ho a rozeberu, co potřebuje doladit.</p>
       </section>`);
     this.renderMechs();
     $('labPause').addEventListener('click', () => send({ type: this.last?.[1].lab.status === 'paused' ? 'lab:resume' : 'lab:pause' }));
     $('labEnd').addEventListener('click', () => send({ type: 'lab:end' }));
     $('labLog').addEventListener('click', () => this.saveLog());
-    $('labLogPrev').hidden = !localStorage.getItem('geogame-lab:lastLog');
-    $('labLogPrev').addEventListener('click', () => { try { const d = JSON.parse(localStorage.getItem('geogame-lab:lastLog')); if (d) this.download(d); } catch {} });
     $('labLogPos').checked = localStorage.getItem('geogame-lab:logPos') !== '0';
     $('labLogPos').addEventListener('change', (e) => localStorage.setItem('geogame-lab:logPos', e.target.checked ? '1' : '0'));
     $('labBeaconMove').addEventListener('click', () => { send({ type: 'lab:beaconMove' }); $('menu').close(); });
@@ -186,7 +184,6 @@ export class LabUI {
       this.seen.clear(); this.saveSeen();
       localStorage.removeItem(`geogame:${this.game.id}:labend`);
       localStorage.removeItem(`geogame:${this.game.id}:dismissed`);
-      this.keepLastLog(); // Vynulovat: keep the finished game's log for 💾 Log minulé hry
       send({ type: 'lab:reset' }); $('menu').close();
     });
     $('labmenu').addEventListener('change', (e) => {
@@ -281,26 +278,9 @@ export class LabUI {
     try { localStorage.setItem(key, JSON.stringify(this.trk)); } catch {}
   }
 
-  keepLastLog() {
-    const d = this.buildLog();
-    if (d && d.startedAt != null) { try { localStorage.setItem('geogame-lab:lastLog', JSON.stringify(d)); } catch {} }
-    try { localStorage.removeItem('geogame-lab:track'); } catch {}
-    this.trk = null;
-    $('labLogPrev').hidden = false;
-  }
-
-  download(data) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-    a.download = `log-hry-${data.seed || 'x'}-${new Date(data.startedAt ?? Date.now()).toISOString().slice(0, 16).replace(/[T:]/g, '-')}.json`;
-    document.body.append(a); a.click(); a.remove();
-  }
-
-  saveLog() { const d = this.buildLog(); if (d) this.download(d); }
-
-  buildLog() {
+  saveLog() {
     const [state, view] = this.last ?? [];
-    if (!state) return null;
+    if (!state) return;
     const { paintCells, basemap, ...labCfg } = this.game.lab ?? {};
     const L = state.lab ?? {};
     const data = {
@@ -312,7 +292,10 @@ export class LabUI {
       track: (this.trk?.start === L.startedAt ? this.trk.pts : []).map((r) => (localStorage.getItem('geogame-lab:logPos') !== '0' ? r : [r[0], null, null, null, r[4], r[5]])),
       trackFormat: '[t, x, y, accuracy, zones, score]', settings: labCfg,
     };
-    return data;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    a.download = `log-hry-${view.lab.seed || 'x'}-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}.json`;
+    document.body.append(a); a.click(); a.remove();
   }
 
   update(state, view) {
