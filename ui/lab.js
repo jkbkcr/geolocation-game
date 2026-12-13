@@ -312,8 +312,9 @@ export class LabUI {
 
     $('labCodeBtn').hidden = !L.enabled.codes && !L.enabled.inventory;
 
-    // Locked (dark) clue
-    if (view.focus?.locked && view.focus.status === 'none') $('hint').textContent = 'Tahle zóna je zhasnutá – indicie je zamčená.';
+    // Locked clue: say why
+    const LOCK = { dark: 'Tahle zóna je zhasnutá – indicie je zamčená.', notStarted: 'Indicie půjde prozkoumat, až hra začne.', paused: 'Hra je pozastavená – indicie počká.', ended: 'Hra skončila – indicie už nejde prozkoumat.' };
+    if (view.focus?.locked && view.focus.status === 'none') $('hint').textContent = LOCK[view.focus.lockReason] ?? LOCK.dark;
 
   }
 }

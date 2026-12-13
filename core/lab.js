@@ -58,9 +58,11 @@ export const waitingMs = (state, now) => { const r = rawGameMs(state, now); retu
 // Everything random in the lab (beacon places, random dark order, other
 // mechanics) draws from gameRng. Same seed + same key = same numbers on
 // every phone, offline. No seed: the start time is used (new each start).
+// The fallback is fixed when the game starts (state.lab.seed), so a pause
+// (which shifts startedAt) doesn't reshuffle beacons, dark zones and outages.
 export function gameSeed(state, game) {
   const s = game.lab?.seed ?? game.lab?.beacon?.seed;
-  return s ? String(s) : String(state.lab?.startedAt ?? 0);
+  return s ? String(s) : String(state.lab?.seed ?? state.lab?.startedAt ?? 0);
 }
 export function gameRng(state, game, key) { return rng(`${gameSeed(state, game)}:${key}`); }
 
@@ -104,6 +106,7 @@ export function loadLab(game, data, { dayStartMs = null } = {}) {
 export function initialLab(enabled = {}) {
   return {
     startedAt: null,
+    seed: null,        // random seed of this game when lab.json has none (set at start)
     pausedAt: null,
     endedAt: null,
     enabled: Object.fromEntries(MECHANICS.map((m) => [m, !!enabled[m]])),
@@ -148,12 +151,33 @@ export function isZoneDark(state, game, zoneId, now) {
   return darkNow(state, game, now)?.zone === zoneId;
 }
 
-// A clue inside a dark zone (or after the game ended) can't be investigated.
-export function isPointLocked(state, game, pointId, now) {
-  if (game.lab && labStatus(state) === 'ended') return true;
-  const z = game.lab?.pointZone?.[pointId];
-  return !!z && isZoneDark(state, game, z, now) && !effect(state, game, 'darkWorks');
+// --- Scheduled end ------------------------------------------------------
+// lab.json end.at: the real moment the game ends (ms), or null if not yet.
+export function scheduledEndAt(state, game, now) {
+  const e = game.lab?.end;
+  if (!e || e.at == null || labStatus(state) !== 'running') return null;
+  const o = occurrence({ at: e.at }, state, game, now);
+  return o && o.k >= 0 ? now - o.sinceMs : null;
 }
+
+// Is the game being played right now? (started, not waiting for the start
+// time, not paused, not over). Points, painting and clues only count then.
+export function isPlaying(state, game, now) {
+  return labStatus(state) === 'running' && now >= state.lab.startedAt && scheduledEndAt(state, game, now) == null;
+}
+
+// Why a clue can't be investigated now (null = it can): the game isn't
+// running (not started / waiting / paused / over) or its zone is dark.
+export function lockReason(state, game, pointId, now) {
+  if (!game.lab) return null;
+  if (!isPlaying(state, game, now)) {
+    const st = labStatus(state);
+    return st === 'idle' || waitingMs(state, now) > 0 ? 'notStarted' : st === 'paused' ? 'paused' : 'ended';
+  }
+  const z = game.lab.pointZone?.[pointId];
+  return z && isZoneDark(state, game, z, now) && !effect(state, game, 'darkWorks') ? 'dark' : null;
+}
+export const isPointLocked = (state, game, pointId, now) => lockReason(state, game, pointId, now) != null;
 
 // --- Beacon ------------------------------------------------------------
 export function beaconAt(state, game, now) {
@@ -260,7 +284,7 @@ export function reduceLab(state, action, game) {
       // Pressed by hand after that time: start now from 0. The automatic start
       // (action.auto) and phones opened a little late keep the shared clock.
       const at = fixed != null && (fixed > t || (action.auto && fixed > t - 2 * 3600000)) ? fixed : t;
-      return { ...state, lab: { ...initialLab(lab.enabled), startedAt: at, lastTick: Math.max(t, at) } };
+      return { ...state, lab: { ...initialLab(lab.enabled), startedAt: at, seed: String(at), lastTick: Math.max(t, at) } };
     }
     case 'lab:beaconMove': // debug: jump the beacon to a new place right now
       return { ...state, lab: { ...state.lab, beaconShift: (state.lab.beaconShift ?? 0) + 1 } };
@@ -285,9 +309,18 @@ export function reduceLab(state, action, game) {
   }
 }
 
+// Lab tick. When the scheduled end (lab.json end.at) has passed, count up to
+// that moment and then end the game for real (no more points after it).
 function tick(state, game, t) {
-  const lab = state.lab;
   if (!game.lab || labStatus(state) !== 'running') return state;
+  const endAt = scheduledEndAt(state, game, t);
+  if (endAt == null) return tickTo(state, game, t);
+  const s = endAt > (state.lab.lastTick ?? -Infinity) ? tickTo(state, game, endAt) : state;
+  return { ...s, lab: { ...s.lab, endedAt: Math.max(endAt, s.lab.startedAt) } };
+}
+
+function tickTo(state, game, t) {
+  const lab = state.lab;
   if (t < lab.startedAt) return state; // waiting for a fixed start time
   const dt = lab.lastTick == null ? 0 : Math.min(Math.max(0, t - Math.max(lab.lastTick, lab.startedAt)), TICK_MAX_MS);
   const zoneMs = { ...lab.zoneMs };
@@ -301,7 +334,6 @@ function tick(state, game, t) {
   const b = beaconAt(state, game, t);
   if (b) {
     if (beaconPeriod >= 0 && b.period > beaconPeriod && state.position) {
-      const old = beaconSpot(state, game, beaconPeriod);
       const p = state.position;
       const n = b.centers.length;
       const hit = Array.from({ length: n }, (_, i) => beaconSpot(state, game, beaconPeriod, i))

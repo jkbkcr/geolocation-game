@@ -31,3 +31,12 @@ test('default messages added later show up in older saved settings', () => {
   const newer = applyOverrides({ settings: {}, points: [] }, defs, { lab: { savedWith: 37, messages: [{ at: 2, text: 'mine' }] } });
   assert.deepEqual(newer.lab.messages.map((m) => m.text), ['mine'], 'deleted on purpose after v37 stays deleted');
 });
+
+test('saving keeps only values that differ from the defaults', async () => {
+  const { diffOverrides } = await import('../core/labconfig.js');
+  const gameData = { settings: { revealDelaySec: 10 }, points: [{ radius: 8 }] };
+  const labData = { seed: undefined, beacon: { every: 5, radius: 30 }, messages: [{ at: 1, text: 'a' }], items: [{ id: 's', name: 'Meč', codes: ['x'] }] };
+  const d = diffOverrides({ game: { pointRadius: 8, revealDelaySec: 5, hintRadius: 15 },
+    lab: { savedWith: 38, seed: '', startAt: '', beacon: { every: 5, radius: 20 }, messages: [{ text: 'a', at: 1 }], items: [{ name: 'Meč', id: 's', codes: ['x'] }] } }, gameData, labData);
+  assert.deepEqual(d, { game: { revealDelaySec: 5 }, lab: { savedWith: 38, beacon: { radius: 20 } } });
+});

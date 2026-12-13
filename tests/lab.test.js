@@ -175,3 +175,45 @@ test('points overview: log + zones + clues; fixed start waits; one seed for all'
   assert.equal(view(s2, g, 22.5 * 3600000).lab.waitingMs, 1800000);
   assert.equal(view(s2, g, 23.5 * 3600000).lab.elapsedMs, 1800000);
 });
+
+// --- Review fixes (lab-v38) ---------------------------------------------
+const game2 = loadGame(JSON.parse(readFileSync(new URL('./fixture-game.json', import.meta.url))));
+loadLab(game2, { points: { perZoneMinute: 1 }, end: { at: 2 }, dark: { at: 1, every: 1, duration: 1 } });
+const on2 = (s) => ['score', 'dark'].reduce((s, m) => reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, game2), s);
+
+test('review: the scheduled end really ends the game (no more zone points)', () => {
+  let s = on2(initialState(game2));
+  s = reduce(s, { type: 'lab:start', t: 0 }, game2);
+  for (let t = 0; t <= 300000; t += 5000) {
+    s = reduce(s, { type: 'position', fix: fix(-24, 5), t }, game2);
+    s = reduce(s, { type: 'tick', t }, game2);
+  }
+  const v = view(s, game2, 300000);
+  assert.equal(v.lab.status, 'ended');
+  assert.equal(s.lab.endedAt, 120000, 'ends exactly at +2 min');
+  assert.ok(v.lab.zoneMin <= 2.01, `zone minutes ${v.lab.zoneMin}`);
+  assert.equal(v.lab.elapsedMs, 120000, 'clock stops at the end');
+});
+
+test('review: clues are locked before the start and while paused', () => {
+  let s = initialState(game);
+  for (let t = 0; t <= 10000; t += 5000) s = reduce(s, { type: 'position', fix: fix(-24, 5), t }, game);
+  let v = view(s, game, 10000);
+  assert.equal(v.focus.canInvestigate, false);
+  assert.equal(v.focus.lockReason, 'notStarted');
+  s = reduce(s, { type: 'lab:start', t: 10000 }, game);
+  assert.equal(view(s, game, 11000).focus.canInvestigate, true);
+  s = reduce(s, { type: 'lab:pause', t: 12000 }, game);
+  v = view(s, game, 13000);
+  assert.equal(v.focus.lockReason, 'paused');
+});
+
+test('review: a pause does not reshuffle the random game (no seed set)', async () => {
+  const { gameRng } = await import('../core/lab.js');
+  let s = reduce(initialState(game2), { type: 'lab:start', t: 1000 }, game2);
+  const before = gameRng(s, game2, 'beacon:3:0:0')();
+  s = reduce(s, { type: 'lab:pause', t: 5000 }, game2);
+  s = reduce(s, { type: 'lab:resume', t: 65000 }, game2);
+  assert.notEqual(s.lab.startedAt, 1000);
+  assert.equal(gameRng(s, game2, 'beacon:3:0:0')(), before);
+});

@@ -7,7 +7,7 @@ import { attachPlaces, isPointHidden, placePoints } from './places.js';
 import { attachPaint, paintAt, paintScore, paintView } from './paint.js';
 import { itemForCode, reduceItemCode, zoneRate, inventoryView, attachForge, forgeFence, reduceCraft, tickForge, giveRandom, effect } from './inventory.js';
 import { attachBoundary, boundaryFence, boundaryView, insideBoundary } from './boundary.js';
-import { zoneEarns, labStatus } from '../lab.js';
+import { zoneEarns, isPlaying } from '../lab.js';
 
 export { isContaminated, isPointHidden, itemForCode, reduceItemCode, giveRandom, effect, insideBoundary };
 
@@ -51,7 +51,7 @@ export function onPositionMech(state, game) {
   if (!game.lab || !state.lab || !state.position) return state;
   let s = state;
   if (on(s, 'inventory')) s = forgeFence(s, game);
-  if (labStatus(s) !== 'running' || s.position.t < s.lab.startedAt) return s;
+  if (!isPlaying(s, game, s.position.t)) return s;
   if (on(s, 'boundary')) s = boundaryFence(s, game);
   if (on(s, 'paint')) s = paintAt(s, game, s.position, s.position.accuracy ?? 0);
   return s;

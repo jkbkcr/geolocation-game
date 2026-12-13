@@ -8,6 +8,7 @@
 //   collect: returns { lab: {...}, game: {...} } parts to save (merged)
 // Open a section directly: document.dispatchEvent(new CustomEvent('labsettings', { detail: id }))
 import { hashCode } from '../core/lab.js';
+import { diffOverrides } from '../core/labconfig.js';
 
 const KEY = 'geogame-lab:settings';
 const $ = (id) => document.getElementById(id);
@@ -157,8 +158,8 @@ function deepMerge(a, b) {
 }
 
 export class LabSettings {
-  constructor(game, gameData, lab) {
-    this.game = game; this.gameData = gameData; this.lab = lab;
+  constructor(game, gameData, lab, defaults = {}) {
+    this.game = game; this.gameData = gameData; this.lab = lab; this.defaults = defaults;
     document.body.insertAdjacentHTML('beforeend', '<dialog id="labset"></dialog>');
     document.addEventListener('labsettings', (e) => this.open(e.detail));
   }
@@ -206,7 +207,10 @@ export class LabSettings {
     });
     f.addEventListener('submit', (e) => {
       e.preventDefault();
-      localStorage.setItem(KEY, JSON.stringify(this.collect()));
+      // Only what differs from the defaults is stored (new defaults keep coming through)
+      const { gameDefaults, labDefaults } = this.defaults;
+      const all = this.collect();
+      localStorage.setItem(KEY, JSON.stringify(gameDefaults && labDefaults ? diffOverrides(all, gameDefaults, labDefaults) : all));
       location.reload();
     });
   }

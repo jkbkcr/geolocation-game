@@ -1,5 +1,5 @@
 // Investigate rules and read-only views of the state (selectors).
-import { isPointLocked, labView } from './lab.js';
+import { isPointLocked, lockReason, labView } from './lab.js';
 import { isPointHidden } from './mech/places.js';
 
 export const RECENT_REVEAL_MS = 60000;
@@ -47,6 +47,7 @@ export function view(state, game, now) {
       title: focus.title,
       canInvestigate: canInvestigate(state, game, focus.id, now),
       locked: isPointLocked(state, game, focus.id, now),
+      lockReason: lockReason(state, game, focus.id, now), // lab: notStarted | paused | ended | dark
       ...investigationStatus(state, focus.id, now),
     },
     found,

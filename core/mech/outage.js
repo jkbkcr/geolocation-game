@@ -76,8 +76,10 @@ export function outageView(state, game, now) {
   const out = state.lab?.outage ?? initialOutage();
   const fixed = o.active && out.result[o.k] === 'fixed';
   return {
-    active: o.active && !fixed,
-    id: `outage-${state.lab?.startedAt}-${o.k}`,
+    // An outage already marked failed stays over, even if an item (Nářadí)
+    // later makes the deadline longer.
+    active: o.active && !out.result[o.k],
+    id: `outage-${state.lab?.seed ?? state.lab?.startedAt}-${o.k}`,
     zone: o.zone, zoneName: o.zone && zoneName(game, o.zone),
     endsInMs: o.endsInMs,
     progress: o.active ? Math.min(1, (out.fixMs[o.k] ?? 0) / fixMsNeeded(c, state, game)) : 0,

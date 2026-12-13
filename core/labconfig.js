@@ -39,3 +39,38 @@ function merge(base, over) {
   for (const [k, v] of Object.entries(over)) out[k] = v === undefined ? out[k] : merge(out[k], v);
   return out;
 }
+
+// Keep only what differs from the defaults, so a value the organiser never
+// changed follows the defaults (also new defaults in a later version).
+// Saving the whole form used to pin every value, and new default timings,
+// items or messages then never reached a phone with saved settings.
+export function diffOverrides(over, gameData, labData) {
+  const gdef = {
+    pointRadius: gameData.points?.[0]?.radius,
+    revealDelaySec: gameData.settings?.revealDelaySec ?? 10,
+    hintRadius: gameData.settings?.hintRadius ?? 15,
+  };
+  const game = diff(over.game ?? {}, gdef) ?? {};
+  const { savedWith, ...rest } = over.lab ?? {};
+  const lab = diff(rest, labData) ?? {};
+  return { game, lab: { savedWith, ...lab } };
+}
+
+const same = (a, b) => canon(a) === canon(b);
+const canon = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x)
+  // `added` (on default messages) isn't in the form, so it doesn't count as a change
+  ? Object.fromEntries(Object.entries(x).filter(([p, y]) => y !== undefined && p !== 'added').sort(([p], [q]) => (p < q ? -1 : 1))) : x));
+const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
+
+function diff(over, base) {
+  if (!isObj(over) || !isObj(base)) {
+    if (over === undefined || ((over === '' || over === null) && base == null)) return undefined;
+    return same(over, base) ? undefined : over;
+  }
+  const out = {};
+  for (const [k, v] of Object.entries(over)) {
+    const d = diff(v, base[k]);
+    if (d !== undefined) out[k] = d;
+  }
+  return Object.keys(out).length ? out : undefined;
+}

@@ -25,6 +25,7 @@ const LAB = params.has('lab') || location.pathname.includes('/lab/');   // test 
 
 async function main() {
   let data = await (await fetch('data/game.json')).json();
+  const gameDefaults = data;
   let labDefaults = null, labData = null;
   if (LAB) {
     // Lab: the organiser's settings (saved on this phone) over the defaults
@@ -60,7 +61,7 @@ async function main() {
   let requestGps = null;
   const mechUI = LAB ? new MechUI(game, (a) => transport.sendAction(a)) : null;
   if (mechUI) panel.clueBody = (s, v) => mechUI.clueBody(s, v);
-  if (LAB) new LabSettings(game, data, labData);
+  if (LAB) new LabSettings(game, data, labData, { gameDefaults, labDefaults });
   transport.onState(render);
   // Countdown ticks without new state
   setInterval(() => { if (view(transport.getState(), game, Date.now()).focus?.status === 'pending') render(); }, 500);
