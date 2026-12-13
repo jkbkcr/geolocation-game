@@ -41,9 +41,8 @@ export function reduce(state, action, game) {
     // keeps where you stand and which mechanics are switched on.
     case 'lab:reset':
       return { ...initialState(game), position: state.position, recent: state.recent, zones: state.zones, lab: initialLab(state.lab?.enabled) };
-    case 'tick': case 'lab:toggle': case 'lab:start': case 'lab:code': case 'lab:note': case 'lab:noteDelete': case 'lab:craft': case 'lab:pause': case 'lab:resume': case 'lab:end': case 'lab:beaconMove':
-      return reduceLab(state, action, game);
-    default: return state;
+    // Every other lab action (lab:start, lab:code, lab:craft, …) and the clock tick
+    default: return action.type === 'tick' || action.type?.startsWith('lab:') ? reduceLab(state, action, game) : state;
   }
 }
 

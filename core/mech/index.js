@@ -3,7 +3,7 @@
 import { tickOutage, outageView, initialOutage } from './outage.js';
 import { tickContamination, contaminationView, contaminationPoints, isContaminated } from './contamination.js';
 import { journalEntries, reduceNote } from './journal.js';
-import { attachPlaces, isPointHidden, placePoints } from './places.js';
+import { attachPlaces, isPointHidden } from './places.js';
 import { attachPaint, paintAt, paintScore, paintView } from './paint.js';
 import { itemForCode, reduceItemCode, zoneRate, inventoryView, attachForge, forgeFence, reduceCraft, tickForge, giveRandom, effect } from './inventory.js';
 import { attachBoundary, boundaryFence, boundaryView, insideBoundary } from './boundary.js';
@@ -18,7 +18,6 @@ export function attachMech(game, data) {
 export function attachMechAfter(game) {
   attachPaint(game); attachForge(game); attachBoundary(game);
 }
-export const MECH_MECHANICS = ['boundary', 'outage', 'contamination', 'journal', 'paint', 'inventory'];
 export const MECH_ACTIONS = ['lab:note', 'lab:noteDelete', 'lab:craft'];
 export const initialMech = () => ({ outage: initialOutage(), contamMs: {}, notes: [], painted: {}, items: [], got: {}, zoneBonusMs: {}, inForge: false, crafting: null, outside: false, outsideCount: 0 });
 

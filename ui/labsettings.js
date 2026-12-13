@@ -194,7 +194,6 @@ export class LabSettings {
       const a = e.target.dataset.add;
       if (a && adders[a]) $(a).insertAdjacentHTML('beforeend', adders[a]());
     });
-    f.addEventListener('change', (e) => { if (e.target.matches('[data-clue] select')) e.target.closest('[data-clue]').dataset.type = e.target.value; });
     $('s_close').addEventListener('click', () => $('labset').close());
     $('s_reset').addEventListener('click', (e) => {
       if (e.target.dataset.armed) { localStorage.removeItem(KEY); location.reload(); return; }

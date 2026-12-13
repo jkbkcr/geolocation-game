@@ -33,6 +33,21 @@ export const LABELS = {
 };
 const label = (m) => LABELS[m] ?? m;
 
+// Map symbols (? help)
+const LEGEND = [
+  ['🔵', 'Ty (modrý bod) a světlejší kruh = přesnost GPS.'],
+  ['▱', 'Barevná plocha s názvem = zóna. Vybarvené čtverečky a 🎨 % = kolik jsi jí prošel.'],
+  ['?', 'Žlutý čárkovaný kruh = tady někde je indicie. Projdi ho, až najdeš přesné místo, objeví se Prozkoumat.'],
+  ['📍', 'Modrý kruh = místo odemčené kódem.'],
+  ['✦', 'Oranžový kruh = maják. Stůj v něm, až se přesune. 📡 čárkovaně = kam půjde příště (Detektor), 🧭 šipka na okraji = směr k němu.'],
+  ['🌑', 'Šedá zóna = zhasnutá, nedává body.'],
+  ['⚠', 'Červená blikající zóna = porucha, dojdi ji opravit.'],
+  ['☢', 'Žlutozeleně šrafovaná zóna = zamoření, ber body pryč.'],
+  ['⚒', 'Oranžová plocha = kovárna.'],
+  ['┅', 'Červená čárkovaná čára = hranice hry.'],
+  ['🚩', 'Po konci hry: místo srazu.'],
+];
+
 export class LabUI {
   constructor(game, send, { requestGps } = {}) {
     this.game = game;
@@ -50,6 +65,9 @@ export class LabUI {
         <button id="labHelpBtn" aria-label="Nápověda">?</button>
       </div>
       <div id="hudNext"></div>`);
+    // One top row: GPS source and accuracy move into the HUD (zone name and
+    // clue count are shown over the map and in the Deník)
+    $('hud').prepend($('src'), $('acc'));
     const map = $('map'), wrap = document.createElement('div');
     wrap.id = 'mapwrap'; map.before(wrap); wrap.append(map);
     wrap.insertAdjacentHTML('beforeend', '<div id="zonebar"></div>');
@@ -72,7 +90,9 @@ export class LabUI {
         <details><summary>Co která mechanika dělá</summary><ul class="help" data-help></ul></details>
         <button data-close>Jen se rozhlédnout</button>
       </dialog>
-      <dialog id="labhelp"><h2>Jak to funguje</h2><ul class="help" data-help></ul><button data-close>Zavřít</button></dialog>
+      <dialog id="labhelp"><h2>Jak to funguje</h2><ul class="help" data-help></ul>
+        <details><summary>Co znamenají značky na mapě</summary><ul class="help legend">${LEGEND.map(([s, t]) => `<li><span class="sym">${s}</span> ${t}</li>`).join('')}</ul></details>
+        <button data-close>Zavřít</button></dialog>
       <dialog id="labcodeDlg"><h2>Zadat kód</h2>
         <p class="small">Kód dostanete od rozhodčího nebo je napsaný na žetonu.</p>
         <form id="labcode" class="inline"><input id="labcodeIn" placeholder="např. SVETLO" autocomplete="off" autocapitalize="characters"><button>OK</button></form>
@@ -82,7 +102,7 @@ export class LabUI {
       <dialog id="labend"><h2>Konec hry</h2><div id="labendBody"></div><button data-close>Zavřít</button></dialog>`);
     const fillHelp = () => { for (const u of document.querySelectorAll('[data-help]')) u.innerHTML = helpList(); };
     fillHelp();
-    for (const b of document.querySelectorAll('#labintro [data-close], #labhelp [data-close], #labcodeDlg [data-close], #labfeed [data-close], #labend [data-close]')) {
+    for (const b of document.querySelectorAll('#labintro [data-close], #labhelp > [data-close], #labcodeDlg [data-close], #labfeed [data-close], #labend [data-close]')) {
       b.addEventListener('click', () => b.closest('dialog').close());
     }
     $('labHelpBtn').addEventListener('click', () => { fillHelp(); (this.last?.[1].lab.started ? $('labhelp') : $('labintro')).showModal(); });
@@ -136,11 +156,13 @@ export class LabUI {
         <h3>Hra</h3>
         <p id="labState" class="small"></p>
         <div class="row"><button id="labStart">▶ Zahájit</button><button id="labPause">Pauza</button><button id="labEnd">Ukončit</button></div>
-        <button id="labReset">Vynulovat (zpět před začátek)</button>
-        <h3>Mechaniky <span class="small">zapnout · ⚙ nastavit</span></h3>
-        <div id="labMechs"></div>
-        <h3>Testování</h3>
-        <div class="row"><button id="labBeaconMove">✦ Přesunout maják</button><button data-set="">⚙ Všechna nastavení</button></div>
+        <details id="orgmenu"><summary>Pro organizátora</summary>
+          <button id="labReset">Vynulovat (zpět před začátek)</button>
+          <h3>Mechaniky <span class="small">zapnout · ⚙ nastavit</span></h3>
+          <div id="labMechs"></div>
+          <h3>Testování</h3>
+          <div class="row"><button id="labBeaconMove">✦ Přesunout maják</button><button data-set="">⚙ Všechna nastavení</button></div>
+        </details>
       </section>`);
     this.renderMechs();
     $('labPause').addEventListener('click', () => send({ type: this.last?.[1].lab.status === 'paused' ? 'lab:resume' : 'lab:pause' }));
@@ -172,9 +194,11 @@ export class LabUI {
     });
 
     $('zonebar').addEventListener('click', (e) => {
+      if (e.target.closest('.more')) { this.allBars = !this.allBars; this.update(...this.last); return; }
       if (!e.target.closest('.close')) return;
       this.seen.add(this.msgId); this.saveSeen(); this.update(...this.last);
     });
+    $('hudNext').addEventListener('click', () => { this.allChips = !this.allChips; this.update(...this.last); });
   }
 
   mechanics() { return MECHANICS; }
@@ -260,17 +284,21 @@ export class LabUI {
       this.lastScore = L.score;
     }
 
-    // What happens next: one separate chip per thing (beacon, dark, end)
+    // What happens next: only the nearest thing; tap the row to see all
     const chips = [];
     if (L.started && !L.ended) {
-      if (L.beacon?.movesInMs != null) chips.push(`<span class="chip beacon">✦ Maják se přesune za <b>${dur(L.beacon.movesInMs)}</b></span>`);
+      if (L.beacon?.movesInMs != null) chips.push([L.beacon.movesInMs, `<span class="chip beacon">✦ Maják se přesune za <b>${dur(L.beacon.movesInMs)}</b></span>`]);
       const D = L.darkInfo;
-      if (D?.zone) chips.push(`<span class="chip dark">🌑 <b>${esc(D.zone)}</b> je ve tmě ještě <b>${dur(D.backInMs)}</b></span>`);
-      else if (D?.next?.inMs != null) chips.push(`<span class="chip dark">🌑 <b>${esc(D.next.zone)}</b> zhasne za <b>${dur(D.next.inMs)}</b></span>`);
-      if (L.end && L.end.inMs > 0) chips.push(`<span class="chip end">🏁 Konec hry za <b>${dur(L.end.inMs)}</b></span>`);
+      if (D?.zone) chips.push([D.backInMs, `<span class="chip dark">🌑 <b>${esc(D.zone)}</b> je ve tmě ještě <b>${dur(D.backInMs)}</b></span>`]);
+      else if (D?.next?.inMs != null) chips.push([D.next.inMs, `<span class="chip dark">🌑 <b>${esc(D.next.zone)}</b> zhasne za <b>${dur(D.next.inMs)}</b></span>`]);
+      if (L.end && L.end.inMs > 0) chips.push([L.end.inMs, `<span class="chip end">🏁 Konec hry za <b>${dur(L.end.inMs)}</b></span>`]);
     }
-    if (L.ended && L.endPlace) chips.push(`<span class="chip end">🚩 Sraz: <b>${esc(L.endPlace.name)}</b></span>`);
-    const nextHtml = `${chips.join('')}${!L.started ? '<span class="chip">hru zahájíš v ⋯</span>' : ''}<span class="ver">LAB ${esc(document.body.dataset.ver ?? '')}</span>`;
+    chips.sort((a, b) => a[0] - b[0]);
+    const shown = this.allChips ? chips : chips.slice(0, 1);
+    const more = chips.length - shown.length;
+    let nextHtml = shown.map((c) => c[1]).join('') + (more > 0 ? `<span class="chip more">+${more}</span>` : '');
+    if (L.ended && L.endPlace) nextHtml += `<span class="chip end">🚩 Sraz: <b>${esc(L.endPlace.name)}</b></span>`;
+    if (!L.started) nextHtml += '<span class="chip">hru zahájíš v ⋯</span>';
     if ($('hudNext').dataset.html !== nextHtml) { $('hudNext').innerHTML = nextHtml; $('hudNext').dataset.html = nextHtml; }
     // "Začátek hry v 15:50": the game starts by itself (the clock waits for
     // 15:50 on every phone). Not if that time is more than 2 hours past.
@@ -290,14 +318,21 @@ export class LabUI {
     const msg = unseen[unseen.length - 1];
     this.msgId = msg?.id;
     if (msg && this.buzzedMsg !== msg.id) { this.buzzedMsg = msg.id; navigator.vibrate?.([200, 100, 200]); }
+    // At most 2 over the map (danger first, then the message, warnings, info,
+    // the zone you're in); the rest behind "+N", tap to show all.
     const bars = [];
-    if (msg) bars.push(`<div class="zb msg"><button class="close" aria-label="Zavřít">✕</button><small>📣 ${clock(msg.at)}</small>${this.msgHtml(msg)}</div>`);
-    for (const a of L.alerts ?? []) bars.push(`<div class="zb ${esc(a.kind ?? 'info')}">${esc(a.text)}</div>`);
+    const PRIO = { danger: 0, msg: 1, warn: 2, info: 3, zone: 4 };
+    if (msg) bars.push(['msg', `<div class="zb msg"><button class="close" aria-label="Zavřít">✕</button><small>📣 ${clock(msg.at)}</small>${this.msgHtml(msg)}</div>`]);
+    for (const a of L.alerts ?? []) bars.push([a.kind ?? 'info', `<div class="zb ${esc(a.kind ?? 'info')}">${esc(a.text)}</div>`]);
     if (L.started) for (const z of L.here ?? []) {
-      if (z.dark) bars.push(`<div class="zb dark" style="--zc:${esc(z.color)}">🌑 <b>${esc(z.name)}</b> je zhasnutá – teď nedává body</div>`);
-      else bars.push(`<div class="zb ${z.earning ? 'earning' : ''}" style="--zc:${esc(z.color)}"><i></i>Jsi v zóně <b>${esc(z.name)}</b>${z.pts != null ? ` · tady <b>${z.pts} b</b>` : ''}</div>`);
+      if (z.dark) bars.push(['zone', `<div class="zb dark" style="--zc:${esc(z.color)}">🌑 <b>${esc(z.name)}</b> je zhasnutá – teď nedává body</div>`]);
+      else bars.push(['zone', `<div class="zb ${z.earning ? 'earning' : ''}" style="--zc:${esc(z.color)}"><i></i>Jsi v zóně <b>${esc(z.name)}</b>${z.pts != null ? ` · tady <b>${z.pts} b</b>` : ''}</div>`]);
     }
-    const html = bars.join('');
+    bars.sort((a, b) => (PRIO[a[0]] ?? 3) - (PRIO[b[0]] ?? 3));
+    const MAXBARS = 2;
+    const hiddenBars = this.allBars ? 0 : Math.max(0, bars.length - MAXBARS);
+    const html = bars.slice(0, bars.length - hiddenBars).map((b) => b[1]).join('')
+      + (hiddenBars ? `<div class="zb more">+${hiddenBars} ${hiddenBars === 1 ? 'další' : 'další'} – klepni</div>` : this.allBars && bars.length > MAXBARS ? '<div class="zb more">skrýt</div>' : '');
     if ($('zonebar').dataset.html !== html) { $('zonebar').innerHTML = html; $('zonebar').dataset.html = html; }
 
     $('msgBadge').hidden = !unseen.length; $('msgBadge').textContent = unseen.length;

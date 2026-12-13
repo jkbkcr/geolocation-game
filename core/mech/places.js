@@ -37,9 +37,3 @@ export function isPointHidden(state, game, p) {
   if (!state.lab?.enabled?.codes) return true;
   return !(state.lab.codesUsed ?? []).includes(p.unlock);
 }
-
-export function placePoints(state, game, now) {
-  return game.points
-    .filter((p) => p.unlock && !isPointHidden(state, game, p) && state.investigations[p.id] && now >= state.investigations[p.id].revealAt)
-    .reduce((a, p) => a + (p.points ?? 0), 0);
-}

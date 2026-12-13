@@ -214,13 +214,9 @@ export function beaconAt(state, game, now) {
   return { period: o.k, center: centers[0], centers, next, radius: b.radius, movesInMs: o.nextInMs };
 }
 
-// Where the beacon stands in occurrence k.
-//   mode "list" (default): the spots in order, round and round
-//   mode "random": a random place inside a random zone (from beacon.zones or all).
-//   mode "area": a random place on a street/path within areaRadius m of the
-//     square (game origin); without street data, anywhere in that circle.
-//     With a seed, every phone with the same seed gets the same places;
-//     without one, each start of the game draws new places.
+// Where the beacon stands in occurrence k: a random place on a street/path
+// inside the game boundary (without one, within areaRadius m of the square).
+// Same seed = same places on every phone.
 export function beaconSpot(state, game, k, i = 0) {
   const b = game.lab.beacon;
   const shift = state.lab?.beaconShift ?? 0; // "move now" button presses
@@ -383,7 +379,7 @@ const isOutside = (state) => on(state, 'boundary') && !!state.lab?.outside;
 // One-off points go into state.lab.log; continuous ones (time in zones) are
 // computed. Every source shows up in the points overview by its `src`.
 export const SRC_LABELS = {
-  zone: 'Čas v zónách', clue: 'Prozkoumané indicie', riddle: 'Hádanky', beacon: 'Maják',
+  zone: 'Čas v zónách', clue: 'Prozkoumané indicie', beacon: 'Maják',
   code: 'Kódy', place: 'Odemčená místa', outage: 'Poruchy', contamination: 'Zamoření', paint: 'Vybarvené zóny', item: 'Předměty',
 };
 export function addPoints(state, src, pts, label, t) {

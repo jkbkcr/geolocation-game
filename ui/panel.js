@@ -89,6 +89,8 @@ export class Panel {
       reveal.hidden = false;
     }
 
+    // Lab hides the Prozkoumat button while there is nothing to investigate
+    document.body.classList.toggle('noclue', !f && !this.gpsError && !this.gpsWaiting);
     if (this.gpsError) hint.textContent = this.gpsError;
     else if (this.gpsWaiting && !f) hint.textContent = 'Čekám na polohu z GPS…';
 
