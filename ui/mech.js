@@ -16,8 +16,8 @@ export const MECH_HELP = {
   contamination: 'Některá zóna je zamořená radiací (☢ žlutozeleně na mapě). Dokud v ní stojíš, odečítají se ti body každou minutu a obrazovka bliká žlutě. Zóna v té době nedává žádné body. Plynová maska tě ochrání a zóna ti pak dál dává body.',
   journal: 'Každá prozkoumaná indicie nebo místo se zapíše do Deníku (tlačítko Deník dole). Můžeš si tam psát i vlastní poznámky.',
   paint: 'Na začátku jsou všechny zóny nevybarvené. Kudy v zóně projdeš, tam se vybarví. Za každý vybarvený kousek dostaneš body (velké zóny dají víc) a za skoro celou vybarvenou zónu bonus. Kolik procent máš, ukazuje 🎨 pod názvem zóny.',
-  inventory: 'Předměty najdeš pod tlačítkem Inventář dole. Získáš je za chycený maják, za prozkoumanou indicii (s 50% šancí), za opravenou poruchu nebo kódem (kód = jméno předmětu, např. MEČ). Do batohu se vejde 5 věcí. V Kovárně (⚒ na mapě) z nich vykuješ silnější předměty; Plynovou masku a Svítilnu umíš hned, další recepty se naučíš v Knihovně. Svítilna a Rádio běží na baterii (20 min): vyměň ji za novou Baterii v Inventáři, nebo ji nabij v Rozvodně. Za opravenou poruchu si vybereš díl – hned na místě, odchodem ze zóny propadne.',
-  zonetypes: 'Pět zón má na začátku hry zvláštní typ (ikona u názvu na mapě): 📚 Knihovna – při každé návštěvě se nauč jeden nový recept, po odchodu musíš 5 min počkat na další. ⚡ Rozvodna – jednou za hru odtud opravíš poruchu na dálku; když tu vydržíš 3 min, nabiješ baterie. 🏪 Tržiště – vyměň 2 základní předměty za 1, kup mouku za 1 základní předmět, prodej chléb za body. 🍞 Pekárna – z mouky upečeš chléb. 🕯 Kaple – bezpečné místo, nikdy tam není zamoření ani porucha. Kovárna ⚒ je pořád na svém místě.',
+  inventory: 'Předměty najdeš pod tlačítkem Inventář dole. Získáš je za chycený maják, za prozkoumanou indicii (s 50% šancí), za opravenou poruchu nebo kódem (kód = jméno předmětu, např. MEČ). Do batohu se vejde 5 věcí. V Kovárně (⚒ na mapě) z nich vykuješ silnější předměty; Plynovou masku a Svítilnu umíš hned, další recepty se naučíš v Knihovně. Svítilna a Rádio běží na baterii (20 min): nabít ji jde jen v Rozvodně (⚡), z prázdné na plnou za 3 min. Za opravenou poruchu si vybereš díl – hned na místě, odchodem ze zóny propadne.',
+  zonetypes: 'Pět zón má na začátku hry zvláštní typ (ikona u názvu na mapě): 📚 Knihovna – při každé návštěvě se nauč jeden nový recept, po odchodu musíš 5 min počkat na další. ⚡ Rozvodna – jednou za hru odtud opravíš poruchu na dálku; dokud tu jsi, nabíjejí se předměty s baterií (Svítilna, Rádio), z prázdné na plnou za 3 min. 🏪 Tržiště – vyměň 2 základní předměty za 1, kup mouku za 1 základní předmět, prodej chléb za body. 🍞 Pekárna – z mouky upečeš chléb. 🕯 Kaple – bezpečné místo, nikdy tam není zamoření ani porucha. Kovárna ⚒ je pořád na svém místě.',
   boundary: 'Červená přerušovaná čára je hranice hry. Když ji překročíš, obrazovka tě upozorní a dokud se nevrátíš, nezískáváš body za zóny, maják ani vybarvování. Majáky se objevují jen uvnitř.',
 };
 
@@ -67,8 +67,6 @@ export class MechUI {
     $('forgeBox').addEventListener('click', (e) => { const b = e.target.closest('[data-recipe]'); if (b) send({ type: 'lab:craft', recipe: Number(b.dataset.recipe) }); });
     // Item buttons: new battery, throw away (two taps)
     $('invList').addEventListener('click', (e) => {
-      const r = e.target.closest('[data-recharge]');
-      if (r) { send({ type: 'lab:recharge', index: Number(r.dataset.recharge) }); return; }
       const d = e.target.closest('[data-drop]');
       if (!d) return;
       if (!d.dataset.armed) { d.dataset.armed = '1'; d.textContent = 'Opravdu?'; return; }
@@ -107,7 +105,7 @@ export class MechUI {
       const html = (I.max != null ? `<p class="small bag ${full ? 'full' : ''}">🎒 Batoh: ${n} / ${I.max}${full ? ' – plný, další předmět propadne. Něco vyhoď nebo vykuj.' : ''}</p>` : '')
         + (n
         ? `<div class="inv">${I.items.map((it) => `<div class="item ${it.works ? '' : 'dead'}"><span class="ic">${esc(it.icon ?? '◆')}</span><b>${esc(it.name)}</b><small>${esc(it.text ?? '')}</small>`
-          + (it.battery ? `<small class="bat">${it.works ? `🔋 ${it.chargeMin} min` : '🪫 vybitá'}</small>${I.batteries > (it.id === 'battery' ? 1 : 0) && it.chargeMin < it.battery ? `<button data-recharge="${it.i}">Vyměnit baterii</button>` : ''}` : '')
+          + (it.battery ? `<small class="bat">${it.works ? `🔋 ${it.chargeMin} min` : '🪫 vybitá'}</small>` : '')
           + `<button class="drop" data-drop="${it.i}">Vyhodit</button></div>`).join('')}</div>`
         : '<p>Zatím nemáš žádný předmět. Získáš je za chycený maják, za prozkoumanou indicii (s 50% šancí), za opravenou poruchu nebo kódem od rozhodčího.</p>')
         + (I.zoneRate !== 1 ? `<p class="rate">Teď získáváš v zónách body <b>×${esc(+I.zoneRate.toFixed(2))}</b>.</p>` : '');

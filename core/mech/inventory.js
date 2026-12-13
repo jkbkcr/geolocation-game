@@ -19,7 +19,7 @@
 //     forecast: 2       outage and contamination are announced 2 min ahead
 //     contamPays: 2     a contaminated zone pays ×2 (needs noContamination too)
 //     battery: 20       works for 20 minutes of game time, then needs a new
-//                       Baterie (lab:recharge uses one up)
+//                       recharge only in the Rozvodna (zonetypes.js)
 // lab.json "backpack": 5  at most this many items at once (lab:drop frees one)
 //     hintsInFog: true  clue search circles show through the fog (Svítilna)
 // lab.json "forge": { name, polygon, craftSec, recipes: [{ makes, needs: [ids], start? }] }
@@ -123,16 +123,6 @@ export function tickBattery(state, game, dt) {
   const items = state.lab.items ?? [];
   if (!items.some((x) => x.charge > 0)) return state;
   return { ...state, lab: { ...state.lab, items: items.map((x) => (x.charge > 0 ? { ...x, charge: Math.max(0, x.charge - dt) } : x)) } };
-}
-
-// New battery into item i: uses up one Baterie from the backpack.
-export function reduceRecharge(state, game, { index, t }) {
-  const items = state.lab.items ?? [], x = items[index], def = x && itemDef(game, x.id);
-  if (!on(state) || !def?.battery) return state;
-  const b = items.findIndex((y, j) => j !== index && y.id === 'battery');
-  if (b < 0) return state;
-  const next = items.map((y, j) => (j === index ? { ...y, charge: def.battery * 60000 } : y)).filter((_, j) => j !== b);
-  return addPoints({ ...state, lab: { ...state.lab, items: next } }, 'item', 0, `🔋 Nová baterie: ${def.icon ?? ''} ${def.name}`.trim(), t);
 }
 
 // Throw item i away (to make room in the backpack).

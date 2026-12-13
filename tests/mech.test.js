@@ -247,10 +247,21 @@ test('new items: backpack limit, battery runs out and recharges, library, market
   for (let t = 35000; t <= 21 * 60000; t += 5000) s = reduce(s, { type: 'tick', t }, g);
   let v = view(s, g, 21 * 60000);
   assert.equal(v.lab.mech.inventory.items.find((x) => x.id === 'flashlight').works, false);
-  s = reduce(s, { type: 'lab:recharge', index: s.lab.items.findIndex((x) => x.id === 'flashlight'), t: 21 * 60000 }, g);
-  v = view(s, g, 21 * 60000 + 1);
-  assert.equal(v.lab.mech.inventory.items.find((x) => x.id === 'flashlight').works, true);
-  assert.equal(s.lab.items.filter((x) => x.id === 'battery').length, 0, 'battery used up');
+  // Recharge only in the Rozvodna: empty → full in powerChargeMin, bit by bit
+  {
+    const { tickZoneTypes, zoneOfType } = await import('../core/mech/zonetypes.js');
+    let z = reduce(s, { type: 'lab:toggle', mechanic: 'zonetypes', on: true, t: 21 * 60000 }, g);
+    const pz = zoneOfType(z, g, 'power')[0];
+    assert.ok(pz, 'power zone exists'); {
+      z = { ...z, zones: { ...z.zones, [pz]: { ...z.zones[pz], inside: true } } };
+      const fl2 = () => z.lab.items.find((x) => x.id === 'flashlight').charge;
+      const need = (g.lab.zoneTypes.powerChargeMin ?? 3) * 60000;
+      z = tickZoneTypes(z, g, 21 * 60000, need / 2);
+      assert.ok(fl2() > 0 && fl2() < 20 * 60000, 'half way');
+      z = tickZoneTypes(z, g, 21 * 60000, need);
+      assert.equal(fl2(), 20 * 60000, 'full');
+    }
+  }
   // Zone types on: Rádio is unknown until learnt in the Knihovna
   s = reduce(s, { type: 'lab:toggle', mechanic: 'zonetypes', on: true, t: 21 * 60000 }, g);
   v = view(s, g, 21 * 60000 + 2);

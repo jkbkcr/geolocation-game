@@ -509,7 +509,7 @@
       }
     ]
   },
-  "defaultsVersion": 46,
+  "defaultsVersion": 48,
   "backpack": 5,
   "zoneTypes": {
     "_note": "5 zones get a type from the game seed at the start (no rotation). The forge stays its own fixed polygon.",
@@ -527,7 +527,7 @@
         "id": "power",
         "name": "Rozvodna",
         "icon": "⚡",
-        "text": "Jednou za hru odtud opravíš poruchu na dálku. Když tu vydržíš 3 min, nabiješ baterie."
+        "text": "Jednou za hru odtud opravíš poruchu na dálku. Dokud tu jsi, nabíjejí se předměty s baterií (Svítilna, Rádio) – z prázdné na plnou za 3 min."
       },
       {
         "id": "market",

@@ -8,7 +8,7 @@
 //   library   Knihovna: once per visit learn one recipe you don't know yet;
 //             after you leave, the next one only after libraryCooldownMin.
 //   power     Rozvodna: once per game repairs the current outage from afar;
-//             staying powerChargeMin minutes recharges all batteries.
+//             inside, items with a battery charge up (empty → full in powerChargeMin).
 //   market    Tržiště: swap `tradeGive` base items for one base item you pick;
 //             buy Mouka for one base item or part, sell Chléb for breadPrice points.
 //   bakery    Pekárna: bake Mouka into Chléb (bakeSec, stay inside).
@@ -127,12 +127,19 @@ export function tickZoneTypes(state, game, t, dt) {
   const inPower = insideType(state, game, 'power');
   const need = (cfg(game).powerChargeMin ?? 3) * 60000;
   const items = lab.items ?? [];
-  const charging = items.some((x) => itemDef(game, x.id)?.battery && x.charge < itemDef(game, x.id).battery * 60000);
-  const powerMs = inPower && charging ? (lab.powerMs ?? 0) + dt : 0;
-  if (powerMs >= need) {
-    lab = { ...lab, powerMs: 0, items: items.map((x) => { const d = itemDef(game, x.id); return d?.battery ? { ...x, charge: d.battery * 60000 } : x; }) };
-    lab = addPoints({ ...state, lab }, 'item', 0, '⚡ Baterie nabité v Rozvodně', t).lab;
-  } else if (powerMs !== (lab.powerMs ?? 0)) lab = { ...lab, powerMs };
+  // Rozvodna: items with a battery charge up bit by bit (empty → full in
+  // powerChargeMin) and don't drain meanwhile. The only way to recharge.
+  if (inPower && items.some((x) => itemDef(game, x.id)?.battery && x.charge < itemDef(game, x.id).battery * 60000)) {
+    const full = [];
+    lab = { ...lab, items: items.map((x) => {
+      const d = itemDef(game, x.id), max = (d?.battery ?? 0) * 60000;
+      if (!max || x.charge >= max) return x;
+      const charge = Math.min(max, (x.charge ?? 0) + dt + dt * max / need); // + dt undoes this tick's drain
+      if (charge >= max) full.push(`${d.icon ?? ''} ${d.name}`.trim());
+      return { ...x, charge };
+    }) };
+    for (const n of full) lab = addPoints({ ...state, lab }, 'item', 0, `⚡ Nabito v Rozvodně: ${n}`, t).lab;
+  }
   return lab === state.lab ? state : { ...state, lab };
 }
 
@@ -147,6 +154,6 @@ export function zoneTypesView(state, game, now) {
     market: insideType(state, game, 'market') ? { give: cfg(game).tradeGive ?? 2, breadPrice: cfg(game).breadPrice ?? 30 } : null,
     bakery: insideType(state, game, 'bakery') || state.lab?.baking ? { inside: insideType(state, game, 'bakery'), bakeSec: cfg(game).bakeSec ?? 60,
       progress: state.lab?.baking ? Math.min(1, state.lab.baking.ms / ((cfg(game).bakeSec ?? 60) * 1000)) : null } : null,
-    power: { used: !!state.lab?.powerUsed, charging: insideType(state, game, 'power') ? (state.lab?.powerMs ?? 0) / ((cfg(game).powerChargeMin ?? 3) * 60000) : null },
+    power: { used: !!state.lab?.powerUsed, charging: insideType(state, game, 'power') && (state.lab?.items ?? []).some((x) => itemDef(game, x.id)?.battery && x.charge < itemDef(game, x.id).battery * 60000) },
   };
 }

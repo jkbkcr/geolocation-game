@@ -5,7 +5,7 @@ import { tickContamination, contaminationView, contaminationPoints, isContaminat
 import { journalEntries, reduceNote } from './journal.js';
 import { attachPlaces, isPointHidden } from './places.js';
 import { attachPaint, paintAt, paintScore, paintView } from './paint.js';
-import { itemForCode, reduceItemCode, zoneRate, inventoryView, attachForge, forgeFence, reduceCraft, tickForge, giveRandom, effect, tickBattery, reduceRecharge, reduceDrop, reducePickPart, partFence } from './inventory.js';
+import { itemForCode, reduceItemCode, zoneRate, inventoryView, attachForge, forgeFence, reduceCraft, tickForge, giveRandom, effect, tickBattery, reduceDrop, reducePickPart, partFence } from './inventory.js';
 import { libraryFence, reduceLearn, reduceTrade, reduceBuy, reduceSell, reduceBake, tickZoneTypes, zoneTypesView } from './zonetypes.js';
 import { outageZone } from './outage.js';
 import { contaminationZones } from './contamination.js';
@@ -21,14 +21,13 @@ export function attachMech(game, data) {
 export function attachMechAfter(game) {
   attachPaint(game); attachForge(game); attachBoundary(game);
 }
-export const MECH_ACTIONS = ['lab:note', 'lab:noteDelete', 'lab:craft', 'lab:recharge', 'lab:drop', 'lab:learn', 'lab:trade', 'lab:buy', 'lab:sell', 'lab:bake', 'lab:pickPart'];
+export const MECH_ACTIONS = ['lab:note', 'lab:noteDelete', 'lab:craft', 'lab:drop', 'lab:learn', 'lab:trade', 'lab:buy', 'lab:sell', 'lab:bake', 'lab:pickPart'];
 export const initialMech = () => ({ outage: initialOutage(), contamMs: {}, notes: [], painted: {}, items: [], got: {}, zoneBonusMs: {}, inForge: false, crafting: null, outside: false, outsideCount: 0 });
 
 const on = (state, m) => !!state.lab?.enabled?.[m];
 
 export function reduceMech(state, action, game) {
   if (action.type === 'lab:craft') return reduceCraft(state, game, action);
-  if (action.type === 'lab:recharge') return reduceRecharge(state, game, action);
   if (action.type === 'lab:drop') return reduceDrop(state, game, action);
   if (action.type === 'lab:learn') return reduceLearn(state, game, action);
   if (action.type === 'lab:trade') return reduceTrade(state, game, action);
@@ -126,7 +125,7 @@ export function mechAlerts(m) {
     else if (h.id === 'power') {
       const P = Z.power;
       const fix = P.used ? 'opravu na dálku už jsi využil' : O?.active ? 'odtud opravuješ poruchu na dálku (jen jednou za hru)' : 'jednou za hru tu opravíš poruchu na dálku';
-      out.push({ kind: 'info', text: `⚡ Rozvodna – ${fix}${P.charging ? ` · nabíjení baterií ${Math.round(P.charging * 100)} %` : ''}` });
+      out.push({ kind: 'info', text: `⚡ Rozvodna – ${fix}${P.charging ? ' · nabíjíš předměty s baterií' : ''}` });
     }
     else if (h.id === 'bakery') out.push({ kind: 'info', text: Z.bakery?.progress != null ? `🍞 Pečeš chléb: ${Math.round(Z.bakery.progress * 100)} % – zůstaň v Pekárně` : '🍞 Pekárna – z mouky tu v Inventáři upečeš chléb' });
     else if (h.id === 'chapel') out.push({ kind: 'info', text: '🕯 Kaple – tady jsi v bezpečí' });
