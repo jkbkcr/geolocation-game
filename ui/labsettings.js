@@ -102,8 +102,9 @@ registerSection({
     ${field('s_bAt', 'Objeví se', B.at ?? 0, AT)}
     ${field('s_bEvery', 'Přesune se každých (min)', B.every ?? 5, 'i desetinné: 0.25 = 15 s (pro testování)', 'number')}
     ${field('s_bRadius', 'Poloměr (m)', B.radius ?? 25, '', 'number')}
-    ${field('s_bPoints', 'Body za chycení', B.points ?? 20, '', 'number')}`; },
-  collect: () => ({ lab: { beacon: { ...clean({ areaRadius: num(v('s_bArea')), count: num(v('s_bCount')), at: parseAt(v('s_bAt')), every: num(v('s_bEvery')), radius: num(v('s_bRadius')), points: num(v('s_bPoints')) }), seed: null } } }),
+    ${field('s_bPoints', 'Body za chycení', B.points ?? 20, '', 'number')}
+    ${field('s_bItem', 'Šance na předmět (%)', B.itemChance ?? 50, 'jak často z chyceného majáku padne předmět; stejný klíč = stejné výsledky', 'number')}`; },
+  collect: () => ({ lab: { beacon: { ...clean({ areaRadius: num(v('s_bArea')), count: num(v('s_bCount')), at: parseAt(v('s_bAt')), every: num(v('s_bEvery')), radius: num(v('s_bRadius')), points: num(v('s_bPoints')), itemChance: num(v('s_bItem')) }), seed: null } } }),
 });
 
 const codeCard = (c = {}) => `<div class="row-card" data-code data-hash="${esc(c.hash)}">

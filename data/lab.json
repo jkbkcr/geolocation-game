@@ -27,7 +27,8 @@
     "spots": [],
     "at": 0,
     "every": 6,
-    "areaRadius": 600
+    "areaRadius": 600,
+    "itemChance": 50
   },
   "codes": [
     {
@@ -518,6 +519,6 @@
       }
     ]
   },
-  "defaultsVersion": 40,
+  "defaultsVersion": 41,
   "backpack": 5
 }

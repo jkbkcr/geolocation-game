@@ -362,7 +362,9 @@ function tickTo(state, game, t) {
   }
   let out = { ...state, lab: { ...lab, lastTick: t, zoneMs, beaconPeriod, beaconHits } };
   if (caught) out = addPoints(out, 'beacon', game.lab.beacon.points ?? 20, 'Chycený maják', t);
-  if (caught) out = giveRandom(out, game, 'base', `beaconItem:${beaconPeriod}`, t, 'maják'); // inventory
+  // Item from the beacon: beacon.itemChance % (default 50). Its own random
+  // number per beacon, so it never shifts beacon places, zones or items.
+  if (caught && gameRng(state, game, `beaconDrop:${beaconPeriod}`)() * 100 < (game.lab.beacon.itemChance ?? 50)) out = giveRandom(out, game, 'base', `beaconItem:${beaconPeriod}`, t, 'maják'); // inventory
   return tickMech(out, game, t, dt); // outage, contamination
 }
 

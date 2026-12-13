@@ -76,7 +76,7 @@ const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().rep
 
 registerSection({
   id: 'inventory', title: 'Inventář, předměty a kovárna',
-  html: ({ L, field, game }) => `<p class="small">Kód k získání předmětu je jeho název (diakritika nevadí: MEČ = MEC). Předměty z kovárny kódem získat nejde. Základní předmět padá za chycený maják, díl za opravenou poruchu (náhodně podle klíče, přednostně ten, který tým ještě nemá).</p>
+  html: ({ L, field, game }) => `<p class="small">Kód k získání předmětu je jeho název (diakritika nevadí: MEČ = MEC). Předměty z kovárny kódem získat nejde. Základní předmět padá za chycený maják (se šancí nastavenou u Majáku), díl za opravenou poruchu (náhodně podle klíče, přednostně ten, který tým ještě nemá).</p>
     <div id="s_items">${(L.items ?? []).map((it) => itemCard(it)).join('')}</div><button type="button" data-add="s_items">+ Přidat předmět</button>
     <h4>Kovárna</h4>
     ${field('s_fSec', 'Kování trvá (s)', L.forge?.craftSec ?? 20, 'tým musí zůstat v kovárně', 'number')}
