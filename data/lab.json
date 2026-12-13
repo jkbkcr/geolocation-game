@@ -4,23 +4,6 @@
     "perZoneMinute": 2,
     "perClue": 10
   },
-  "dark": {
-    "at": 5,
-    "every": 12,
-    "duration": 8,
-    "zones": [
-      "zamek",
-      "reka",
-      "cervena-brana",
-      "trhova-ulice",
-      "zahrada",
-      "masne-kramy",
-      "parkan",
-      "sv-vojtech",
-      "namesti"
-    ],
-    "order": "random"
-  },
   "beacon": {
     "radius": 30,
     "points": 12,
@@ -255,9 +238,9 @@
       "name": "Svítilna",
       "icon": "🔦",
       "kind": "crafted",
-      "text": "Zhasnuté zóny ti dál dávají body a jejich indicie jdou prozkoumat. Baterie vydrží 20 min.",
-      "darkWorks": true,
-      "battery": 20
+      "text": "Hledací kruhy indicií vidíš i přes mlhu na celé mapě. Baterie vydrží 20 min.",
+      "battery": 20,
+      "hintsInFog": true
     },
     {
       "id": "tools",
@@ -458,30 +441,30 @@
         "needs": [
           "filter",
           "rag"
-        ]
+        ],
+        "start": true
       },
       {
         "makes": "flashlight",
         "needs": [
           "battery",
           "bulb"
-        ]
+        ],
+        "start": true
       },
       {
         "makes": "tools",
         "needs": [
           "wire",
           "rope"
-        ],
-        "clue": "za-kostelem"
+        ]
       },
       {
         "makes": "sharpsword",
         "needs": [
           "sword",
           "whetstone"
-        ],
-        "clue": "proud"
+        ]
       },
       {
         "makes": "detector",
@@ -489,8 +472,7 @@
           "compass",
           "battery",
           "wire"
-        ],
-        "clue": "matejku"
+        ]
       },
       {
         "makes": "radio",
@@ -498,27 +480,59 @@
           "wire",
           "battery",
           "bulb"
-        ],
-        "clue": "pekarna"
+        ]
       },
       {
         "makes": "roller",
         "needs": [
           "brush",
           "rope"
-        ],
-        "clue": "pivovar"
+        ]
       },
       {
         "makes": "suit",
         "needs": [
           "mask",
           "rag"
-        ],
-        "clue": "fara"
+        ]
       }
     ]
   },
-  "defaultsVersion": 41,
-  "backpack": 5
+  "defaultsVersion": 42,
+  "backpack": 5,
+  "zoneTypes": {
+    "_note": "4 zones get a type from the game seed at the start (no rotation). minCells = at least this many 8x8 m squares.",
+    "libraryCooldownMin": 5,
+    "tradeGive": 2,
+    "zones": [],
+    "types": [
+      {
+        "id": "library",
+        "name": "Knihovna",
+        "icon": "📚",
+        "text": "Jednou za návštěvu se nauč nový recept. Po odchodu musíš 5 min počkat na další.",
+        "minCells": 10
+      },
+      {
+        "id": "power",
+        "name": "Rozvodna",
+        "icon": "⚡",
+        "text": "Odtud opravíš poruchu na dálku, ať je kdekoli.",
+        "minCells": 10
+      },
+      {
+        "id": "market",
+        "name": "Tržiště",
+        "icon": "🏪",
+        "text": "Vyměň 2 základní předměty za 1 základní, který si vybereš."
+      },
+      {
+        "id": "chapel",
+        "name": "Kaple",
+        "icon": "🕯",
+        "text": "Nabije baterie. Nikdy tu není zamoření ani porucha.",
+        "safe": true
+      }
+    ]
+  }
 }

@@ -59,7 +59,7 @@ registerSection({
 }, { after: 'journal' });
 
 const escS = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const FX = [['compass', 'šipka k majáku'], ['detector', 'ukáže příští maják'], ['noContamination', 'chrání před zamořením'], ['darkWorks', 'funguje ve tmě'], ['tools', 'rychlejší oprava poruchy']];
+const FX = [['compass', 'šipka k majáku'], ['detector', 'ukáže příští maják'], ['noContamination', 'chrání před zamořením'], ['hintsInFog', 'indicie vidět přes mlhu'], ['tools', 'rychlejší oprava poruchy']];
 const itemCard = (it = {}) => `<div class="row-card" data-item data-id="${escS(it.id)}">
     <div class="row"><input data-k="icon" placeholder="Ikona" value="${escS(it.icon)}" style="max-width:4.5em"><input data-k="name" placeholder="Název = kód (např. Meč)" value="${escS(it.name)}"></div>
     <select data-k="kind">${[['base', 'Základní (maják, kód)'], ['part', 'Díl (oprava poruchy, kód)'], ['crafted', 'Z kovárny (bez kódu)']].map(([k, l]) => `<option value="${k}" ${(it.kind ?? 'base') === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
@@ -67,10 +67,10 @@ const itemCard = (it = {}) => `<div class="row-card" data-item data-id="${escS(i
     <div class="zones">${FX.map(([k, l]) => `<label class="cb"><input type="checkbox" data-fx="${k}" ${(k === 'tools' ? it.outageFix : it[k]) ? 'checked' : ''}> ${l}</label>`).join('')}</div>
     <input data-k="text" placeholder="Popis" value="${escS(it.text)}">
     <button type="button" class="rm">Odebrat předmět</button></div>`;
-const recipeCard = (r = {}, items = [], points = []) => `<div class="row-card" data-recipe>
+const recipeCard = (r = {}, items = []) => `<div class="row-card" data-recipe>
     <label class="f"><span>Vykove se</span><select data-k="makes">${items.map((it) => `<option value="${escS(it.id)}" ${r.makes === it.id ? 'selected' : ''}>${escS(it.icon ?? '')} ${escS(it.name)}</option>`).join('')}</select></label>
     <input data-k="needs" placeholder="Přísady: názvy oddělené čárkou (např. Filtr, Hadr)" value="${escS((r.needs ?? []).map((id) => items.find((x) => x.id === id)?.name ?? id).join(', '))}">
-    <label class="f"><span>Recept odhalí</span><select data-k="clue"><option value="">známý od začátku</option>${points.map((p) => `<option value="${escS(p.id)}" ${r.clue === p.id ? 'selected' : ''}>indicie ${escS(p.title)}</option>`).join('')}</select></label>
+    <label class="cb"><input type="checkbox" data-start ${r.start ? 'checked' : ''}> Známý od začátku (jinak se naučí v Knihovně)</label>
     <button type="button" class="rm">Odebrat recept</button></div>`;
 const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
@@ -80,9 +80,9 @@ registerSection({
     <div id="s_items">${(L.items ?? []).map((it) => itemCard(it)).join('')}</div><button type="button" data-add="s_items">+ Přidat předmět</button>
     <h4>Kovárna</h4>
     ${field('s_fSec', 'Kování trvá (s)', L.forge?.craftSec ?? 20, 'tým musí zůstat v kovárně', 'number')}
-    <div id="s_recipes">${(L.forge?.recipes ?? []).map((r) => recipeCard(r, L.items ?? [], game.points.filter((p) => !p.unlock))).join('')}</div><button type="button" data-add="s_recipes">+ Přidat recept</button>
+    <div id="s_recipes">${(L.forge?.recipes ?? []).map((r) => recipeCard(r, L.items ?? [])).join('')}</div><button type="button" data-add="s_recipes">+ Přidat recept</button>
     <p class="small">Nový předmět se v nabídce receptů objeví po uložení.</p>`,
-  add: { s_items: () => itemCard({}), s_recipes: () => recipeCard({}, [], []) },
+  add: { s_items: () => itemCard({}), s_recipes: () => recipeCard({}, []) },
   collect: ({ clean, num, L }) => {
     const items = [...document.querySelectorAll('#labset [data-item]')].map((r) => {
       const x = Object.fromEntries([...r.querySelectorAll('[data-k]')].map((el) => [el.dataset.k, el.value.trim()]));
@@ -90,10 +90,10 @@ registerSection({
       const fx = Object.fromEntries([...r.querySelectorAll('[data-fx]')].map((c) => [c.dataset.fx, c.checked]));
       // Keep effects the form doesn't show (Lucerna, Boty, baterie…) from the saved item
       const old = { ...((L.items ?? []).find((o) => o.id === r.dataset.id) ?? {}) };
-      for (const k of ['icon', 'name', 'kind', 'zoneRate', 'text', 'codes', 'compass', 'detector', 'noContamination', 'darkWorks', 'outageFix', 'outageExtraMin']) delete old[k];
+      for (const k of ['icon', 'name', 'kind', 'zoneRate', 'text', 'codes', 'compass', 'detector', 'noContamination', 'darkWorks', 'hintsInFog', 'outageFix', 'outageExtraMin']) delete old[k];
       const it = { ...old, ...clean({ id: r.dataset.id || slug(x.name), icon: x.icon, name: x.name, kind: x.kind, zoneRate: num(x.zoneRate ?? ''), text: x.text }) };
       if (x.kind !== 'crafted') it.codes = [hashCode(x.name)];
-      for (const k of ['compass', 'detector', 'noContamination', 'darkWorks']) if (fx[k]) it[k] = true;
+      for (const k of ['compass', 'detector', 'noContamination', 'hintsInFog']) if (fx[k]) it[k] = true;
       if (fx.tools) { it.outageFix = 0.5; it.outageExtraMin = 2; }
       return it;
     }).filter(Boolean);
@@ -101,8 +101,8 @@ registerSection({
     const recipes = [...document.querySelectorAll('#labset [data-recipe]')].map((r) => {
       const makes = r.querySelector('[data-k="makes"]').value;
       const needs = r.querySelector('[data-k="needs"]').value.split(',').map((n) => n.trim()).filter(Boolean).map(byName).filter(Boolean);
-      const clue = r.querySelector('[data-k="clue"]')?.value;
-      return makes && needs.length ? { makes, needs, ...(clue ? { clue } : {}) } : null;
+      const start = !!r.querySelector('[data-start]')?.checked;
+      return makes && needs.length ? { makes, needs, ...(start ? { start } : {}) } : null;
     }).filter(Boolean);
     return { lab: { items, forge: { ...(L.forge ?? {}), shape: undefined, craftSec: num($('s_fSec').value) ?? 20, recipes } } };
   },

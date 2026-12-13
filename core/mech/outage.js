@@ -8,6 +8,7 @@
 // same seed get the same faults at the same time.
 import { occurrence, gameRng, addPoints, occurrenceStartGameMs, darkZonesIn, atGameMs, gameSeed } from '../lab.js';
 import { contaminatedNow } from './contamination.js';
+import { insideType, safeZones } from './zonetypes.js';
 import { effect, giveRandom } from './inventory.js';
 import { pickZones, zoneName } from './pick.js';
 
@@ -24,11 +25,11 @@ const memo = new WeakMap();
 export function outageZone(state, game, k) {
   const c = cfg(game), m = memo.get(game) ?? new Map(); memo.set(game, m);
   const E = state.lab?.enabled ?? {};
-  const key = `${gameSeed(state, game)}|${!!E.dark}|${!!E.contamination}|${k}`;
+  const key = `${gameSeed(state, game)}|${!!E.dark}|${!!E.contamination}|${!!E.zonetypes}|${k}`;
   if (!m.has(key)) {
     const g0 = occurrenceStartGameMs({ at: c.at ?? 3, every: c.every }, state, game, k);
     const g1 = g0 + (c.deadline ?? 5) * 60000;
-    const avoid = new Set(darkZonesIn(state, game, g0, g1));
+    const avoid = new Set([...darkZonesIn(state, game, g0, g1), ...safeZones(state, game)]); // + Kaple
     if (E.contamination) {
       for (let g = g0; g <= g1; g += 60000) {
         const [s, now] = atGameMs(state, g);
@@ -67,7 +68,8 @@ export function tickOutage(state, game, t, dt) {
   const fixMs = { ...out.fixMs }, result = { ...out.result }, fixedAt = { ...out.fixedAt };
   let s = state;
   if (o.active && !result[o.k]) {
-    if (s.zones[o.zone]?.inside) fixMs[o.k] = (fixMs[o.k] ?? 0) + dt;
+    // In the zone itself, or from the Rozvodna (zone types)
+    if (s.zones[o.zone]?.inside || insideType(s, game, 'power')) fixMs[o.k] = (fixMs[o.k] ?? 0) + dt;
     if ((fixMs[o.k] ?? 0) >= fixMsNeeded(c, s, game)) {
       result[o.k] = 'fixed'; fixedAt[o.k] = t;
       // logged even with 0 points, so it shows in the Přehled history

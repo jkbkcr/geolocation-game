@@ -7,6 +7,7 @@
 import { occurrence, gameRng, occurrenceStartGameMs, darkZonesIn, gameSeed } from '../lab.js';
 import { pickZones, zoneName } from './pick.js';
 import { effect } from './inventory.js';
+import { safeZones } from './zonetypes.js';
 
 const cfg = (game) => game.lab?.contamination;
 const spec = (c) => ({ at: c.at ?? 8, every: c.every, duration: c.duration ?? 8 });
@@ -25,10 +26,10 @@ export function contaminatedNow(state, game, now) {
 const memo = new WeakMap();
 export function contaminationZones(state, game, k) {
   const c = cfg(game), m = memo.get(game) ?? new Map(); memo.set(game, m);
-  const key = `${gameSeed(state, game)}|${!!state.lab?.enabled?.dark}|${k}`;
+  const key = `${gameSeed(state, game)}|${!!state.lab?.enabled?.dark}|${!!state.lab?.enabled?.zonetypes}|${k}`;
   if (!m.has(key)) {
     const g0 = occurrenceStartGameMs(spec(c), state, game, k);
-    const avoid = darkZonesIn(state, game, g0, g0 + (c.duration ?? 8) * 60000);
+    const avoid = [...darkZonesIn(state, game, g0, g0 + (c.duration ?? 8) * 60000), ...safeZones(state, game)]; // + Kaple
     m.set(key, pickZones(game, c.zones, c.count ?? 1, gameRng(state, game, `contamination:${k}`), avoid));
   }
   return m.get(key);

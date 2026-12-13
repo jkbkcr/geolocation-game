@@ -1,0 +1,105 @@
+// Typy zón (zone types): at the start some zones get a type from the game
+// seed (same key = same layout on every phone, no rotation during the game).
+// The forge stays its own fixed polygon (inventory.js).
+//
+// lab.json "zoneTypes": { "types": [{ id, name, icon, text, minCells?, safe? }],
+//                         "zones": [] (which zones may get a type; empty = all),
+//                         "libraryCooldownMin": 5, "tradeGive": 2 }
+//   library   Knihovna: once per visit learn one recipe you don't know yet;
+//             after you leave, the next one only after libraryCooldownMin.
+//   power     Rozvodna: standing here repairs the current outage from afar.
+//   market    Tržiště: swap `tradeGive` base items for one base item you pick.
+//   chapel    Kaple: recharges batteries; never contaminated, no outage.
+// minCells: only zones with at least this many paint cells (8×8 m) get it.
+import { gameRng, gameSeed, addPoints } from '../lab.js';
+import { itemDef, giveItem, recipeKnownIdx } from './inventory.js';
+
+const cfg = (game) => game.lab?.zoneTypes;
+const on = (state) => !!state.lab?.enabled?.zonetypes;
+
+// zone id -> type (memoised per seed)
+const memo = new WeakMap();
+export function zoneTypeMap(state, game) {
+  const c = cfg(game);
+  if (!c?.types?.length || !on(state)) return {};
+  const m = memo.get(game) ?? new Map(); memo.set(game, m);
+  const key = gameSeed(state, game);
+  if (!m.has(key)) {
+    const rnd = gameRng(state, game, 'zoneTypes');
+    const size = (id) => game.lab?.paintCells?.[id]?.length ?? 99;
+    let pool = (c.zones?.length ? c.zones : game.zones.map((z) => z.id)).filter((id) => game.zones.some((z) => z.id === id));
+    const out = {};
+    // Types with a size limit first, so they still find a big enough zone
+    for (const t of [...c.types].sort((a, b) => (b.minCells ?? 0) - (a.minCells ?? 0))) {
+      const fit = pool.filter((id) => size(id) >= (t.minCells ?? 0));
+      const from = fit.length ? fit : pool;
+      if (!from.length) break;
+      const id = from[Math.floor(rnd() * from.length)];
+      out[id] = t; pool = pool.filter((x) => x !== id);
+    }
+    m.set(key, out);
+  }
+  return m.get(key);
+}
+export const zoneOfType = (state, game, typeId) => Object.entries(zoneTypeMap(state, game)).filter(([, t]) => t.id === typeId).map(([z]) => z);
+export const insideType = (state, game, typeId) => zoneOfType(state, game, typeId).some((z) => state.zones?.[z]?.inside);
+// Zones events should avoid (Kaple is safe)
+export const safeZones = (state, game) => Object.entries(zoneTypeMap(state, game)).filter(([, t]) => t.safe).map(([z]) => z);
+
+// --- Knihovna ------------------------------------------------------------
+// state.lab.library = { inside, learned (this visit), readyAt }
+export function libraryFence(state, game, t) {
+  if (!on(state)) return state;
+  const L = state.lab.library ?? {};
+  const inside = insideType(state, game, 'library');
+  if (inside === !!L.inside) return state;
+  const cd = (cfg(game).libraryCooldownMin ?? 5) * 60000;
+  // Leaving after learning starts the cooldown
+  const next = inside ? { ...L, inside, learned: false } : { ...L, inside, readyAt: L.learned ? t + cd : L.readyAt };
+  return { ...state, lab: { ...state.lab, library: next } };
+}
+export function canLearn(state, game, t) {
+  const L = state.lab?.library ?? {};
+  return on(state) && !!L.inside && !L.learned && (L.readyAt ?? 0) <= t;
+}
+export function reduceLearn(state, game, { recipe, t }) {
+  const r = game.lab?.forge?.recipes?.[recipe];
+  if (!r || !canLearn(state, game, t) || recipeKnownIdx(state, game, recipe)) return state;
+  const s = { ...state, lab: { ...state.lab, known: [...(state.lab.known ?? []), recipe], library: { ...state.lab.library, learned: true } } };
+  const d = itemDef(game, r.makes);
+  return addPoints(s, 'item', 0, `📚 Nový recept: ${d?.icon ?? ''} ${d?.name ?? r.makes}`, t);
+}
+
+// --- Tržiště -------------------------------------------------------------
+// Give `tradeGive` base items (indexes into state.lab.items), get one base item.
+export function reduceTrade(state, game, { give = [], get, t }) {
+  const n = cfg(game)?.tradeGive ?? 2;
+  const items = state.lab.items ?? [];
+  const base = (id) => (itemDef(game, id)?.kind ?? 'base') === 'base' && !!itemDef(game, id);
+  const idx = [...new Set(give)];
+  if (!on(state) || !insideType(state, game, 'market') || idx.length !== n || !base(get)) return state;
+  if (!idx.every((i) => items[i] && base(items[i].id))) return state;
+  const s = { ...state, lab: { ...state.lab, items: items.filter((_, i) => !idx.includes(i)) } };
+  return giveItem(s, game, get, t, 'tržiště');
+}
+
+// --- Kaple ---------------------------------------------------------------
+// Lab tick: batteries of items you carry are full again while you're inside.
+export function tickChapel(state, game) {
+  if (!on(state) || !insideType(state, game, 'chapel')) return state;
+  const items = state.lab.items ?? [];
+  if (!items.some((x) => itemDef(game, x.id)?.battery && x.charge < itemDef(game, x.id).battery * 60000)) return state;
+  return { ...state, lab: { ...state.lab, items: items.map((x) => { const d = itemDef(game, x.id); return d?.battery ? { ...x, charge: d.battery * 60000 } : x; }) } };
+}
+
+export function zoneTypesView(state, game, now) {
+  const map = zoneTypeMap(state, game);
+  const L = state.lab?.library ?? {};
+  const here = Object.entries(map).filter(([z]) => state.zones?.[z]?.inside).map(([z, t]) => ({ zone: z, ...t }));
+  return {
+    byZone: Object.fromEntries(Object.entries(map).map(([z, t]) => [z, { id: t.id, name: t.name, icon: t.icon, text: t.text }])),
+    here,
+    library: { inside: !!L.inside, learned: !!L.learned, readyInMs: Math.max(0, (L.readyAt ?? 0) - now), canLearn: canLearn(state, game, now) },
+    market: insideType(state, game, 'market') ? { give: cfg(game).tradeGive ?? 2 } : null,
+  };
+}

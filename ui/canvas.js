@@ -102,7 +102,7 @@ export class MapView {
     if (!this.state) return;
     this.drawHints();
     this.drawBeacon();
-    if (this.view?.lab?.enabled.fog) this.drawFog();
+    if (this.view?.lab?.enabled.fog) { this.drawFog(); if (this.view.lab.mech?.hintsInFog) this.drawHints(); } // Svítilna
     this.drawTrail();
     this.drawFound();
     this.drawEndPlace();
@@ -204,7 +204,9 @@ export class MapView {
     const top = z.shape.type === 'circle' ? c.y + z.shape.radius : Math.max(...z.shape.points.map((p) => p.y));
     const [x] = this.toScreen(c), [, y] = this.toScreen({ x: 0, y: top });
     ctx.fillStyle = active ? '#d0d0d0' : '#9a9a9a'; ctx.font = (active ? 'bold ' : '') + '13px system-ui'; ctx.textAlign = 'center';
-    ctx.fillText(z.name, x, y + 16);
+    // Zone type (lab): icon + type in front, the place name stays
+    const T = this.view?.lab?.mech?.zoneTypes?.byZone?.[z.id];
+    ctx.fillText(T ? `${T.icon} ${T.name} · ${z.name}` : z.name, x, y + 16);
   }
 
   // Lab: contaminated zones (yellow-green hatching ☢) and the zone with an

@@ -47,3 +47,13 @@ body.contaminated::after { content: ''; position: fixed; inset: 0; pointer-event
 #inventory .item button.drop { color: var(--dim); }
 #inventory .recipe.unknown { color: #666; font-style: italic; }
 .recipeNote { color: #f0b060; margin: 6px 0 0; }
+#inventory #libWrap h3, #inventory #marketWrap h3 { color: #9ac0f0; }
+#inventory .cb { display: flex; gap: 8px; align-items: center; padding: 4px 0; font-size: 14px; }
+#inventory .cb input { width: 18px; height: 18px; }
+#inventory .f { display: flex; gap: 8px; align-items: center; margin: 6px 0; font-size: 14px; }
+#inventory select { flex: 1; background: #0a0a0a; color: var(--fg); border: 1px solid #2a2a2a; border-radius: 8px; padding: 8px; font: inherit; }
+#inventory #libWrap h3, #inventory #marketWrap h3 { color: #9ac0f0; }
+#inventory .cb { display: flex; gap: 8px; align-items: center; padding: 4px 0; font-size: 14px; }
+#inventory .cb input { width: 18px; height: 18px; }
+#inventory .f { display: flex; gap: 8px; align-items: center; margin: 6px 0; font-size: 14px; }
+#inventory select { flex: 1; background: #0a0a0a; color: var(--fg); border: 1px solid #2a2a2a; border-radius: 8px; padding: 8px; font: inherit; }

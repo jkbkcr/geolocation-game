@@ -5,13 +5,14 @@ import { tickContamination, contaminationView, contaminationPoints, isContaminat
 import { journalEntries, reduceNote } from './journal.js';
 import { attachPlaces, isPointHidden } from './places.js';
 import { attachPaint, paintAt, paintScore, paintView } from './paint.js';
-import { itemForCode, reduceItemCode, zoneRate, inventoryView, attachForge, forgeFence, reduceCraft, tickForge, giveRandom, effect, tickBattery, reduceRecharge, reduceDrop, recipeText } from './inventory.js';
+import { itemForCode, reduceItemCode, zoneRate, inventoryView, attachForge, forgeFence, reduceCraft, tickForge, giveRandom, effect, tickBattery, reduceRecharge, reduceDrop } from './inventory.js';
+import { libraryFence, reduceLearn, reduceTrade, tickChapel, zoneTypesView } from './zonetypes.js';
 import { outageZone } from './outage.js';
 import { contaminationZones } from './contamination.js';
 import { attachBoundary, boundaryFence, boundaryView, insideBoundary } from './boundary.js';
 import { zoneEarns, isPlaying } from '../lab.js';
 
-export { isContaminated, isPointHidden, itemForCode, reduceItemCode, giveRandom, effect, insideBoundary, recipeText };
+export { isContaminated, isPointHidden, itemForCode, reduceItemCode, giveRandom, effect, insideBoundary };
 
 // Called once from loadLab: precompute shapes for the mechanics here.
 export function attachMech(game, data) {
@@ -20,7 +21,7 @@ export function attachMech(game, data) {
 export function attachMechAfter(game) {
   attachPaint(game); attachForge(game); attachBoundary(game);
 }
-export const MECH_ACTIONS = ['lab:note', 'lab:noteDelete', 'lab:craft', 'lab:recharge', 'lab:drop'];
+export const MECH_ACTIONS = ['lab:note', 'lab:noteDelete', 'lab:craft', 'lab:recharge', 'lab:drop', 'lab:learn', 'lab:trade'];
 export const initialMech = () => ({ outage: initialOutage(), contamMs: {}, notes: [], painted: {}, items: [], got: {}, zoneBonusMs: {}, inForge: false, crafting: null, outside: false, outsideCount: 0 });
 
 const on = (state, m) => !!state.lab?.enabled?.[m];
@@ -29,6 +30,8 @@ export function reduceMech(state, action, game) {
   if (action.type === 'lab:craft') return reduceCraft(state, game, action);
   if (action.type === 'lab:recharge') return reduceRecharge(state, game, action);
   if (action.type === 'lab:drop') return reduceDrop(state, game, action);
+  if (action.type === 'lab:learn') return reduceLearn(state, game, action);
+  if (action.type === 'lab:trade') return reduceTrade(state, game, action);
   return reduceNote(state, action);
 }
 
@@ -37,7 +40,7 @@ export function tickMech(state, game, t, dt) {
   let s = state;
   if (on(s, 'outage')) s = tickOutage(s, game, t, dt);
   if (on(s, 'contamination')) s = tickContamination(s, game, t, dt);
-  if (on(s, 'inventory')) s = tickBattery(tickForge(s, game, t, dt), game, dt);
+  if (on(s, 'inventory')) s = tickChapel(tickBattery(tickForge(s, game, t, dt), game, dt), game); // Kaple recharges
   // Items (e.g. the sword): zones pay faster; Ochranný oblek: contaminated
   // zones pay more. The extra is kept apart so the overview shows it as its own line.
   if (!on(s, 'score')) return s;
@@ -57,6 +60,7 @@ export function onPositionMech(state, game) {
   if (!game.lab || !state.lab || !state.position) return state;
   let s = state;
   if (on(s, 'inventory')) s = forgeFence(s, game);
+  s = libraryFence(s, game, s.position.t); // Knihovna: visits and cooldown
   if (!isPlaying(s, game, s.position.t)) return s;
   if (on(s, 'boundary')) s = boundaryFence(s, game);
   if (on(s, 'paint') && !(on(s, 'boundary') && s.lab.outside)) s = paintAt(s, game, s.position, s.position.accuracy ?? 0);
@@ -106,6 +110,19 @@ export function mechAlerts(m) {
   const F2 = m?.forecast;
   if (F2 && O?.next && !O.active && O.next.inMs <= F2 * 60000) out.push({ kind: 'info', text: `📻 Za ${mmss(O.next.inMs)} vypukne porucha v zóně ${O.next.zoneName}` });
   if (F2 && C?.next && !C.zones.length && C.next.inMs <= F2 * 60000) out.push({ kind: 'info', text: `📻 Za ${mmss(C.next.inMs)} bude zamořeno: ${C.next.names.join(', ')}` });
+  // Zone types: what you can do where you stand
+  const Z = m?.zoneTypes;
+  for (const h of Z?.here ?? []) {
+    if (h.id === 'library') {
+      const L = Z.library;
+      out.push({ kind: 'info', text: L.canLearn ? '📚 Jsi v Knihovně – otevři Inventář a nauč se jeden recept'
+        : L.learned ? '📚 Recept naučen. Další můžeš až za chvíli po odchodu z Knihovny.'
+        : `📚 Knihovna: další recept se můžeš naučit za ${mmss(L.readyInMs)}` });
+    } else if (h.id === 'market') out.push({ kind: 'info', text: `🏪 Tržiště – v Inventáři vyměníš ${Z.market?.give ?? 2} základní předměty za 1` });
+    else if (h.id === 'power') out.push({ kind: 'info', text: O?.active ? '⚡ Rozvodna – odtud opravuješ poruchu na dálku' : '⚡ Rozvodna – až vypukne porucha, opravíš ji i odsud' });
+    else if (h.id === 'chapel') out.push({ kind: 'info', text: '🕯 Kaple – baterie se nabíjejí, tady jsi v bezpečí' });
+  }
+  if (Z && !Z.library.inside && Z.library.readyInMs > 0) out.push({ kind: 'info', text: `📚 Další recept v Knihovně za ${mmss(Z.library.readyInMs)}` });
   for (const it of m?.inventory?.items ?? []) if (it.battery && !it.works) out.push({ kind: 'warn', text: `🔋 ${it.name}: vybitá baterie – vyměň ji v Inventáři` });
   return out;
 }
@@ -121,6 +138,8 @@ export function mechView(state, game, now) {
     outage: O,
     contamination: C,
     forecast: effect(state, game, 'forecast'),
+    hintsInFog: !!effect(state, game, 'hintsInFog'), // Svítilna
+    zoneTypes: on(state, 'zonetypes') ? zoneTypesView(state, game, now) : null,
     journal: on(state, 'journal') ? journalEntries(state, game, now) : null,
     paint: on(state, 'paint') ? paintView(state, game) : null,
     inventory: on(state, 'inventory') ? inventoryView(state, game, now) : null,

@@ -67,23 +67,7 @@ registerSection({
   collect: () => ({ lab: { points: clean({ perZoneMinute: num(v('s_pZone')), perClue: num(v('s_pClue')) }) } }),
 });
 
-registerSection({
-  id: 'dark', title: 'Zhasínání zón',
-  html: ({ L, game }) => {
-    const D = L.dark ?? {};
-    const order = [...(D.zones ?? []), ...game.zones.map((z) => z.id).filter((id) => !(D.zones ?? []).includes(id))];
-    const zones = order.map((id) => game.zones.find((z) => z.id === id)).filter(Boolean)
-      .map((z) => `<label class="cb"><input type="checkbox" data-zone="${z.id}" ${(D.zones ?? []).includes(z.id) ? 'checked' : ''}> ${esc(z.name)}</label>`).join('');
-    return `
-    ${field('s_darkAt', 'První zhasne', D.at, AT)}
-    ${field('s_darkEvery', 'Další zóna zhasne každých (min)', D.every, '', 'number')}
-    ${field('s_darkDur', 'Tma trvá (min)', D.duration, '', 'number')}
-    <p class="small">Zóny zhasínají náhodně podle herního klíče (nikdy dvakrát po sobě stejná).</p>
-    <div class="zones"><span>Které zóny se střídají</span>${zones}</div>`;
-  },
-  collect: () => ({ lab: { dark: clean({ at: parseAt(v('s_darkAt')), every: num(v('s_darkEvery')), duration: num(v('s_darkDur')), order: 'random',
-    zones: [...document.querySelectorAll('[data-zone]')].filter((c) => c.checked).map((c) => c.dataset.zone) }) } }),
-});
+// (Zhasínání zón: settings section removed while the mechanic is off, 2026-12-13)
 
 registerSection({
   id: 'fog', title: 'Mlha',

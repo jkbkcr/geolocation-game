@@ -5,7 +5,9 @@
 import { toLocal, signedDistance } from './geo.js';
 import { MECH_ACTIONS, initialMech, reduceMech, tickMech, mechScore, mechView, mechAlerts, isContaminated, attachMech, attachMechAfter, itemForCode, reduceItemCode, giveRandom, effect, insideBoundary } from './mech/index.js';
 
-export const MECHANICS = ['dark', 'fog', 'score', 'beacon', 'boundary', 'outage', 'contamination', 'journal', 'paint', 'inventory', 'codes', 'messages'];
+// 'dark' (zones going dark) is switched off for now (Jakub, 2026-12-13): the code stays,
+// lab.json has no dark config and the switch isn't offered.
+export const MECHANICS = ['fog', 'score', 'beacon', 'boundary', 'outage', 'contamination', 'zonetypes', 'journal', 'paint', 'inventory', 'codes', 'messages'];
 export const TICK_MAX_MS = 30000; // longer gaps (phone asleep) don't earn zone time
 
 // --- Game clock --------------------------------------------------------
@@ -131,7 +133,7 @@ export function initialLab(enabled = {}) {
     seed: null,        // random seed of this game when lab.json has none (set at start)
     pausedAt: null,
     endedAt: null,
-    enabled: Object.fromEntries(MECHANICS.map((m) => [m, !!enabled[m]])),
+    enabled: Object.fromEntries([...new Set([...MECHANICS, ...Object.keys(enabled)])].map((m) => [m, !!enabled[m]])),
     lastTick: null,
     zoneMs: {},        // zone id -> ms spent inside (only while lit and running)
     beaconPeriod: -1,  // last beacon occurrence checked

@@ -208,7 +208,7 @@ test('review: outage and contamination never pick a busy zone, both still happen
   assert.ok(outs > 0 && contams > 0);
 });
 
-test('new items: backpack limit, battery runs out and recharges, recipes from clues', async () => {
+test('new items: backpack limit, battery runs out and recharges, library, market, chapel', async () => {
   const { readFileSync } = await import('node:fs');
   const { loadGame } = await import('../core/game.js');
   const { loadLab } = await import('../core/lab.js');
@@ -239,8 +239,37 @@ test('new items: backpack limit, battery runs out and recharges, recipes from cl
   v = view(s, g, 21 * 60000 + 1);
   assert.equal(v.lab.mech.inventory.items.find((x) => x.id === 'flashlight').works, true);
   assert.equal(s.lab.items.filter((x) => x.id === 'battery').length, 0, 'battery used up');
-  // Rádio recipe is unknown until its clue is explored
-  const radio = v.lab.mech.inventory.forge.recipes.find((r) => r.makes?.id === 'radio');
-  assert.equal(radio.known, false);
+  // Zone types on: Rádio is unknown until learnt in the Knihovna
+  s = reduce(s, { type: 'lab:toggle', mechanic: 'zonetypes', on: true, t: 21 * 60000 }, g);
+  v = view(s, g, 21 * 60000 + 2);
+  const iRadio = g.lab.forge.recipes.findIndex((r) => r.makes === 'radio');
+  assert.equal(v.lab.mech.inventory.forge.recipes[iRadio].known, false);
   assert.equal(v.lab.mech.inventory.forge.recipes.find((r) => r.makes?.id === 'mask').known, true);
+  const { zoneOfType } = await import('../core/mech/zonetypes.js');
+  const { signedDistance } = await import('../core/geo.js');
+  const go = (typeId, t) => {
+    const z = g.zones.find((x) => x.id === zoneOfType(s, g, typeId)[0]);
+    const cells = g.lab.paintCells[z.id];
+    const c = cells.find((p) => signedDistance(p, z.shape) < -6) ?? cells[0];
+    const ll2 = toLatLon(g.origin, c.x, c.y);
+    for (let k = 0; k < 3; k++) s = reduce(s, { type: 'position', fix: { ...ll2, accuracy: 5 }, t: t + k }, g);
+  };
+  const T = 22 * 60000;
+  go('library', T);
+  s = reduce(s, { type: 'lab:learn', recipe: iRadio, t: T + 10 }, g);
+  assert.ok(s.lab.known.includes(iRadio), 'learnt');
+  const iTools = g.lab.forge.recipes.findIndex((r) => r.makes === 'tools');
+  s = reduce(s, { type: 'lab:learn', recipe: iTools, t: T + 20 }, g);
+  assert.ok(!s.lab.known.includes(iTools), 'one per visit');
+  go('chapel', T + 30000);
+  assert.ok(s.lab.library.readyAt > T, 'cooldown started on leaving');
+  // Market: 2 base items for 1
+  s = reduce(s, { type: 'lab:code', code: 'Hadr', t: T + 2000 }, g);
+  s = reduce(s, { type: 'lab:code', code: 'Lano', t: T + 2001 }, g);
+  go('market', T + 60000);
+  const n0 = s.lab.items.length;
+  const give = s.lab.items.map((x, i) => [x.id, i]).filter(([id]) => id === 'rag' || id === 'rope').map(([, i]) => i).slice(0, 2);
+  s = reduce(s, { type: 'lab:trade', give, get: 'compass', t: T + 70000 }, g);
+  assert.equal(s.lab.items.length, n0 - 1);
+  assert.ok(s.lab.items.some((x) => x.id === 'compass'));
 });

@@ -21,10 +21,11 @@
 //     battery: 20       works for 20 minutes of game time, then needs a new
 //                       Baterie (lab:recharge uses one up)
 // lab.json "backpack": 5  at most this many items at once (lab:drop frees one)
-// lab.json "forge": { name, polygon, craftSec, recipes: [{ makes, needs: [ids], clue? }] }
+//     hintsInFog: true  clue search circles show through the fog (Svítilna)
+// lab.json "forge": { name, polygon, craftSec, recipes: [{ makes, needs: [ids], start? }] }
 //   Standing in the forge you can craft: the ingredients are used up.
-//   A recipe with `clue` (a clue point id) is known only after that clue was
-//   explored; recipes without one are known from the start.
+//   Recipes with start: true are known from the start; the others are learnt
+//   in the Knihovna (zonetypes.js). Without zone types every recipe is known.
 import { signedDistance, toLocal } from '../geo.js';
 import { hashCode, addPoints, gameRng } from '../lab.js';
 
@@ -130,18 +131,11 @@ export function reduceDrop(state, game, { index, t }) {
   return addPoints({ ...state, lab: { ...state.lab, items: items.filter((_, j) => j !== index) } }, 'item', 0, `🗑 Vyhozeno: ${def.icon ?? ''} ${def.name}`.trim(), t);
 }
 
-// Is a recipe known? (its clue explored, or it has none)
-export function recipeKnown(state, game, r, now = Infinity) {
-  if (!r.clue || !game.points.some((p) => p.id === r.clue)) return true;
-  const inv = state.investigations?.[r.clue];
-  return !!inv && (now === Infinity ? state.lab?.lastTick ?? 0 : now) >= inv.revealAt;
-}
-// The recipe a clue reveals, as text (for the clue card and the Deník).
-export function recipeText(game, pointId) {
-  const r = (game.lab?.forge?.recipes ?? []).find((x) => x.clue === pointId);
-  if (!r) return null;
-  const nm = (id) => { const d = itemDef(game, id); return d ? `${d.icon ?? ''} ${d.name}`.trim() : id; };
-  return `Recept: ${nm(r.makes)} = ${r.needs.map(nm).join(' + ')}`;
+// Is recipe i known? (known from the start, learnt in the Knihovna, or zone types are off)
+export function recipeKnownIdx(state, game, i) {
+  const r = game.lab?.forge?.recipes?.[i];
+  if (!r) return false;
+  return !!r.start || !state.lab?.enabled?.zonetypes || !game.lab?.zoneTypes || (state.lab?.known ?? []).includes(i);
 }
 
 const count = (state) => (state.lab?.items ?? []).reduce((m, x) => ({ ...m, [x.id]: (m[x.id] ?? 0) + 1 }), {});
@@ -154,7 +148,7 @@ function canMake(state, r) {
 
 export function reduceCraft(state, game, action) {
   const r = game.lab?.forge?.recipes?.[action.recipe];
-  if (!on(state) || !r || !state.lab.inForge || state.lab.crafting || !canMake(state, r) || !recipeKnown(state, game, r, action.t)) return state;
+  if (!on(state) || !r || !state.lab.inForge || state.lab.crafting || !canMake(state, r) || !recipeKnownIdx(state, game, action.recipe)) return state;
   return { ...state, lab: { ...state.lab, crafting: { r: action.recipe, ms: 0 } } };
 }
 
@@ -190,7 +184,7 @@ export function inventoryView(state, game, now) {
       craftSec: f.craftSec ?? 20,
       crafting: cr && { ...cr, progress: Math.min(1, cr.ms / ((f.craftSec ?? 20) * 1000)), makes: itemDef(game, f.recipes[cr.r]?.makes) },
       recipes: (f.recipes ?? []).map((r, i) => ({ i, makes: itemDef(game, r.makes), needs: r.needs.map((id) => itemDef(game, id)).filter(Boolean), ready: canMake(state, r),
-        known: recipeKnown(state, game, r, now), clue: r.clue && game.points.find((p) => p.id === r.clue)?.title })),
+        known: recipeKnownIdx(state, game, i) })),
     },
   };
 }
