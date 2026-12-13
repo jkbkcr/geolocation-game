@@ -10,7 +10,7 @@
 //   power     Rozvodna: once per game repairs the current outage from afar;
 //             staying powerChargeMin minutes recharges all batteries.
 //   market    Tržiště: swap `tradeGive` base items for one base item you pick;
-//             buy Mouka for one base item, sell Chléb for breadPrice points.
+//             buy Mouka for one base item or part, sell Chléb for breadPrice points.
 //   bakery    Pekárna: bake Mouka into Chléb (bakeSec, stay inside).
 //   chapel    Kaple: just a safe place: never contaminated, no outage.
 // minCells: only zones with at least this many paint cells (8×8 m) get it.
@@ -92,7 +92,7 @@ const FLOUR = 'flour', BREAD = 'bread';
 export function reduceBuy(state, game, { give, t }) {
   const items = state.lab.items ?? [], pay = items[give];
   if (!on(state) || !insideType(state, game, 'market') || !itemDef(game, FLOUR)) return state;
-  if (!pay || (itemDef(game, pay.id)?.kind ?? 'base') !== 'base') return state;
+  if (!pay || !['base', 'part'].includes(itemDef(game, pay.id)?.kind ?? 'base')) return state; // a base item or a part
   const s = { ...state, lab: { ...state.lab, items: items.filter((_, j) => j !== give) } };
   return giveItem(s, game, FLOUR, t, `za ${itemDef(game, pay.id).name}`);
 }

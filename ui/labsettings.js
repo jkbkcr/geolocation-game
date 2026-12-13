@@ -52,11 +52,12 @@ registerSection({
 
 registerSection({
   id: 'points', title: 'Indicie na mapě',
-  html: ({ G }) => `
+  html: ({ G, L }) => `
+    ${field('s_clueItem', 'Šance na předmět z indicie (%)', L.clueItemChance ?? 50, 'po prozkoumání indicie padne náhodný základní předmět', 'number')}
     ${field('s_radius', 'Poloměr odemčení (m)', G.points[0]?.radius, 'jak blízko musí tým být', 'number')}
     ${field('s_delay', 'Zkoumání trvá (s)', G.settings?.revealDelaySec ?? 10, '', 'number')}
     ${field('s_hint', 'Hledací kruh – poloměr (m)', G.settings?.hintRadius ?? 15, 'čárkovaný kruh na mapě', 'number')}`,
-  collect: () => ({ game: clean({ pointRadius: num(v('s_radius')), revealDelaySec: num(v('s_delay')), hintRadius: num(v('s_hint')) }) }),
+  collect: () => ({ game: clean({ pointRadius: num(v('s_radius')), revealDelaySec: num(v('s_delay')), hintRadius: num(v('s_hint')) }), lab: clean({ clueItemChance: num(v('s_clueItem')) }) }),
 });
 
 registerSection({

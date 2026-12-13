@@ -307,3 +307,23 @@ test('market + bakery: buy flour for an item, bake bread, sell it', async () => 
   s = reduce(s, { type: 'lab:sell', t: 134000 }, g);
   assert.equal(view(s, g, 135000).lab.points.total - before, 30);
 });
+
+test('explored clues drop a base item about half the time, once each', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { loadGame } = await import('../core/game.js');
+  const { loadLab } = await import('../core/lab.js');
+  const { initialState, reduce } = await import('../core/state.js');
+  const g = loadGame(JSON.parse(readFileSync(new URL('../data/game.json', import.meta.url))));
+  loadLab(g, { ...JSON.parse(readFileSync(new URL('../data/lab.json', import.meta.url))), backpack: 99 });
+  let drops = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    let s = reduce(initialState(g), { type: 'lab:toggle', mechanic: 'inventory', on: true, t: 0 }, g);
+    s = reduce(s, { type: 'lab:start', t: seed * 1000 }, g);
+    const inv = Object.fromEntries(g.points.filter((p) => !p.unlock).map((p) => [p.id, { startedAt: 0, revealAt: seed * 1000 + 1 }]));
+    s = { ...s, investigations: inv };
+    s = reduce(s, { type: 'tick', t: seed * 1000 + 5000 }, g);
+    s = reduce(s, { type: 'tick', t: seed * 1000 + 10000 }, g);
+    drops += s.lab.items.length;
+  }
+  assert.ok(drops > 40 && drops < 120, `drops ${drops} of 160`);
+});

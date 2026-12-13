@@ -11,7 +11,7 @@
     "at": 0,
     "every": 6,
     "areaRadius": 600,
-    "itemChance": 50
+    "itemChance": 100
   },
   "codes": [
     {
@@ -66,22 +66,13 @@
   "messages": [
     {
       "at": 0.5,
-      "text": "Hra začala. Světla ve městě začínají zhasínat…"
-    },
-    {
-      "at": 2,
-      "text": "Ukázka zprávy s obrázkem: tady se může objevit mapka, fotka nebo šifra.",
-      "image": "data/img/ukazka.svg"
+      "text": "Hra začala. Hodně štěstí!"
     },
     {
       "at": 3,
       "text": "Zpráva od game mastera: posílám posilu!",
       "image": "data/img/sexymartin.jpg",
       "added": 33
-    },
-    {
-      "at": 5,
-      "text": "První zóna zhasla. Za chvíli se zase rozsvítí."
     },
     {
       "at": 10,
@@ -129,7 +120,7 @@
     "brush": 15,
     "perCell": 0.5,
     "bonus": 10,
-    "full": 85,
+    "full": 90,
     "maxAccuracy": 25
   },
   "items": [
@@ -333,7 +324,7 @@
       "name": "Mouka",
       "icon": "🌾",
       "kind": "goods",
-      "text": "Koupíš na Tržišti za 1 základní předmět. V Pekárně z ní upečeš chléb.",
+      "text": "Koupíš na Tržišti za 1 základní předmět nebo díl. V Pekárně z ní upečeš chléb.",
       "codes": [
         "154nvxt"
       ]
@@ -518,7 +509,7 @@
       }
     ]
   },
-  "defaultsVersion": 45,
+  "defaultsVersion": 46,
   "backpack": 5,
   "zoneTypes": {
     "_note": "5 zones get a type from the game seed at the start (no rotation). The forge stays its own fixed polygon.",
@@ -542,7 +533,7 @@
         "id": "market",
         "name": "Tržiště",
         "icon": "🏪",
-        "text": "Vyměň 2 základní předměty za 1 základní. Mouku koupíš za 1 základní předmět, chléb prodáš za 30 b."
+        "text": "Vyměň 2 základní předměty za 1 základní. Mouku koupíš za 1 základní předmět nebo díl, chléb prodáš za 30 b."
       },
       {
         "id": "chapel",
@@ -561,5 +552,6 @@
     "breadPrice": 30,
     "bakeSec": 60,
     "powerChargeMin": 3
-  }
+  },
+  "clueItemChance": 50
 }

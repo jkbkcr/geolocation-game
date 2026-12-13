@@ -367,7 +367,22 @@ function tickTo(state, game, t) {
   // Item from the beacon: beacon.itemChance % (default 50). Its own random
   // number per beacon, so it never shifts beacon places, zones or items.
   if (caught && gameRng(state, game, `beaconDrop:${beaconPeriod}`)() * 100 < (game.lab.beacon.itemChance ?? 50)) out = giveRandom(out, game, 'base', `beaconItem:${beaconPeriod}`, t, 'maják'); // inventory
+  out = clueDrops(out, game, t);
   return tickMech(out, game, t, dt); // outage, contamination
+}
+
+// Explored clue (or place): clueItemChance % (default 50) for a random base
+// item, once per clue. Own seeded roll per clue (doesn't shift other randomness).
+function clueDrops(state, game, t) {
+  if (!on(state, 'inventory')) return state;
+  const done = state.lab.clueDrops ?? [];
+  const fresh = game.points.filter((p) => !done.includes(p.id) && state.investigations?.[p.id] && t >= state.investigations[p.id].revealAt);
+  if (!fresh.length) return state;
+  let s = { ...state, lab: { ...state.lab, clueDrops: [...done, ...fresh.map((p) => p.id)] } };
+  for (const p of fresh) {
+    if (gameRng(state, game, `clueDrop:${p.id}`)() * 100 < (game.lab.clueItemChance ?? 50)) s = giveRandom(s, game, 'base', `clueItem:${p.id}`, t, `indicie ${p.title}`);
+  }
+  return s;
 }
 
 // Does time in this zone earn points now? (Other mechanics add conditions here.)

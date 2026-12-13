@@ -60,3 +60,8 @@ body.contaminated::after { content: ''; position: fixed; inset: 0; pointer-event
 #inventory #partWrap h3, #inventory #bakeWrap h3 { color: #9ac0f0; }
 #inventory #partBox button { display: inline-block; width: auto; margin: 4px 6px 0 0; }
 #inventory #marketBox .row { display: flex; gap: 6px; } #inventory #marketBox .row button { flex: 1; margin-top: 0; }
+#inventory .allItems { list-style: none; padding: 0; margin: 0; }
+#inventory .allItems li { padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+#inventory .allItems .ic { display: inline-block; width: 26px; }
+#inventory .allItems .have { color: #9fe08a; font-size: 12px; }
+#inventory .allItems small { color: var(--dim); }
