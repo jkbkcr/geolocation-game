@@ -1,14 +1,14 @@
 // LES: a forest that wanders over the map (routes.js). From outside you can't
 // see into it and from inside you can't see out. Trolls appear in it at set
 // minutes (forest.spawn) and move with it. Stand next to one with a sharp,
-// strong enough sword for `killSec` seconds: points + a trophy you can sell
+// strong enough sword for `killSec` seconds: a trophy you sell on the Tržiště
 // on the Tržiště; the sword is dull after it (a Brousek sharpens it). Meet one
 // without such a sword and you die: nothing works until you reach the Kaple.
 // Elfí kápě / Lovecká zbroj (effect `hidden`): trolls don't see you.
 //
 // lab.json "forest": { "at": 0, "count": 1, "radius": 100, "speed": 15, "lifeMin": 5, "killRadius": 15,
 //   "spawn": [{ "at": 5, "level": 1 }, …],
-//   "monsters": [{ "level": 1, "id": "troll1", "name": "Troll", "icon": "🧌", "power": 1, "killSec": 5, "points": 10, "loot": "trolltooth" }, …] }
+//   "monsters": [{ "level": 1, "id": "troll1", "name": "Troll", "icon": "🧌", "power": 1, "killSec": 5, "loot": "trolltooth" }, …] }
 // Sword power = strongest item effect `swordPower` (Meč 1, Runový meč 2).
 import { gameRng, gameMs, addPoints } from '../lab.js';
 import { dist } from '../geo.js';
@@ -150,7 +150,7 @@ export function nextMonster(state, game, now) {
 }
 
 // Sword power = strongest `swordPower` among your items; 0 while the sword is
-// dull (after every kill, until you use a Brousek on it).
+// dull (after every kill, until you use a Brousek on it; the Brousek stays).
 const power = (state, game) => (state.lab?.forest?.dull ? 0 : effect(state, game, 'swordPower') ?? 0);
 const inChapel = (state, game) => safeZones(state, game).some((z) => state.zones?.[z]?.inside);
 
@@ -176,7 +176,7 @@ export function tickForest(state, game, t, dt) {
     const ms = (F.fight?.k === near.k ? F.fight.ms : 0) + dt;
     if (ms < (near.type.killSec ?? 5) * 1000) return { ...state, lab: { ...state.lab, forest: { ...F, fight: { k: near.k, ms } } } };
     let s = { ...state, lab: { ...state.lab, forest: { ...F, fight: null, dull: true, killed: [...(F.killed ?? []), near.k] } } };
-    s = addPoints(s, 'forest', near.type.points ?? 10, `⚔ Poražen: ${near.type.icon ?? ''} ${near.type.name}`, t);
+    s = addPoints(s, 'forest', near.type.points ?? 0, `⚔ Poražen: ${near.type.icon ?? ''} ${near.type.name}`, t); // points come from the trophy
     if (near.type.loot && itemDef(game, near.type.loot)) s = giveItem(s, game, near.type.loot, t, near.type.name);
     return s;
   }
@@ -185,11 +185,15 @@ export function tickForest(state, game, t, dt) {
   return addPoints(s, 'forest', 0, `💀 Zabil tě ${near.type.icon ?? ''} ${near.type.name} – dojdi do Kaple`, t);
 }
 
-// Brousek: sharpens the dull sword (uses the Brousek up).
+// Brousek: sharpens the dull sword and stays (Jakub). Works when you carry it,
+// or in the Kaple when it lies in the Kaple's hiding place.
+export function hasWhetstone(state, game) {
+  return (state.lab?.items ?? []).some((x) => x.id === 'whetstone')
+    || (state.lab?.bank?.id === 'whetstone' && inChapel(state, game));
+}
 export function reduceSharpen(state, game, { t }) {
-  const items = state.lab.items ?? [], i = items.findIndex((x) => x.id === 'whetstone');
-  if (!state.lab.forest?.dull || i < 0) return state;
-  const s = { ...state, lab: { ...state.lab, items: items.filter((_, j) => j !== i), forest: { ...state.lab.forest, dull: false } } };
+  if (!state.lab.forest?.dull || !hasWhetstone(state, game)) return state;
+  const s = { ...state, lab: { ...state.lab, forest: { ...state.lab.forest, dull: false } } };
   return addPoints(s, 'item', 0, '🪨 Meč naostřen', t);
 }
 
@@ -215,7 +219,7 @@ export function forestView(state, game, now) {
       progress: F.fight?.k === near.k ? Math.min(1, F.fight.ms / ((near.type.killSec ?? 5) * 1000)) : 0, hidden: !!effect(state, game, 'hidden') },
     next: nextMonster(state, game, now),
     dead: state.lab?.dead != null ? { by: state.lab.deadBy } : null,
-    dull: !!F.dull && hasSword, canSharpen: !!F.dull && (state.lab?.items ?? []).some((x) => x.id === 'whetstone'),
+    dull: !!F.dull && hasSword, canSharpen: !!F.dull && hasWhetstone(state, game),
     killed: (F.killed ?? []).length, deaths: F.deaths ?? 0,
   };
 }

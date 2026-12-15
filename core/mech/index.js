@@ -130,7 +130,7 @@ export function mechAlerts(m) {
     ? { kind: 'warn', text: `⚔ Bojuješ: ${L.near.icon} ${L.near.name} – ${Math.round(L.near.progress * 100)} %, zůstaň u něj` }
     : { kind: 'info', text: `🧝 ${L.near.icon} ${L.near.name} tě nevidí.` });
   else if (L?.inside) out.push({ kind: 'info', text: `🌲 Jsi v Lese – vidíš jen to, co je v něm${L.monsters.length ? ` (${L.monsters.length}× troll)` : ''}` });
-  if (L?.dull && !L?.dead) out.push({ kind: 'warn', text: '🪨 Meč je po boji tupý – naostři ho Brouskem v Inventáři, jinak tě další troll zabije.' });
+  if (L?.dull && !L?.dead) out.push({ kind: 'warn', text: '🪨 Meč je po boji tupý – naostři ho Brouskem, jinak tě další troll zabije.' });
   else if (L?.startsInMs > 0 && (L.startsInMs <= 60000 || (m?.forecast && L.startsInMs <= m.forecast * 60000))) out.push({ kind: 'info', text: `🌲 Za ${mmss(L.startsInMs)} vyroste Les` });
   // Výprava
   const Q = m?.quests;

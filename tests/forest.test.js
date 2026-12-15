@@ -44,7 +44,7 @@ test('forest is there from minute 0 (and before the start as a preview) and move
   assert.equal(view(s, g, 6 * 60000).lab.mech.forest.monsters.length, 0, 'hidden from outside');
 });
 
-test('trolls: levels 1–3 at 5…55 min; Meč kills level 1, then it is dull until a Brousek', () => {
+test('trolls: levels 1–3 at 5…55 min; Meč kills level 1 (trophy only), dull until a Brousek, which stays', () => {
   assert.deepEqual(spawnList(g).map((x) => [x.at, x.type.level]), [[5, 1], [15, 1], [25, 1], [35, 2], [45, 2], [55, 3]]);
   let s = begin();
   s = reduce(s, { type: 'lab:give', id: 'sword', t: 1 }, g);
@@ -52,12 +52,12 @@ test('trolls: levels 1–3 at 5…55 min; Meč kills level 1, then it is dull un
   const t1 = monstersAt(s, g, 6 * 60000)[0];
   s = chase(s, t1.k, 6 * 60000, 10);
   assert.ok(s.lab.forest.killed.includes(t1.k));
-  assert.equal(s.lab.log.filter((e) => e.src === 'forest').at(-1).pts, 10);
+  assert.equal(s.lab.log.filter((e) => e.src === 'forest').at(-1).pts, 0, 'no points for the kill itself');
   assert.ok(s.lab.items.some((x) => x.id === 'trolltooth'));
   assert.equal(s.lab.forest.dull, true, 'dull after the fight');
   s = reduce(s, { type: 'lab:sharpen', t: 7 * 60000 }, g);
   assert.equal(s.lab.forest.dull, false);
-  assert.ok(!s.lab.items.some((x) => x.id === 'whetstone'), 'Brousek used up');
+  assert.ok(s.lab.items.some((x) => x.id === 'whetstone'), 'Brousek stays');
   // the level 2 troll needs the Runový meč: with a Meč you die
   const t2 = monstersAt(s, g, 36 * 60000)[0];
   assert.equal(t2.type.level, 2);
@@ -79,4 +79,17 @@ test('Elfí kápě: trolls do not see you', () => {
   const t1 = monstersAt(k, g, 6 * 60000)[0];
   k = chase(k, t1.k, 6 * 60000, 20);
   assert.equal(k.lab.dead ?? null, null);
+});
+
+test('Brousek hidden in the Kaple sharpens only while you stand in the Kaple', () => {
+  let s = begin();
+  s = reduce(s, { type: 'lab:give', id: 'whetstone', t: 1 }, g);
+  s = { ...s, lab: { ...s.lab, bank: s.lab.items[0], items: [], forest: { ...(s.lab.forest ?? {}), dull: true } } };
+  assert.equal(reduce(s, { type: 'lab:sharpen', t: 2 }, g).lab.forest.dull, true, 'not in the Kaple');
+  const { zoneOfType } = zoneTypesMod;
+  const id = zoneOfType(s, g, 'chapel')[0];
+  const inK = { ...s, zones: { ...s.zones, [id]: { inside: true } } };
+  const r = reduce(inK, { type: 'lab:sharpen', t: 2 }, g);
+  assert.equal(r.lab.forest.dull, false);
+  assert.equal(r.lab.bank.id, 'whetstone', 'stays in the hiding place');
 });

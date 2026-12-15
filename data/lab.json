@@ -119,7 +119,7 @@
       "codes": [
         "kxc2u7"
       ],
-      "text": "Naostří tupý meč (spotřebuje se). Hodí se i do kovárny."
+      "text": "Naostří tupý meč a zůstane ti. Můžeš ho nechat ve skrýši v Kapli a chodit si tam meč brousit. Hodí se i do kovárny."
     },
     {
       "id": "filter",
@@ -248,7 +248,7 @@
       "name": "Trollí zub",
       "icon": "🦷",
       "kind": "goods",
-      "sell": 20,
+      "sell": 30,
       "text": "Trofej z trolla 1. úrovně. Prodáš na Tržišti za 20 b."
     },
     {
@@ -256,7 +256,7 @@
       "name": "Trollí roh",
       "icon": "🦬",
       "kind": "goods",
-      "sell": 40,
+      "sell": 65,
       "text": "Trofej z trolla 2. úrovně. Prodáš na Tržišti za 40 b."
     },
     {
@@ -264,7 +264,7 @@
       "name": "Trollí koruna",
       "icon": "👑",
       "kind": "goods",
-      "sell": 80,
+      "sell": 130,
       "text": "Trofej z trolla 3. úrovně. Prodáš na Tržišti za 80 b."
     }
   ],
@@ -528,7 +528,7 @@
       }
     ]
   },
-  "defaultsVersion": 62,
+  "defaultsVersion": 63,
   "backpack": 5,
   "zoneTypes": {
     "_note": "6 zone types (incl. the Kovárna) placed by the seed at the start, spread over the map (each next one far from the others). No rotation.",
@@ -672,7 +672,7 @@
         "icon": "🧌",
         "power": 1,
         "killSec": 5,
-        "points": 10,
+        "points": 0,
         "loot": "trolltooth"
       },
       {
@@ -682,7 +682,7 @@
         "icon": "🧌",
         "power": 2,
         "killSec": 8,
-        "points": 25,
+        "points": 0,
         "loot": "trollhorn"
       },
       {
@@ -692,7 +692,7 @@
         "icon": "👹",
         "power": 2,
         "killSec": 12,
-        "points": 50,
+        "points": 0,
         "loot": "trollcrown"
       }
     ],

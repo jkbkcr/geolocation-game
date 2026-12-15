@@ -15,7 +15,7 @@ export const MECH_LABELS = {
 export const MECH_HELP = {
   outage: 'V některé zóně vypukne kletba (⚠ červeně na mapě). Dojdi do ní do vypršení času a chvíli v ní zůstaň, tím ji zlomíš. Když to nestihneš, přijdeš o body.',
   zoneclues: 'Každou hru se 9 obyčejných zón vynechá: na mapě nejsou a v jejich bodě může být indicie. Z indicií (místa + vynechané zóny) se pak použije jen 15. Proto hra pokaždé vypadá jinak. Rozložení uvidíš před začátkem a tlačítkem 🎲 si můžeš vylosovat jiné.',
-  forest: 'Od začátku hry se po mapě pomalu toulá Les 🌲. Zvenku do něj nevidíš a zevnitř nevidíš ven. V 5., 15. a 25. minutě se v něm objeví troll 1. úrovně, ve 35. a 45. troll 2. úrovně a v 55. Trollí král (3. úroveň); každý žije 5 minut. Trolla 1. úrovně porazí Meč, silnější jen Runový meč: stůj u něj pár sekund. Dostaneš body a trofej, kterou prodáš na Tržišti. Po každém boji je meč tupý, naostříš ho Brouskem v Inventáři. Když na trolla narazíš bez meče, s tupým nebo se slabým, zabije tě: dokud nedojdeš do Kaple 🕯, nemůžeš nic dělat. Elfí kápě a Lovecká zbroj tě před trolly skryjí.',
+  forest: 'Od začátku hry se po mapě pomalu toulá Les 🌲. Zvenku do něj nevidíš a zevnitř nevidíš ven. V 5., 15. a 25. minutě se v něm objeví troll 1. úrovně, ve 35. a 45. troll 2. úrovně a v 55. Trollí král (3. úroveň); každý žije 5 minut. Trolla 1. úrovně porazí Meč, silnější jen Runový meč: stůj u něj pár sekund. Za samotné zabití body nejsou, dostaneš trofej a ta má cenu až na Tržišti. Po každém boji je meč tupý, naostříš ho Brouskem. Brousek ti zůstane, můžeš ho i nechat ve skrýši v Kapli a chodit si tam meč brousit. Když na trolla narazíš bez meče, s tupým nebo se slabým, zabije tě: dokud nedojdeš do Kaple 🕯, nemůžeš nic dělat. Elfí kápě a Lovecká zbroj tě před trolly skryjí.',
   quests: 'Ve 30. minutě se na mapě objeví místo výpravy 🧭. Máš 4 minuty, abys tam došel. Když to stihneš, ve 40. minutě přijde další a v 50. třetí, každá za víc bodů. Když jednu nestihneš, výpravy končí.',
   events: 'Každá hra má jednu náhodnou událost, kterou vidíš už na začátku (v Přehledu a v pruhu nad mapou, když se blíží): výpadek mapy, zatmění, sucho, lovecký den nebo rozbitý batoh.',
   journal: 'Každá prozkoumaná indicie nebo místo se zapíše do Deníku (tlačítko Deník dole). Můžeš si tam psát i vlastní poznámky.',
@@ -82,6 +82,7 @@ export class MechUI {
     $('inventory').addEventListener('close', () => this.placeZonePanel());
     $('forgeBox').addEventListener('click', (e) => { const b = e.target.closest('[data-recipe]'); if (b) send({ type: 'lab:craft', recipe: Number(b.dataset.recipe) }); });
     this.bindSlots($('invList'));
+    for (const box of [$('invList'), $('zpInv')]) box?.addEventListener('click', (e) => { if (e.target.closest('[data-sharpen]')) send({ type: 'lab:sharpen' }); });
     $('inventory').querySelector('[data-close]').addEventListener('click', () => $('inventory').close());
     // The Indicie button becomes Deník while the journal is on.
     $('cluesBtn').addEventListener('click', (e) => {
@@ -222,7 +223,7 @@ export class MechUI {
         + (S ? `<div class="itemAct"><p><b>${esc(S.icon ?? '')} ${esc(S.name)}</b> – ${esc(S.text ?? '')}</p><div class="row">${acts(S).map(([a, l]) => `<button data-act="${a}" data-i="${S.i}">${l}</button>`).join('')}</div></div>`
           : n ? '<p class="small">Klepni na předmět a uvidíš, co s ním můžeš udělat. Přetažením prstem ho přesuneš do jiného slotu, nebo na akci, která se při tažení objeví pod batohem.</p>'
           : '<p>Zatím nemáš žádný předmět. Získáš je za chycený maják, za prozkoumanou indicii a za zlomenou kletbu.</p>')
-        + (M.forest?.dull ? `<p class="rate">🪨 Meč je po boji tupý.${M.forest.canSharpen ? ' Klepni na Brousek a dej Naostřit meč.' : ' Potřebuješ Brousek.'}</p>` : '')
+        + (M.forest?.dull ? `<p class="rate">🪨 Meč je po boji tupý.${M.forest.canSharpen ? ' Naostři ho tlačítkem níž.' : ' Potřebuješ Brousek (u sebe, nebo ve skrýši v Kapli, když tam stojíš).'}</p>${M.forest.canSharpen ? '<button data-sharpen="1">🪨 Naostřit meč</button>' : ''}` : '')
         + (M.forest?.dead ? '<p class="rate">💀 Jsi mrtvý: s předměty nic nezmůžeš, dokud nedojdeš do Kaple 🕯.</p>' : '')
         + (n ? `<div class="dropRow">${[['drop', '🗑 Vyhodit'], ...(mk && !mk.drought ? [['flour', '🌾 Mouka']] : []), ...(mk ? [['sell', '💰 Prodat']] : []), ...(ch?.inside && !ch.bank ? [['bank', '🕯 Kaple']] : [])].map(([a, l]) => `<div class="dropT" data-target="${a}">${l}</div>`).join('')}</div>` : '')
 ;
