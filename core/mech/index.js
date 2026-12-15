@@ -1,19 +1,17 @@
 // One entry point for the mechanics in this folder, so core/lab.js only
 // needs a few one-line hooks: actions, tick, score sources, view.
 import { tickOutage, outageView, initialOutage, reduceRemoteFix } from './outage.js';
-import { tickContamination, contaminationView, contaminationPoints, suitPoints } from './contamination.js';
 import { journalEntries, reduceNote } from './journal.js';
 import { attachZoneClues, isPointHidden } from './places.js';
-import { attachPaint, paintAt, paintScore, paintView } from './paint.js';
-import { giveItem, zoneRate, inventoryView, attachForge, forgeFence, reduceCraft, tickForge, giveRandom, effect, tickBattery, reduceDrop, reduceMoveItem, reducePickPart, partFence } from './inventory.js';
+import { giveItem, inventoryView, attachForge, forgeFence, reduceCraft, tickForge, giveRandom, effect, tickBattery, reduceDrop, reduceMoveItem, reducePickPart, partFence } from './inventory.js';
 import { inactiveZones, isZoneActive, zoneOfType } from './zonetypes.js';
 import { libraryFence, reduceBank, reduceLearn, reduceTrade, reduceBuy, reduceSell, reduceBake, tickZoneTypes, zoneTypesView } from './zonetypes.js';
 import { outageZone } from './outage.js';
 import { attachBoundary, boundaryFence, boundaryView, insideBoundary } from './boundary.js';
 import { zoneEarns, isPlaying, addPoints } from '../lab.js';
-import { tickEvents, eventsView, visitFactor } from './events.js';
+import { tickEvents, eventsView } from './events.js';
 import { tickQuests, questsView } from './quests.js';
-import { tickForest, forestView, forestPoints, forestPayPoints } from './forest.js';
+import { tickForest, forestView, forestPayPoints, reduceSharpen } from './forest.js';
 
 export { inactiveZones, isZoneActive, isPointHidden, giveItem, giveRandom, effect, insideBoundary };
 
@@ -22,14 +20,20 @@ export function attachMech(game, data) {
   attachZoneClues(game);
 }
 export function attachMechAfter(game) {
-  attachPaint(game); attachForge(game); attachBoundary(game);
+  attachForge(game); attachBoundary(game);
 }
-export const MECH_ACTIONS = ['lab:note', 'lab:noteDelete', 'lab:craft', 'lab:drop', 'lab:learn', 'lab:trade', 'lab:buy', 'lab:sell', 'lab:bake', 'lab:pickPart', 'lab:bank', 'lab:remoteFix', 'lab:moveItem'];
-export const initialMech = () => ({ outage: initialOutage(), contamMs: {}, notes: [], painted: {}, items: [], got: {}, inForge: false, crafting: null, outside: false, outsideCount: 0 });
+export const MECH_ACTIONS = ['lab:note', 'lab:noteDelete', 'lab:craft', 'lab:drop', 'lab:learn', 'lab:trade', 'lab:buy', 'lab:sell', 'lab:bake', 'lab:pickPart', 'lab:bank', 'lab:remoteFix', 'lab:moveItem', 'lab:sharpen'];
+export const initialMech = () => ({ outage: initialOutage(), notes: [], items: [], got: {}, inForge: false, crafting: null, outside: false, outsideCount: 0 });
 
 const on = (state, m) => !!state.lab?.enabled?.[m];
 
+// Dead (killed by a troll, forest.js): no inventory, zones or trades until
+// revived in the Kaple. Only notes in the Deník still work.
+export const isDead = (state) => state.lab?.dead != null;
+
 export function reduceMech(state, action, game) {
+  if (isDead(state) && action.type !== 'lab:note' && action.type !== 'lab:noteDelete') return state;
+  if (action.type === 'lab:sharpen') return reduceSharpen(state, game, action);
   if (action.type === 'lab:craft') return reduceCraft(state, game, action);
   if (action.type === 'lab:drop') return reduceDrop(state, game, action);
   if (action.type === 'lab:moveItem') return reduceMoveItem(state, game, action);
@@ -46,48 +50,48 @@ export function reduceMech(state, action, game) {
 
 // From the lab tick while the game runs.
 export function tickMech(state, game, t, dt) {
-  let s = state;
+  // While dead the rest of the game goes on (curses run out, the event,
+  // forging and baking stop), but the player is "nowhere": no zone, no
+  // position. Only the forest sees the real position (revival in the Kaple).
+  const dead = isDead(state);
+  let s = dead ? { ...state, zones: {}, position: null, lab: { ...state.lab, inForge: false } } : state;
   if (on(s, 'outage')) s = tickOutage(s, game, t, dt);
-  if (on(s, 'contamination')) s = tickContamination(s, game, t, dt);
-  if (on(s, 'forest')) s = tickForest(s, game, t, dt);
   if (on(s, 'events')) s = tickEvents(s, game, t);
   if (on(s, 'quests')) s = tickQuests(s, game, t);
   if (on(s, 'inventory')) s = tickZoneTypes(tickBattery(tickForge(s, game, t, dt), game, dt), game, t, dt); // Pekárna, Svatyně
-  if (!on(s, 'score')) return s;
-  s = zoneVisits(s, game, t, dt);
+  if (on(s, 'score')) s = zoneVisits(s, game, t, dt);
+  if (dead) s = { ...s, zones: state.zones, position: state.position, lab: { ...s.lab, inForge: state.lab.inForge } };
+  if (on(s, 'forest')) s = tickForest(s, game, t, dt);
   return s;
 }
 
-// First visit of a zone WITH A SWORD: a one-off reward once you've been
-// inside visitSec (walking past the edge doesn't count). Without a sword
-// nothing happens and the zone stays new. Meč ×2, Ostrý meč ×2.5 of
-// perZoneVisit; event "Hon na čas" halves it after its time limit.
+// First visit of a zone: a flat one-off reward (points.perZoneVisit) once
+// you've been inside visitSec (walking past the edge doesn't count).
 function zoneVisits(state, game, t, dt) {
   const P = game.lab?.points ?? {};
   if (!(P.perZoneVisit > 0)) return state;
   // Time of the current stay in each zone (starts again after leaving)
-  const vm = {}, sword = zoneRate(state, game) > 1; // only time with a sword counts
-  for (const z of game.zones) if (sword && state.zones[z.id]?.inside) vm[z.id] = (state.lab.visitMs?.[z.id] ?? 0) + dt;
+  const vm = {};
+  for (const z of game.zones) if (state.zones[z.id]?.inside) vm[z.id] = (state.lab.visitMs?.[z.id] ?? 0) + dt;
   let s = { ...state, lab: { ...state.lab, visitMs: vm } };
   for (const z of game.zones) {
-    if (s.lab.visited?.[z.id] != null || !isZoneActive(s, game, z.id) || !(zoneRate(s, game) > 1)) continue;
+    if (s.lab.visited?.[z.id] != null || !isZoneActive(s, game, z.id)) continue;
     if (!s.zones[z.id]?.inside || (s.lab.visitMs?.[z.id] ?? 0) < (P.visitSec ?? 10) * 1000) continue;
-    const pts = Math.round(P.perZoneVisit * zoneRate(s, game) * visitFactor(s, game, t));
+    const pts = P.perZoneVisit;
     s = { ...s, lab: { ...s.lab, visited: { ...(s.lab.visited ?? {}), [z.id]: t } } };
     s = addPoints(s, 'zone', pts, `Nová zóna: ${z.name}`, t);
   }
   return s;
 }
 
-// After every position fix (core/state.js): paint zones, forge, boundary.
+// After every position fix (core/state.js): forge, Knihovna, boundary.
 export function onPositionMech(state, game) {
-  if (!game.lab || !state.lab || !state.position) return state;
+  if (!game.lab || !state.lab || !state.position || isDead(state)) return state;
   let s = state;
   if (on(s, 'inventory')) s = partFence(forgeFence(s, game), game, s.position.t);
   s = libraryFence(s, game, s.position.t); // Knihovna: visits and cooldown
   if (!isPlaying(s, game, s.position.t)) return s;
   if (on(s, 'boundary')) s = boundaryFence(s, game);
-  if (on(s, 'paint') && !(on(s, 'boundary') && s.lab.outside)) s = paintAt(s, game, s.position, s.position.accuracy ?? 0);
   return s;
 }
 
@@ -95,17 +99,8 @@ export function onPositionMech(state, game) {
 // Outage points are one-off entries in the points log already.
 export function mechScore(state, game, { now }) {
   const items = [];
-  if (on(state, 'paint')) items.push(...paintScore(state, game));
-  const pb = Math.floor((state.lab?.paintBonus ?? 0) * (game.lab?.paint?.perCell ?? 0.5));
-  if (on(state, 'paint') && pb) items.push({ src: 'item', pts: pb, label: 'Barevný válec' });
-  const fp = on(state, 'forest') ? forestPoints(state, game) : 0;
-  if (fp) items.push({ src: 'forest', pts: fp, label: 'Zranění od příšer' });
   const fpay = on(state, 'forest') ? forestPayPoints(state, game) : 0;
   if (fpay) items.push({ src: 'item', pts: fpay, label: 'Lovecká zbroj v Lese' });
-  const c = contaminationPoints(state, game);
-  if (c) items.push({ src: 'contamination', pts: c, label: 'Čas v zamoření' });
-  const sp = suitPoints(state, game);
-  if (sp) items.push({ src: 'item', pts: sp, label: 'Ochranný oblek v zamoření' });
   return items;
 }
 
@@ -113,14 +108,11 @@ export function mechScore(state, game, { now }) {
 const mmss = (ms) => { const s = Math.max(0, Math.round((ms ?? 0) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 export function mechAlerts(m) {
   const out = [];
-  const C = m?.contamination, O = m?.outage, B = m?.boundary, F = m?.inventory?.forge;
+  const O = m?.outage, B = m?.boundary, F = m?.inventory?.forge;
   if (B?.outside) out.push({ kind: 'danger', text: `🚧 JSI MIMO HERNÍ ÚZEMÍ${B.distance ? ` (${B.distance} m za hranicí)` : ''}! Vrať se zpátky.` });
   // Inside a special zone its panel on the map says everything; here only
   // what matters once you have left (interrupted forging / baking).
   if (F?.crafting && !F.inside) out.push({ kind: 'warn', text: `⚒ Kování přerušeno – vrať se do kovárny (${Math.round(F.crafting.progress * 100)} %)` });
-  if (C?.inside) out.push(C.suit ? { kind: 'info', text: `🥼 Jsi v zamoření – oblek tě chrání a dostáváš ${C.suitPerMinute} b/min` }
-    : C.protected ? { kind: 'warn', text: '😷 Jsi v zamoření – plynová maska tě chrání' }
-    : { kind: 'danger', text: `☢ JSI V ZAMOŘENÍ! Ztrácíš ${C.perMinute} b/min – uteč z mraku. (ztraceno ${C.lost} b)` });
   if (O?.active) out.push({ kind: O.progress > 0 ? 'warn' : 'danger', text: O.progress > 0
     ? `⚠ Lámeš kletbu: ${Math.round(O.progress * 100)} % – zůstaň v zóně ${O.zoneName}`
     : `⚠ KLETBA v zóně ${O.zoneName}! Dojdi tam do ${mmss(O.endsInMs)}, jinak −${O.penalty} b.` });
@@ -128,17 +120,17 @@ export function mechAlerts(m) {
   // Rádio: what's coming
   const F2 = m?.forecast;
   if (F2 && O?.next && !O.active && O.next.inMs <= F2 * 60000) out.push({ kind: 'info', text: `📻 Za ${mmss(O.next.inMs)} vypukne kletba v zóně ${O.next.zoneName}` });
-  if (F2 && C?.startsInMs > 0 && C.startsInMs <= F2 * 60000) out.push({ kind: 'info', text: `📻 Za ${mmss(C.startsInMs)} se objeví mraky zamoření` });
   const Z = m?.zoneTypes;
   if (Z?.bakery && !Z.bakery.inside && Z.bakery.progress != null) out.push({ kind: 'warn', text: `🍞 Pečení přerušeno – vrať se do Pekárny (${Math.round(Z.bakery.progress * 100)} %)` });
   for (const it of m?.inventory?.items ?? []) if (it.battery && !it.works) out.push({ kind: 'warn', text: `🔋 ${it.name}: vyčerpaný krystal – nabij ji v Svatyni` });
   // Les
   const L = m?.forest;
-  if (L?.near) out.push(L.near.canKill
+  if (L?.dead) out.push({ kind: 'danger', text: `💀 ${L.dead.by ? `${L.dead.by} tě zabil. ` : ''}JSI MRTVÝ – nemůžeš nic dělat, dokud nedojdeš do Kaple 🕯 (tam ožiješ).` });
+  else if (L?.near) out.push(L.near.canKill
     ? { kind: 'warn', text: `⚔ Bojuješ: ${L.near.icon} ${L.near.name} – ${Math.round(L.near.progress * 100)} %, zůstaň u něj` }
-    : L.near.hidden ? { kind: 'info', text: `🧝 ${L.near.icon} ${L.near.name} tě v kápi nevidí. Na něj potřebuješ lepší meč.` }
-    : { kind: 'danger', text: `${L.near.icon} ${L.near.name} TĚ NAPADL! Ztrácíš ${L.hurtPerMinute} b/min – uteč, na něj potřebuješ lepší meč.` });
-  else if (L?.inside) out.push({ kind: 'info', text: `🌲 Jsi v Lese – vidíš, co se v něm skrývá${L.monsters.length ? ` (${L.monsters.length}× příšera)` : ''}` });
+    : { kind: 'info', text: `🧝 ${L.near.icon} ${L.near.name} tě nevidí.` });
+  else if (L?.inside) out.push({ kind: 'info', text: `🌲 Jsi v Lese – vidíš jen to, co je v něm${L.monsters.length ? ` (${L.monsters.length}× troll)` : ''}` });
+  if (L?.dull && !L?.dead) out.push({ kind: 'warn', text: '🪨 Meč je po boji tupý – naostři ho Brouskem v Inventáři, jinak tě další troll zabije.' });
   else if (L?.startsInMs > 0 && (L.startsInMs <= 60000 || (m?.forecast && L.startsInMs <= m.forecast * 60000))) out.push({ kind: 'info', text: `🌲 Za ${mmss(L.startsInMs)} vyroste Les` });
   // Výprava
   const Q = m?.quests;
@@ -147,26 +139,23 @@ export function mechAlerts(m) {
   // Náhodná událost
   const E = m?.event;
   if (E?.bag && E.bag.have > E.bag.slots) out.push({ kind: 'danger', text: `🎒 ROZBITÝ BATOH: vejdou se jen ${E.bag.slots} předměty, máš ${E.bag.have}. Vyhoď je v Inventáři${E.bag.dropInMs != null ? `, jinak za ${mmss(E.bag.dropInMs)} vypadnou nejnovější` : ''}.` });
-  if (E?.active && E.id !== 'timeHunt') out.push({ kind: 'warn', text: `${E.icon ?? '❗'} ${E.name}${E.endsInMs != null ? ` – ještě ${mmss(E.endsInMs)}` : ''}: ${E.text}` });
+  if (E?.active) out.push({ kind: 'warn', text: `${E.icon ?? '❗'} ${E.name}${E.endsInMs != null ? ` – ještě ${mmss(E.endsInMs)}` : ''}: ${E.text}` });
   else if (E && E.startsInMs > 0 && E.startsInMs <= 60000) out.push({ kind: 'info', text: `${E.icon ?? '❗'} Za ${mmss(E.startsInMs)} začne událost: ${E.name}` });
   return out;
 }
 
 export function mechView(state, game, now) {
   const O = on(state, 'outage') ? outageView(state, game, now) : null;
-  const C = on(state, 'contamination') ? contaminationView(state, game, now) : null;
   const zn = (id) => game.zones.find((z) => z.id === id)?.name ?? id;
   // What comes next (for the Rádio forecast)
   if (O?.nextInMs != null && O.k != null) O.next = { inMs: O.nextInMs, zoneName: zn(outageZone(state, game, O.k + 1)) };
   return {
     outage: O,
-    contamination: C,
     forecast: effect(state, game, 'forecast'),
     hintsInFog: !!effect(state, game, 'hintsInFog'), // Svítilna
     partsToPick: on(state, 'inventory') ? state.lab?.partsToPick ?? 0 : 0,
     zoneTypes: on(state, 'zonetypes') ? zoneTypesView(state, game, now) : null,
     journal: on(state, 'journal') ? journalEntries(state, game, now) : null,
-    paint: on(state, 'paint') ? paintView(state, game) : null,
     inventory: on(state, 'inventory') ? inventoryView(state, game, now) : null,
     boundary: on(state, 'boundary') ? boundaryView(state, game) : null,
     compass: !!effect(state, game, 'compass'),

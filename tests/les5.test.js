@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { loadGame } from '../core/game.js';
-import { loadLab } from '../core/lab.js';
+import { loadLab, gameMs } from '../core/lab.js';
 import { toLatLon } from '../core/geo.js';
 import { initialState, reduce } from '../core/state.js';
 import { view } from '../core/rules.js';
@@ -35,8 +35,9 @@ test('Knihovna reveals all special zones on the map', () => {
   assert.equal(view(s, g, 21000).lab.mech.zoneTypes.revealed, true);
 });
 
-test('an explored clue teaches one unknown recipe', () => {
+test('an explored clue teaches one unknown recipe (when its roll is not an item)', () => {
   const g = real();
+  g.lab.clueItemChance = 0;
   let s = start(g);
   const before = (s.lab.known ?? []).length;
   const clue = g.points.find((p) => !p.zoneClue);
@@ -57,4 +58,35 @@ test('Pekárna bakes all the flour one after another', () => {
   for (let t = 6000; t <= 6000 + 3 * sec * 1000 + 10000; t += 5000) s = go(g, s, p, t);
   assert.equal(s.lab.items.filter((x) => x.id === 'bread').length, 3);
   assert.equal(s.lab.baking, null);
+});
+
+test('LES v7: organiser panel – game key and time slider (back = same key from 0)', () => {
+  const g = real();
+  let s = start(g);
+  s = reduce(s, { type: 'lab:setSeed', seed: '7777', t: 1000 }, g);
+  assert.equal(s.lab.seed, '7777');
+  s = reduce(s, { type: 'lab:timeJump', min: 20, t: 2000 }, g);
+  assert.equal(Math.floor(gameMs(s, 2000) / 60000), 20);
+  s = reduce(s, { type: 'lab:timeJump', min: 10, t: 3000 }, g);
+  assert.equal(Math.floor(gameMs(s, 3000) / 60000), 10);
+  assert.equal(s.lab.seed, '7777', 'same key after jumping back');
+});
+
+test('LES v7: events Zatmění and Lovecký den replace Hon na čas and Zavřené brány', async () => {
+  const { gameEvent, trophyMult, eclipseFog } = await import('../core/mech/events.js');
+  const g = real();
+  const ids = new Set();
+  let hunt = null, ecl = null;
+  for (let i = 0; i < 80; i++) {
+    let s = reduce(initialState(g), { type: 'lab:toggle', mechanic: 'events', on: true, t: 0 }, g);
+    s = reduce(s, { type: 'lab:setSeed', seed: String(5000 + i), t: 0 }, g);
+    s = reduce(s, { type: 'lab:start', t: 0 }, g);
+    const e = gameEvent(s, g); ids.add(e.id);
+    if (e.id === 'huntDay') hunt = [s, e];
+    if (e.id === 'eclipse') ecl = [s, e];
+  }
+  assert.ok(!ids.has('timeHunt') && !ids.has('gates'));
+  assert.ok(ids.has('huntDay') && ids.has('eclipse'));
+  assert.equal(trophyMult(hunt[0], g, hunt[1].startMs + 1000), 2);
+  assert.equal(eclipseFog(ecl[0], g, ecl[1].startMs + 1000), 40);
 });

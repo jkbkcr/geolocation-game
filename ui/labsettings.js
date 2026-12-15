@@ -53,7 +53,7 @@ registerSection({
 registerSection({
   id: 'points', title: 'Indicie na mapě',
   html: ({ G, L }) => `
-    ${field('s_clueItem', 'Šance na předmět z indicie (%)', L.clueItemChance ?? 50, 'po prozkoumání indicie padne náhodný základní předmět', 'number')}
+    ${field('s_clueItem', 'Indicie: šance na předmět (%)', L.clueItemChance ?? 50, 'jinak indicie naučí nový recept (když už znáš všechny, dá předmět)', 'number')}
     ${field('s_radius', 'Poloměr odemčení (m)', G.points[0]?.radius, 'jak blízko musí tým být', 'number')}
     ${field('s_delay', 'Zkoumání trvá (s)', G.settings?.revealDelaySec ?? 10, '', 'number')}
     ${field('s_hint', 'Hledací kruh – poloměr (m)', G.settings?.hintRadius ?? 15, 'čárkovaný kruh na mapě', 'number')}`,
@@ -78,13 +78,12 @@ registerSection({
 registerSection({
   id: 'score', title: 'Body',
   html: ({ L }) => { const P = L.points ?? {}; return `
-    ${field('s_pVisit', 'Za první návštěvu zóny', P.perZoneVisit ?? 15, 'jednorázově; Meč ×2, Ostrý meč ×2,5', 'number')}
+    ${field('s_pVisit', 'Za první návštěvu zóny', P.perZoneVisit ?? 10, 'jednorázově za každou zónu, meč není potřeba', 'number')}
     ${field('s_pVisitSec', 'Návštěva se počítá po (s)', P.visitSec ?? 10, 'jak dlouho musíš být v zóně', 'number')}
-    ${field('s_pZone', 'Za minutu v zóně (stará pravidla)', P.perZoneMinute ?? 0, '0 = vypnuto', 'number')}
     ${field('s_pClue', 'Za prozkoumanou indicii', P.perClue ?? 10, '', 'number')}
     ${field('s_fMin', 'Závěr: posledních (min)', L.final?.minutes ?? 10, 'v té době se získané body násobí', 'number')}
     ${field('s_fMult', 'Závěr: násobek bodů', L.final?.mult ?? 2, '', 'number')}`; },
-  collect: () => ({ lab: { points: clean({ perZoneVisit: num(v('s_pVisit')), visitSec: num(v('s_pVisitSec')), perZoneMinute: num(v('s_pZone')), perClue: num(v('s_pClue')) }),
+  collect: () => ({ lab: { points: clean({ perZoneVisit: num(v('s_pVisit')), visitSec: num(v('s_pVisitSec')), perClue: num(v('s_pClue')) }),
     final: clean({ minutes: num(v('s_fMin')), mult: num(v('s_fMult')) }) } }),
 });
 
@@ -169,6 +168,7 @@ export class LabSettings {
       </form>`;
 
     const f = $('labsetForm');
+    for (const s of SECTIONS) s.mount?.(c); // live previews (e.g. the forest)
     const adders = Object.assign({}, ...SECTIONS.map((s) => s.add ?? {}));
     f.addEventListener('click', (e) => {
       if (e.target.matches('.rm')) e.target.closest('.row-card').remove();

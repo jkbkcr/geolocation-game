@@ -1,26 +1,25 @@
-// LES (fantasy variant): a forest that wanders over the map like the
-// contamination clouds (same routes, see contamination.js), but slower and
-// bigger. From outside you can't see into it; once inside you see what's
-// there. Monsters appear inside and move with the forest. Stand next to one
-// with a good enough sword for `killSec` seconds to kill it: points + a
-// trophy you can sell on the Tržiště. Next to a monster you can't kill you
-// lose `hurtPerMinute` points a minute – unless you wear the Elfí kápě
-// (effect `hidden`), which hides you from monsters.
+// LES: a forest that wanders over the map (routes.js). From outside you can't
+// see into it and from inside you can't see out. Trolls appear in it at set
+// minutes (forest.spawn) and move with it. Stand next to one with a sharp,
+// strong enough sword for `killSec` seconds: points + a trophy you can sell
+// on the Tržiště; the sword is dull after it (a Brousek sharpens it). Meet one
+// without such a sword and you die: nothing works until you reach the Kaple.
+// Elfí kápě / Lovecká zbroj (effect `hidden`): trolls don't see you.
 //
-// lab.json "forest": { "at": 5, "count": 1, "radius": 70, "speed": 10,
-//   "spawnEvery": 2, "lifeMin": 12, "killRadius": 15, "hurtPerMinute": 30,
-//   "monsters": [{ "id": "wolf", "name": "Vlk", "icon": "🐺", "power": 1, "killSec": 5, "points": 10, "loot": "pelt", "weight": 5 }, …] }
+// lab.json "forest": { "at": 0, "count": 1, "radius": 100, "speed": 15, "lifeMin": 5, "killRadius": 15,
+//   "spawn": [{ "at": 5, "level": 1 }, …],
+//   "monsters": [{ "level": 1, "id": "troll1", "name": "Troll", "icon": "🧌", "power": 1, "killSec": 5, "points": 10, "loot": "trolltooth" }, …] }
 // Sword power = strongest item effect `swordPower` (Meč 1, Runový meč 2).
 import { gameRng, gameMs, addPoints } from '../lab.js';
 import { dist } from '../geo.js';
-import { route, along } from './contamination.js';
+import { route, along } from './routes.js';
 import { effect, giveItem, itemDef } from './inventory.js';
 import { safeZones } from './zonetypes.js';
 
 const cfg = (game) => game.lab?.forest;
 const on = (state) => !!state.lab?.enabled?.forest;
 
-// Forests at a moment (they use routes 100+i, so they don't follow the clouds).
+// Forests at a moment (routes 100+i).
 // Each forest is a "living" bitmap on a fixed world grid (cell m): a noise
 // field that slowly changes with game time (domain-warped value noise), held
 // together around the wandering centre, then smoothed by a few steps of a
@@ -28,9 +27,11 @@ const on = (state) => !!state.lab?.enabled?.forest;
 // clearings) rather than a blur. Same seed + same time = same shape on every
 // phone. Grids are cached per 2 s of game time.
 export function forestsAt(state, game, now) {
-  const c = cfg(game), g = gameMs(state, now);
+  const c = cfg(game);
+  // Before the start (seed already drawn): preview of where the forest starts
+  const g = gameMs(state, now) ?? (state.lab?.seed != null && state.lab?.startedAt == null ? (c?.at ?? 0) * 60000 : null);
   if (!c || g == null) return { forests: [], inMs: null };
-  const start = (c.at ?? 5) * 60000;
+  const start = (c.at ?? 0) * 60000;
   if (g < start) return { forests: [], inMs: start - g };
   const walked = (g - start) / 60000 * (c.speed ?? 10);
   const n = Math.max(1, Math.round(c.count ?? 1));
@@ -75,6 +76,15 @@ function forestGrid(state, game, i, at, g) {
   const key = `${seed}|${i}|${g}|${cell}|${r}|${c.noiseScale}|${c.warp}|${c.rough}|${c.flow}|${c.smooth}|${c.speed}`;
   const hit = cache.get(key);
   if (hit) return hit;
+  const grid = forestBits(c, seed, at, g);
+  if (cache.size > 40) cache.clear();
+  cache.set(key, grid);
+  return grid;
+}
+// The forest's cells around centre `at` at game time g (ms). Pure: also used
+// by the settings preview (ui/mechsettings.js).
+export function forestBits(c, seed, at, g) {
+  const cell = c.cell ?? 8, r = c.radius ?? 70;
   const R = r * 1.6, x0 = Math.floor((at.x - R) / cell), y0 = Math.floor((at.y - R) / cell);
   const cols = Math.ceil(2 * R / cell) + 1, rows = cols, f = { x: at.x, y: at.y, r };
   let bits = new Uint8Array(cols * rows);
@@ -92,10 +102,7 @@ function forestGrid(state, game, i, at, g) {
     }
     bits = nb;
   }
-  const grid = { x0, y0, cols, rows, cell, bits: Array.from(bits) };
-  if (cache.size > 40) cache.clear();
-  cache.set(key, grid);
-  return grid;
+  return { x0, y0, cols, rows, cell, bits: Array.from(bits) };
 }
 export function inForestOne(f, p) {
   const G = f.grid;
@@ -105,68 +112,87 @@ export function inForestOne(f, p) {
 }
 export const inForest = (forests, p) => !!p && forests.some((f) => inForestOne(f, p));
 
-// Monster k: born at start + k*spawnEvery in forest k % count, at a seeded
-// offset; alive until killed or lifeMin is over.
-function monster(state, game, k) {
-  const c = cfg(game), rnd = gameRng(state, game, `monster:${k}`);
-  const list = c.monsters ?? [];
-  const total = list.reduce((a, m) => a + (m.weight ?? 1), 0);
-  let r = rnd() * total, type = list[0];
-  for (const m of list) { if ((r -= m.weight ?? 1) <= 0) { type = m; break; } }
+// Trolls: one per entry of forest.spawn ({ at: game minute, level }), in a
+// seeded spot of the forest's solid middle; it lives lifeMin minutes or until
+// killed. Its type = forest.monsters entry with that level.
+export function spawnList(game) {
+  const c = cfg(game);
+  return (c?.spawn ?? []).map((x, k) => ({ ...x, k, type: (c.monsters ?? []).find((m) => m.level === x.level) ?? c.monsters?.[0] })).filter((x) => x.type);
+}
+function monster(state, game, sp) {
+  const c = cfg(game), rnd = gameRng(state, game, `monster:${sp.k}`);
   const a = rnd() * 2 * Math.PI, d = Math.sqrt(rnd()) * (c.radius ?? 70) * 0.45; // in the solid middle of the forest
-  const born = ((c.at ?? 5) + k * (c.spawnEvery ?? 2)) * 60000;
-  return { k, type, dx: Math.cos(a) * d, dy: Math.sin(a) * d, born, dies: born + (c.lifeMin ?? 12) * 60000, f: k % Math.max(1, Math.round(c.count ?? 1)) };
+  const born = sp.at * 60000;
+  return { k: sp.k, type: sp.type, dx: Math.cos(a) * d, dy: Math.sin(a) * d, born, dies: born + (c.lifeMin ?? 5) * 60000, f: sp.k % Math.max(1, Math.round(c.count ?? 1)) };
 }
 
 // Living monsters now, with their map position.
 export function monstersAt(state, game, now) {
-  const c = cfg(game), g = gameMs(state, now);
-  if (!c?.monsters?.length || g == null) return [];
+  const g = gameMs(state, now);
+  if (g == null) return [];
   const { forests } = forestsAt(state, game, now);
   if (!forests.length) return [];
   const killed = state.lab?.forest?.killed ?? [];
-  const every = (c.spawnEvery ?? 2) * 60000, first = (c.at ?? 5) * 60000;
-  const last = Math.floor((g - first) / every);
   const out = [];
-  for (let k = Math.max(0, last - Math.ceil((c.lifeMin ?? 12) * 60000 / every)); k <= last; k++) {
-    const m = monster(state, game, k);
-    if (g < m.born || g >= m.dies || killed.includes(k)) continue;
+  for (const sp of spawnList(game)) {
+    const m = monster(state, game, sp);
+    if (g < m.born || g >= m.dies || killed.includes(m.k)) continue;
     const f = forests[m.f] ?? forests[0];
     out.push({ ...m, x: f.x + m.dx, y: f.y + m.dy });
   }
   return out;
 }
+// Next troll to come: { at (game ms), type } or null
+export function nextMonster(state, game, now) {
+  const g = gameMs(state, now) ?? 0;
+  const sp = spawnList(game).find((x) => x.at * 60000 > g);
+  return sp ? { inMs: sp.at * 60000 - g, type: sp.type } : null;
+}
 
-const power = (state, game) => effect(state, game, 'swordPower') ?? 0;
+// Sword power = strongest `swordPower` among your items; 0 while the sword is
+// dull (after every kill, until you use a Brousek on it).
+const power = (state, game) => (state.lab?.forest?.dull ? 0 : effect(state, game, 'swordPower') ?? 0);
+const inChapel = (state, game) => safeZones(state, game).some((z) => state.zones?.[z]?.inside);
 
-// Lab tick: fight the monster next to you (or get hurt by it).
+// Lab tick: fight the troll next to you, or die. Dead = revived in the Kaple.
 export function tickForest(state, game, t, dt) {
   const c = cfg(game), p = state.position;
   if (!c || !p) return state;
-  let F = state.lab.forest ?? { killed: [], fight: null, hurtMs: 0 };
+  let F = state.lab.forest ?? { killed: [], fight: null };
+  if (state.lab.dead != null) {
+    if (!inChapel(state, game)) return state;
+    const s = { ...state, lab: { ...state.lab, dead: null, deadBy: null } };
+    return addPoints(s, 'forest', 0, '🕯 Ožil jsi v Kapli', t);
+  }
   // Lovecká zbroj (forestPays): points for every minute inside a forest
   if (effect(state, game, 'forestPays') && inForest(forestsAt(state, game, t).forests, p)) F = { ...F, payMs: (F.payMs ?? 0) + dt };
   if (F !== state.lab.forest) state = { ...state, lab: { ...state.lab, forest: F } };
   const near = monstersAt(state, game, t).filter((m) => dist(m, p) <= (c.killRadius ?? 15))
     .sort((a, b) => dist(a, p) - dist(b, p))[0];
   if (!near) return F.fight ? { ...state, lab: { ...state.lab, forest: { ...F, fight: null } } } : state;
+  if (effect(state, game, 'hidden')) return state; // Elfí kápě, Lovecká zbroj: trolls don't see you
+  if (inChapel(state, game)) return state; // Kaple: safe
   if (power(state, game) >= (near.type.power ?? 1)) {
     const ms = (F.fight?.k === near.k ? F.fight.ms : 0) + dt;
     if (ms < (near.type.killSec ?? 5) * 1000) return { ...state, lab: { ...state.lab, forest: { ...F, fight: { k: near.k, ms } } } };
-    let s = { ...state, lab: { ...state.lab, forest: { ...F, fight: null, killed: [...F.killed, near.k] } } };
+    let s = { ...state, lab: { ...state.lab, forest: { ...F, fight: null, dull: true, killed: [...(F.killed ?? []), near.k] } } };
     s = addPoints(s, 'forest', near.type.points ?? 10, `⚔ Poražen: ${near.type.icon ?? ''} ${near.type.name}`, t);
     if (near.type.loot && itemDef(game, near.type.loot)) s = giveItem(s, game, near.type.loot, t, near.type.name);
     return s;
   }
-  if (effect(state, game, 'hidden')) return state; // Elfí kápě: monsters don't see you
-  if (safeZones(state, game).some((z) => state.zones?.[z]?.inside)) return state; // Kaple
-  return { ...state, lab: { ...state.lab, forest: { ...F, fight: null, hurtMs: (F.hurtMs ?? 0) + dt } } };
+  // No sword, a dull one or too weak: the troll kills you on the spot
+  const s = { ...state, lab: { ...state.lab, dead: t, deadBy: `${near.type.icon ?? ''} ${near.type.name}`.trim(), crafting: null, baking: null, forest: { ...F, fight: null, deaths: (F.deaths ?? 0) + 1 } } };
+  return addPoints(s, 'forest', 0, `💀 Zabil tě ${near.type.icon ?? ''} ${near.type.name} – dojdi do Kaple`, t);
 }
 
-export function forestPoints(state, game) {
-  const c = cfg(game);
-  return c ? -Math.floor((state.lab?.forest?.hurtMs ?? 0) / 60000 * (c.hurtPerMinute ?? 30)) : 0;
+// Brousek: sharpens the dull sword (uses the Brousek up).
+export function reduceSharpen(state, game, { t }) {
+  const items = state.lab.items ?? [], i = items.findIndex((x) => x.id === 'whetstone');
+  if (!state.lab.forest?.dull || i < 0) return state;
+  const s = { ...state, lab: { ...state.lab, items: items.filter((_, j) => j !== i), forest: { ...state.lab.forest, dull: false } } };
+  return addPoints(s, 'item', 0, '🪨 Meč naostřen', t);
 }
+
 export function forestPayPoints(state, game) {
   const c = cfg(game);
   return c ? Math.floor((state.lab?.forest?.payMs ?? 0) / 60000 * (c.payPerMinute ?? 8)) : 0;
@@ -180,12 +206,16 @@ export function forestView(state, game, now) {
   const monsters = monstersAt(state, game, now);
   const F = state.lab?.forest ?? {};
   const near = p ? monsters.filter((m) => dist(m, p) <= (c.killRadius ?? 15)).sort((a, b) => dist(a, p) - dist(b, p))[0] : null;
+  const hasSword = (effect(state, game, 'swordPower') ?? 0) > 0;
   return {
     forests, startsInMs: inMs, inside, cell: c.cell ?? 8,
     // Only from inside a forest you see what's in it
-    monsters: inside ? monsters.map((m) => ({ x: m.x, y: m.y, icon: m.type.icon, name: m.type.name, k: m.k })) : [],
+    monsters: inside ? monsters.map((m) => ({ x: m.x, y: m.y, icon: m.type.icon, name: m.type.name, level: m.type.level, k: m.k })) : [],
     near: near && { name: near.type.name, icon: near.type.icon, canKill: power(state, game) >= (near.type.power ?? 1),
       progress: F.fight?.k === near.k ? Math.min(1, F.fight.ms / ((near.type.killSec ?? 5) * 1000)) : 0, hidden: !!effect(state, game, 'hidden') },
-    killed: (F.killed ?? []).length, lost: -forestPoints(state, game), hurtPerMinute: c.hurtPerMinute ?? 30,
+    next: nextMonster(state, game, now),
+    dead: state.lab?.dead != null ? { by: state.lab.deadBy } : null,
+    dull: !!F.dull && hasSword, canSharpen: !!F.dull && (state.lab?.items ?? []).some((x) => x.id === 'whetstone'),
+    killed: (F.killed ?? []).length, deaths: F.deaths ?? 0,
   };
 }

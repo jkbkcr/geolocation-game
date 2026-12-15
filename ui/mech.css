@@ -1,6 +1,8 @@
-/* Lab mechanics: outage, contamination, journal (loaded by ui/mech.js) */
-body.contaminated::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 50;
-  box-shadow: inset 0 0 0 6px rgba(220,220,40,.75), inset 0 0 60px 20px rgba(200,200,0,.35); animation: mechPulse 1s ease-in-out infinite; }
+/* Lab mechanics: curse, forest, journal, inventory (loaded by ui/mech.js) */
+/* Killed by a troll: a grey, red-edged screen until the Kaple */
+body.deadplayer #map { filter: grayscale(1) brightness(.75); }
+body.deadplayer::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+  box-shadow: inset 0 0 0 6px rgba(200,40,40,.8), inset 0 0 60px 20px rgba(160,0,0,.35); animation: mechPulse 1.6s ease-in-out infinite; }
 @keyframes mechPulse { 50% { opacity: .45; } }
 #journal ol { list-style: none; padding: 0; margin: 0 0 10px; }
 #journal li { border-bottom: 1px solid var(--line); padding: 8px 0; white-space: pre-wrap; }
@@ -105,3 +107,6 @@ body.contaminated::after { content: ''; position: fixed; inset: 0; pointer-event
 button.big { width: 100%; padding: 11px; font-size: 15px; }
 .bankSlot { min-height: 64px; width: 72px; }
 h4 { margin: 10px 0 2px; font-size: 14px; color: #e0c070; }
+/* Settings › Les: sliders + live preview */
+#labset .slider input[type=range] { width: 100%; }
+#labset .fprev { display: block; margin: 8px auto; border: 1px solid var(--line); border-radius: 6px; max-width: 100%; }

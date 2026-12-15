@@ -13,7 +13,11 @@ export function applyOverrides(gameData, labData, overrides = {}) {
   if (g.revealDelaySec != null) game.settings.revealDelaySec = g.revealDelaySec;
   if (g.hintRadius != null) game.settings.hintRadius = g.hintRadius;
   if (g.pointRadius != null) game.points = game.points.map((p) => ({ ...p, radius: g.pointRadius }));
-  const { clues, journal, ...rest } = overrides.lab ?? {};
+  // Items, recipes and trolls are edited in lab.json only (not in the app):
+  // old saved copies of them and of removed mechanics are ignored.
+  const { clues, journal, items: _i, contamination: _c, paint: _p, ...rest } = overrides.lab ?? {};
+  if (rest.forge) rest.forge = { ...rest.forge, recipes: undefined };
+  if (rest.forest) rest.forest = { ...rest.forest, monsters: undefined, spawn: undefined };
   const lab = merge(labData, rest);
   if (clues) lab.clues = clues;
   if (journal) lab.journal = journal;
@@ -23,12 +27,6 @@ export function applyOverrides(gameData, labData, overrides = {}) {
     const since = overrides.lab?.savedWith ?? 0;
     const fresh = labData.messages.filter((m) => (m.added ?? 0) > since && !rest.messages.some((x) => x.text === m.text && x.image === m.image));
     lab.messages = [...rest.messages, ...fresh];
-  }
-  // Items: new default items (lab.json) are added to an older saved list,
-  // so settings saved before a new item existed don't hide it.
-  if (Array.isArray(rest.items) && Array.isArray(labData.items)) {
-    const have = new Set(rest.items.map((it) => it.id));
-    lab.items = [...rest.items, ...labData.items.filter((it) => !have.has(it.id))];
   }
   return { game, lab };
 }

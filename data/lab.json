@@ -1,7 +1,7 @@
 {
   "_note": "TEST VERSION ONLY. All texts, codes and timings are placeholders. Schedules: {at, every?, duration?}. at: number or \"+45\" = minutes of game time (shifts with start/pause); \"21:30\" = fixed phone clock time (before 12:00 = after midnight). every = repeat every N minutes, duration = how long each lasts. Codes are hashed (each can unlock a new place: codes[].place): node tools/lab-code.mjs WORD.",
   "points": {
-    "perZoneVisit": 15,
+    "perZoneVisit": 10,
     "visitSec": 10,
     "perClue": 10
   },
@@ -67,8 +67,7 @@
       "codes": [
         "2jdz8l"
       ],
-      "text": "Zabije vlka. Body za první návštěvu zóny ×2.",
-      "zoneRate": 2,
+      "text": "Porazí trolla 1. úrovně. Po každém boji je tupý: naostři ho Brouskem.",
       "swordPower": 1
     },
     {
@@ -120,7 +119,7 @@
       "codes": [
         "kxc2u7"
       ],
-      "text": "Sám nic neumí. Hodí se do kovárny."
+      "text": "Naostří tupý meč (spotřebuje se). Hodí se i do kovárny."
     },
     {
       "id": "filter",
@@ -157,7 +156,7 @@
       "name": "Elfí kápě",
       "icon": "🧝",
       "kind": "crafted",
-      "text": "Příšery tě nevidí a neublíží ti.",
+      "text": "Trollové tě nevidí, nezabijí tě.",
       "hidden": true
     },
     {
@@ -183,8 +182,7 @@
       "name": "Runový meč",
       "icon": "⚔️",
       "kind": "crafted",
-      "text": "Zabije i trolla a vlkodlaka. Body za první návštěvu zóny ×2,5.",
-      "zoneRate": 2.5,
+      "text": "Porazí trolly všech úrovní. Po každém boji je tupý: naostři ho Brouskem.",
       "swordPower": 2
     },
     {
@@ -212,7 +210,7 @@
       "name": "Havran",
       "icon": "🐦‍⬛",
       "kind": "crafted",
-      "text": "Kletbu a Les ohlásí 2 min předem. Krystal vydrží 20 min.",
+      "text": "Kletbu ohlásí 2 min předem. Krystal vydrží 20 min.",
       "forecast": 2,
       "battery": 20
     },
@@ -221,7 +219,7 @@
       "name": "Lovecká zbroj",
       "icon": "🛡️",
       "kind": "crafted",
-      "text": "Příšery tě nevidí a za každou minutu v Lese dostaneš body.",
+      "text": "Trollové tě nevidí a za každou minutu v Lese dostaneš body.",
       "hidden": true,
       "forestPays": true
     },
@@ -246,28 +244,28 @@
       ]
     },
     {
-      "id": "pelt",
-      "name": "Vlčí kůže",
-      "icon": "🐾",
-      "kind": "goods",
-      "sell": 15,
-      "text": "Trofej z vlka. Prodáš na Tržišti za 15 b."
-    },
-    {
       "id": "trolltooth",
       "name": "Trollí zub",
       "icon": "🦷",
       "kind": "goods",
-      "sell": 35,
-      "text": "Trofej z trolla. Prodáš na Tržišti za 35 b."
+      "sell": 20,
+      "text": "Trofej z trolla 1. úrovně. Prodáš na Tržišti za 20 b."
     },
     {
-      "id": "silverfang",
-      "name": "Stříbrný tesák",
-      "icon": "🌙",
+      "id": "trollhorn",
+      "name": "Trollí roh",
+      "icon": "🦬",
       "kind": "goods",
-      "sell": 60,
-      "text": "Trofej z vlkodlaka. Prodáš na Tržišti za 60 b."
+      "sell": 40,
+      "text": "Trofej z trolla 2. úrovně. Prodáš na Tržišti za 40 b."
+    },
+    {
+      "id": "trollcrown",
+      "name": "Trollí koruna",
+      "icon": "👑",
+      "kind": "goods",
+      "sell": 80,
+      "text": "Trofej z trolla 3. úrovně. Prodáš na Tržišti za 80 b."
     }
   ],
   "boundary": {
@@ -530,7 +528,7 @@
       }
     ]
   },
-  "defaultsVersion": 61,
+  "defaultsVersion": 62,
   "backpack": 5,
   "zoneTypes": {
     "_note": "6 zone types (incl. the Kovárna) placed by the seed at the start, spread over the map (each next one far from the others). No rotation.",
@@ -541,7 +539,7 @@
       {
         "id": "forge",
         "name": "Kovárna",
-        "icon": "⚒",
+        "icon": "⚒️",
         "text": "Tady z předmětů vykováš silnější (20 s, musíš zůstat uvnitř). Vidíš jen recepty, které znáš.",
         "color": "#ff8c2a"
       },
@@ -563,14 +561,14 @@
         "id": "market",
         "name": "Tržiště",
         "icon": "🏪",
-        "text": "Vyměň 2 základní předměty za 1 základní. Mouku koupíš za 1 základní předmět nebo díl, chléb prodáš za 30 b.",
+        "text": "Vyměň 2 základní předměty za 1 základní. Mouku koupíš za 1 základní předmět nebo díl. Prodáš tu chléb (cena podle vzdálenosti od Pekárny) a trollí trofeje.",
         "color": "#40d090"
       },
       {
         "id": "chapel",
         "name": "Kaple",
-        "icon": "🕯",
-        "text": "Bezpečné místo (kletba tu nevypukne, příšery sem nevkročí) a skrýš na 1 předmět.",
+        "icon": "🕯️",
+        "text": "Bezpečné místo: kletba tu nevypukne a trollové ti tu neublíží. Když tě troll zabil, tady ožiješ. Skrýš na 1 předmět.",
         "safe": true,
         "color": "#d080ff"
       },
@@ -578,7 +576,7 @@
         "id": "bakery",
         "name": "Pekárna",
         "icon": "🍞",
-        "text": "Z mouky tu upečeš chléb (1 min, musíš zůstat uvnitř). Cenu chleba vidíš vždy v Inventáři.",
+        "text": "Z mouky tu upečeš chléb (40 s za kus, musíš zůstat uvnitř). Cenu chleba vidíš vždy v Inventáři.",
         "color": "#e0a860"
       }
     ],
@@ -622,14 +620,12 @@
         "text": "Nevidíš na mapě svou polohu, jen šipku ke Kovárně."
       },
       {
-        "id": "gates",
-        "name": "Zavřené brány",
-        "icon": "🚧",
-        "durationMin": 10,
-        "count": 2,
-        "radius": 15,
-        "penalty": 10,
-        "text": "Dvě místa na mapě jsou zavřená. Každý vstup do nich stojí 10 b."
+        "id": "eclipse",
+        "name": "Zatmění",
+        "icon": "🌑",
+        "durationMin": 5,
+        "fogRadius": 40,
+        "text": "Vidíš jen 40 m kolem sebe, ani cesta, kterou jsi prošel, nezůstane vidět."
       },
       {
         "id": "drought",
@@ -649,12 +645,12 @@
         "dropSec": 60
       },
       {
-        "id": "timeHunt",
-        "name": "Hon na čas",
-        "icon": "⏱",
-        "untilMin": 10,
-        "after": 0.5,
-        "text": "Body za první návštěvu zóny jsou plné jen prvních 10 minut, potom poloviční."
+        "id": "huntDay",
+        "name": "Lovecký den",
+        "icon": "🏹",
+        "durationMin": 10,
+        "trophyMult": 2,
+        "text": "Trollí trofeje se na Tržišti prodávají za dvojnásobek."
       }
     ]
   },
@@ -666,40 +662,38 @@
     "radius": 100,
     "speed": 15,
     "cell": 8,
-    "spawnEvery": 10,
     "lifeMin": 5,
     "killRadius": 15,
-    "hurtPerMinute": 30,
     "monsters": [
       {
-        "id": "wolf",
-        "name": "Vlk",
-        "icon": "🐺",
+        "level": 1,
+        "id": "troll1",
+        "name": "Troll",
+        "icon": "🧌",
         "power": 1,
         "killSec": 5,
         "points": 10,
-        "loot": "pelt",
-        "weight": 5
+        "loot": "trolltooth"
       },
       {
-        "id": "troll",
-        "name": "Troll",
+        "level": 2,
+        "id": "troll2",
+        "name": "Horský troll",
         "icon": "🧌",
         "power": 2,
         "killSec": 8,
         "points": 25,
-        "loot": "trolltooth",
-        "weight": 3
+        "loot": "trollhorn"
       },
       {
-        "id": "werewolf",
-        "name": "Vlkodlak",
-        "icon": "🌕",
+        "level": 3,
+        "id": "troll3",
+        "name": "Trollí král",
+        "icon": "👹",
         "power": 2,
         "killSec": 12,
-        "points": 40,
-        "loot": "silverfang",
-        "weight": 1
+        "points": 50,
+        "loot": "trollcrown"
       }
     ],
     "payPerMinute": 8,
@@ -707,8 +701,33 @@
     "warp": 1.1,
     "rough": 0.75,
     "flow": 0.3,
-    "smooth": 2
+    "smooth": 2,
+    "spawn": [
+      {
+        "at": 5,
+        "level": 1
+      },
+      {
+        "at": 15,
+        "level": 1
+      },
+      {
+        "at": 25,
+        "level": 1
+      },
+      {
+        "at": 35,
+        "level": 2
+      },
+      {
+        "at": 45,
+        "level": 2
+      },
+      {
+        "at": 55,
+        "level": 3
+      }
+    ]
   },
-  "_les": "LES variant (fantasy). Forest replaces contamination; outage is called Kletba in the UI.",
-  "clueRecipeChance": 100
+  "_les": "LES variant (fantasy): a wandering forest with trolls; outage is called Kletba in the UI. Items, recipes and trolls are edited here (not in the app)."
 }

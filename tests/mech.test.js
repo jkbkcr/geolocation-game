@@ -3,11 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { loadGame } from '../core/game.js';
 import { loadLab, hashCode } from '../core/lab.js';
-import { toLatLon } from '../core/geo.js';
+import { toLatLon, signedDistance as signedDistanceT } from '../core/geo.js';
 import { initialState, reduce } from '../core/state.js';
 import { view } from '../core/rules.js';
 import { tickOutage, outageView, outageZone } from '../core/mech/outage.js';
-import { tickContamination, contaminationView, contaminationPoints } from '../core/mech/contamination.js';
 import { journalEntries, reduceNote } from '../core/mech/journal.js';
 
 const mk = (lab) => {
@@ -20,6 +19,13 @@ const fix = (g, p) => ({ ...toLatLon(g.origin, p.x, p.y), accuracy: 5 });
 const start = (g) => reduce(initialState(g), { type: 'lab:start', t: 0 }, g);
 const walk = (g, s, p, t0, t1, fn) => { for (let t = t0; t <= t1; t += 5000) { s = reduce(s, { type: 'position', fix: fix(g, p), t }, g); s = fn(s, t, 5000); } return s; };
 const far = { x: 900, y: 900 };
+// Points inside a zone on an 8 m grid (for walking into it)
+const cellsOf = (z) => {
+  const P = z.shape.points ?? [{ x: z.shape.center.x - z.shape.radius, y: z.shape.center.y - z.shape.radius }, { x: z.shape.center.x + z.shape.radius, y: z.shape.center.y + z.shape.radius }];
+  const xs = P.map((p) => p.x), ys = P.map((p) => p.y), out = [];
+  for (let x = Math.min(...xs); x <= Math.max(...xs); x += 4) for (let y = Math.min(...ys); y <= Math.max(...ys); y += 4) if (signedDistanceT({ x, y }, z.shape) < 0) out.push({ x, y });
+  return out;
+};
 
 import { itemForCode } from '../core/mech/inventory.js';
 const idOf = (g, name) => itemForCode(g, name)?.id;
@@ -48,106 +54,47 @@ test('outage: same seed = same zones, other seed may differ', () => {
   for (let k = 0; k < 5; k++) assert.equal(outageZone(sa, a, k), outageZone(sb, b, k));
 });
 
-test('contamination clouds: they move, cost points inside, wipe paint', async () => {
-  const { cloudsAt } = await import('../core/mech/contamination.js');
-  const g = mk({ contamination: { at: 1, count: 1, radius: 40, speed: 20, perMinute: 60 } });
-  let s = reduce(start(g), { type: 'lab:toggle', mechanic: 'contamination', on: true, t: 0 }, g);
-  assert.equal(cloudsAt(s, g, 30000).clouds.length, 0, 'not before `at`');
-  const c1 = cloudsAt(s, g, 61000).clouds[0], c2 = cloudsAt(s, g, 61000 + 3 * 60000).clouds[0];
-  assert.ok(Math.hypot(c2.x - c1.x, c2.y - c1.y) > 20, 'it moves');
-  // stand in the cloud for 2 minutes (follow it)
-  for (let t = 61000; t <= 181000; t += 5000) {
-    const c = cloudsAt(s, g, t).clouds[0];
-    s = reduce(s, { type: 'position', fix: fix(g, c), t }, g);
-    s = tickContamination(s, g, t, 5000);
-  }
-  assert.equal(contaminationView(s, g, 181000).inside, true);
-  assert.ok(contaminationPoints(s, g) <= -110, `lost ${contaminationPoints(s, g)}`);
-  // paint under a cloud is wiped
-  const cell = cloudsAt(s, g, 200000).clouds[0];
-  g.lab.paintCells = { north: [{ x: cell.x, y: cell.y }, { x: cell.x + 500, y: cell.y }] };
-  s = { ...s, lab: { ...s.lab, painted: { north: [0, 1] } } };
-  s = tickContamination(s, g, 200000, 5000);
-  assert.deepEqual(s.lab.painted.north, [1]);
-});
-
-test('integration: tick runs outage + contamination, first zone visit pays, journal notes', () => {
+test('integration: tick runs outage, first zone visit pays, journal notes', () => {
   const g = mk({
     points: { perZoneVisit: 10, visitSec: 10 },
-    items: [{ id: 'sword', name: 'Meč', zoneRate: 2 }],
+    items: [{ id: 'sword', name: 'Meč' }],
     outage: { at: 100, every: 100, deadline: 3 },
-    contamination: { at: 50, count: 1, perMinute: 60 },
   });
   let s = initialState(g);
-  for (const m of ['score', 'outage', 'contamination', 'journal']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
+  for (const m of ['score', 'outage', 'journal']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
   s = reduce(s, { type: 'lab:start', t: 0 }, g);
   s = reduce(s, { type: 'lab:toggle', mechanic: 'inventory', on: true, t: 0 }, g);
   s = reduce(s, { type: 'lab:give', id: 'sword', t: 0 }, g);
   s = walk(g, s, at(g, 'namesti'), 0, 60000, (s, t) => reduce(s, { type: 'tick', t }, g));
   const v = view(s, g, 60000);
   assert.equal(s.lab.log.filter((e) => e.src === 'zone').length, 1, 'one first-visit reward');
-  assert.equal(v.lab.score, 20);
+  assert.equal(v.lab.score, 10);
   s = reduce(s, { type: 'lab:note', text: 'ahoj', t: 127000 }, g);
   assert.equal(view(s, g, 128000).lab.mech.journal.at(-1).text, 'ahoj');
 });
 
-test('paint: walking through a zone paints it and pays per 10 % + bonus', () => {
-  const g = mk({ paint: { cell: 8, brush: 10, per10: 2, bonus: 30, full: 90 } });
-  let s = reduce(start(g), { type: 'lab:toggle', mechanic: 'paint', on: true, t: 0 }, g);
-  const z = g.zones.find((x) => x.id === 'north'); // circle r=40 m
-  const before = view(s, g, 1).lab.mech.paint.shares.north;
-  assert.equal(before, 0);
-  // walk a lawnmower pattern over the circle
-  let t = 1000;
-  for (let y = -40; y <= 40; y += 8) for (let x = -40; x <= 40; x += 4) {
-    s = reduce(s, { type: 'position', fix: fix(g, { x: z.shape.center.x + x, y: z.shape.center.y + y }), t: (t += 1000) }, g);
-  }
-  const v = view(s, g, t);
-  assert.ok(v.lab.mech.paint.shares.north >= 0.9, `painted ${v.lab.mech.paint.shares.north}`);
-  const item = v.lab.points.bySrc.find((b) => b.src === 'paint');
-  assert.ok(item.pts >= 18 + 30);
-});
-
-test('paint: with items on, only a Štětec lets you paint', () => {
-  const g = mk({ paint: { cell: 8, brush: 10 }, items: [{ id: 'brush', name: 'Štětec', codes: [hashCode('STETEC')], paintBrush: 25 }] });
-  let s = start(g);
-  for (const m of ['paint', 'inventory']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
-  const z = g.zones.find((x) => x.id === 'north');
-  const go = (s, t) => reduce(s, { type: 'position', fix: fix(g, z.shape.center), t }, g);
-  s = go(go(s, 1000), 2000);
-  assert.equal(view(s, g, 2000).lab.mech.paint.shares.north, 0, 'no brush, no paint');
-  assert.equal(view(s, g, 2000).lab.mech.paint.canPaint, false);
-  s = reduce(s, { type: 'lab:give', id: idOf(g, 'stetec'), t: 3000 }, g);
-  s = go(s, 4000);
-  assert.ok(view(s, g, 4000).lab.mech.paint.shares.north > 0, 'with brush it paints');
-});
-
-test('inventory: first visit pays only with a sword (×2)', () => {
-  const g = mk({ points: { perZoneVisit: 10, visitSec: 10 }, items: [{ id: 'sword', name: 'Meč', zoneRate: 2 }] });
+test('first visit of a zone: flat points, no sword needed', () => {
+  const g = mk({ points: { perZoneVisit: 10, visitSec: 10 } });
   let s = initialState(g);
   for (const m of ['score', 'inventory']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
   s = reduce(s, { type: 'lab:start', t: 0 }, g);
   s = walk(g, s, at(g, 'north'), 0, 60000, (s, t) => reduce(s, { type: 'tick', t }, g));
-  assert.equal(s.lab.log.filter((e) => e.src === 'zone').length, 0, 'no sword, no points');
-  s = reduce(s, { type: 'lab:give', id: 'sword', t: 61000 }, g);
-  s = walk(g, s, at(g, 'north'), 65000, 90000, (s, t) => reduce(s, { type: 'tick', t }, g));
-  assert.equal(s.lab.log.filter((e) => e.src === 'zone').at(-1).pts, 20);
+  assert.deepEqual(s.lab.log.filter((e) => e.src === 'zone').map((e) => e.pts), [10]);
 });
 
-test('forge: craft a gas mask from filter + rag, it protects from contamination', () => {
+test('forge: craft a mask from filter + rag', () => {
   const sq = (x0, y0, d) => [[x0, y0], [x0 + d, y0], [x0 + d, y0 + d], [x0, y0 + d]].map(([x, y]) => { const ll = toLatLon(game0.origin, x, y); return [ll.lat, ll.lon]; });
   const game0 = loadGame(JSON.parse(readFileSync(new URL('./fixture-game.json', import.meta.url))));
   const g = mk({
-    contamination: { at: 0, every: 60, duration: 30, count: 1, perMinute: 2, zones: ['namesti'] },
     items: [
       { id: 'rag', name: 'Hadr', kind: 'base', codes: [hashCode('Hadr')] },
       { id: 'filter', name: 'Filtr', kind: 'part', codes: [hashCode('Filtr')] },
-      { id: 'mask', name: 'Plynová maska', kind: 'crafted', noContamination: true },
+      { id: 'mask', name: 'Plynová maska', kind: 'crafted', hidden: true },
     ],
     forge: { polygon: sq(300, 300, 30), craftSec: 20, recipes: [{ makes: 'mask', needs: ['filter', 'rag'] }] },
   });
   let s = initialState(g);
-  for (const m of ['score', 'inventory', 'contamination']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
+  for (const m of ['score', 'inventory']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
   s = reduce(s, { type: 'lab:start', t: 0 }, g);
   s = reduce(s, { type: 'lab:give', id: idOf(g, 'hadr'), t: 1 }, g);
   s = reduce(s, { type: 'lab:give', id: idOf(g, 'hadr'), t: 2 }, g);
@@ -162,10 +109,6 @@ test('forge: craft a gas mask from filter + rag, it protects from contamination'
   s = reduce(s, { type: 'lab:craft', recipe: 0, t: 10000 }, g);
   s = walk(g, s, { x: 315, y: 315 }, 15000, 35000, (s, t) => reduce(s, { type: 'tick', t }, g));
   assert.deepEqual(s.lab.items.map((x) => x.id), ['rag', 'mask']);
-  s = walk(g, s, at(g, 'namesti'), 40000, 160000, (s, t) => reduce(s, { type: 'tick', t }, g));
-  const v = view(s, g, 160000);
-  assert.equal(v.lab.mech.contamination.protected, true);
-  assert.equal(v.lab.points.bySrc.find((b) => b.src === 'contamination'), undefined);
 });
 
 test('boundary: warning outside (with slack), beacon catch gives a base item', () => {
@@ -206,27 +149,25 @@ test('part pick only while still in the zone where the outage was fixed', async 
   assert.equal(reducePickPart(s, g, { id: 'filter', t: 1 }).lab.items.length, 1, 'inside: pick works');
 });
 
-test('review: outage never in the Kaple or a dark zone; clouds come at `at`', async () => {
+test('review: outage never in the Kaple or a dark zone', async () => {
   const { readFileSync } = await import('node:fs');
   const { loadGame } = await import('../core/game.js');
   const { loadLab, darkNow, initialLab } = await import('../core/lab.js');
   const { outageNow } = await import('../core/mech/outage.js');
-  const { cloudsAt } = await import('../core/mech/contamination.js');
   const { safeZones } = await import('../core/mech/zonetypes.js');
   const g = loadGame(JSON.parse(readFileSync(new URL('../data/game.json', import.meta.url))));
   loadLab(g, JSON.parse(readFileSync(new URL('../data/lab.json', import.meta.url))));
-  let outs = 0, clouds = 0;
+  let outs = 0;
   for (let seed = 1; seed <= 40; seed++) {
-    const st = { zones: {}, lab: { ...initialLab({ dark: true, outage: true, contamination: true, zonetypes: true }), startedAt: seed * 1e7, seed: String(seed) } };
+    const st = { zones: {}, lab: { ...initialLab({ dark: true, outage: true, zonetypes: true }), startedAt: seed * 1e7, seed: String(seed) } };
     const safe = safeZones(st, g);
     for (let m = 0; m < 60; m += 0.5) {
       const now = st.lab.startedAt + m * 60000;
       const o = outageNow(st, g, now), d = darkNow(st, g, now);
-      if (cloudsAt(st, g, now).clouds.length) clouds++;
       if (o.active) { outs++; assert.ok(d?.zone !== o.zone && !safe.includes(o.zone), `outage in busy zone, seed ${seed} min ${m}`); }
     }
   }
-  assert.ok(outs > 0 && (clouds > 0 || !g.lab.contamination)); // LES: no clouds
+  assert.ok(outs > 0);
 });
 
 test('new items: backpack limit, battery runs out and recharges, library, market, chapel', async () => {
@@ -283,7 +224,7 @@ test('new items: backpack limit, battery runs out and recharges, library, market
   const { signedDistance } = await import('../core/geo.js');
   const go = (typeId, t) => {
     const z = g.zones.find((x) => x.id === zoneOfType(s, g, typeId)[0]);
-    const cells = g.lab.paintCells[z.id];
+    const cells = cellsOf(z);
     const c = cells.find((p) => signedDistance(p, z.shape) < -6) ?? cells[0];
     const ll2 = toLatLon(g.origin, c.x, c.y);
     for (let k = 0; k < 3; k++) s = reduce(s, { type: 'position', fix: { ...ll2, accuracy: 5 }, t: t + k }, g);
@@ -323,7 +264,7 @@ test('market + bakery: buy flour for an item, bake bread, sell it', async () => 
   s = reduce(s, { type: 'lab:start', t: 0 }, g);
   const go = (typeId, t) => {
     const z = g.zones.find((x) => x.id === zoneOfType(s, g, typeId)[0]);
-    const c = g.lab.paintCells[z.id].reduce((b, p) => (signedDistance(p, z.shape) < signedDistance(b, z.shape) ? p : b));
+    const c = cellsOf(z).reduce((b, p) => (signedDistance(p, z.shape) < signedDistance(b, z.shape) ? p : b));
     const ll = toLatLon(g.origin, c.x, c.y);
     for (let k = 0; k < 3; k++) s = reduce(s, { type: 'position', fix: { ...ll, accuracy: 5 }, t: t + k * 1000 }, g);
   };
@@ -346,7 +287,7 @@ test('market + bakery: buy flour for an item, bake bread, sell it', async () => 
   assert.equal(view(s, g, 135000).lab.points.total - before, price);
 });
 
-test('explored clues drop a base item about half the time, once each', async () => {
+test('explored clues give a base item or a recipe, half and half, once each', async () => {
   const { readFileSync } = await import('node:fs');
   const { loadGame } = await import('../core/game.js');
   const { loadLab } = await import('../core/lab.js');
@@ -357,12 +298,15 @@ test('explored clues drop a base item about half the time, once each', async () 
   const n = g.points.filter((p) => !p.unlock).length * 20;
   for (let seed = 1; seed <= 20; seed++) {
     let s = reduce(initialState(g), { type: 'lab:toggle', mechanic: 'inventory', on: true, t: 0 }, g);
+    s = reduce(s, { type: 'lab:toggle', mechanic: 'zonetypes', on: true, t: 0 }, g);
     s = reduce(s, { type: 'lab:start', t: seed * 1000 }, g);
     const inv = Object.fromEntries(g.points.filter((p) => !p.unlock).map((p) => [p.id, { startedAt: 0, revealAt: seed * 1000 + 1 }]));
     s = { ...s, investigations: inv };
     s = reduce(s, { type: 'tick', t: seed * 1000 + 5000 }, g);
     s = reduce(s, { type: 'tick', t: seed * 1000 + 10000 }, g);
     drops += s.lab.items.length;
+    // every clue gave exactly one thing: an item or a recipe (or an item once all recipes are known)
+    assert.equal(s.lab.items.length + (s.lab.known ?? []).length, n / 20);
   }
-  assert.ok(drops > n * 0.25 && drops < n * 0.75, `drops ${drops} of ${n}`);
+  assert.ok(drops > n * 0.25 && drops < n * 0.9, `drops ${drops} of ${n}`);
 });

@@ -9,7 +9,7 @@ import { toLatLon } from '../core/geo.js';
 import { initialState, reduce } from '../core/state.js';
 import { view } from '../core/rules.js';
 import { questNow } from '../core/mech/quests.js';
-import { gameEvent, gates } from '../core/mech/events.js';
+import { gameEvent } from '../core/mech/events.js';
 import { zoneOfType } from '../core/mech/zonetypes.js';
 import { outageZone } from '../core/mech/outage.js';
 
@@ -33,18 +33,15 @@ const startAll = (g, seed = '1234', mechs = ['score', 'inventory', 'zonetypes', 
 const go = (g, s, p, t) => reduce(reduce(s, { type: 'position', fix: fix(g, p), t }, g), { type: 'tick', t }, g);
 const stay = (g, s, p, t0, t1) => { for (let t = t0; t <= t1; t += 5000) s = go(g, s, p, t); return s; };
 
-test('first visit of a zone pays once (after visitSec), only with a sword', () => {
+test('first visit of a zone pays once (after visitSec), flat, no sword needed', () => {
   const g = real({ events: undefined });
   const z = g.zones[0], p = zoneAt(g, z.id);
   let s = startAll(g, '1234', ['score', 'inventory']);
-  s = stay(g, s, p, 0, 60000);
-  assert.equal(s.lab.log.filter((e) => e.src === 'zone').length, 0, 'no sword: nothing');
-  s = reduce(s, { type: 'lab:give', id: 'sword', t: 61000 }, g);
-  s = stay(g, s, p, 65000, 65000);
+  s = stay(g, s, p, 0, 5000);
   assert.equal(s.lab.log.filter((e) => e.src === 'zone').length, 0, 'not yet after 5 s');
-  s = stay(g, s, p, 75000, 120000);
+  s = stay(g, s, p, 10000, 120000);
   const z1 = s.lab.log.filter((e) => e.src === 'zone');
-  assert.equal(z1.length, 1); assert.equal(z1[0].pts, 30);
+  assert.equal(z1.length, 1); assert.equal(z1[0].pts, g.lab.points.perZoneVisit);
 });
 
 test('last 10 minutes: gains count ×2', () => {
@@ -55,7 +52,7 @@ test('last 10 minutes: gains count ×2', () => {
   assert.ok(s.lab.finalGameMs === 50 * 60000, `final from ${s.lab.finalGameMs}`);
   s = stay(g, s, zoneAt(g, g.zones[0].id), 51 * 60000, 52 * 60000);
   const e = s.lab.log.filter((x) => x.src === 'zone').at(-1);
-  assert.equal(e.pts, 60); assert.match(e.label, /×2 závěr/);
+  assert.equal(e.pts, g.lab.points.perZoneVisit * 2); assert.match(e.label, /×2 závěr/);
 });
 
 test('quests: open at 30 min, reach it = points and the next; miss = chain over', () => {
@@ -86,10 +83,6 @@ test('events: one per game, from the seed; drought blocks flour; broken bag limi
   const t = e.startMs + 1000;
   for (let i = 0; i < 5; i++) s = reduce(s, { type: 'lab:give', id: 'rag', t }, g);
   assert.equal(s.lab.items.length, 3, 'only 3 fit during the event');
-  // gates: seed with gates has 2 spots far apart
-  let gs = null;
-  for (let i = 0; i < 200 && !gs; i++) if (gameEvent(startAll(g, String(3000 + i)), g).id === 'gates') gs = String(3000 + i);
-  assert.equal(gates(startAll(g, gs), g).length, 2);
 });
 
 test('Kaple hides one item; Rozvodna repairs only on request; battery can be the part', () => {

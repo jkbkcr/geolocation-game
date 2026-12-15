@@ -7,17 +7,18 @@ import { loadLab } from '../core/lab.js';
 import { toLatLon } from '../core/geo.js';
 import { initialState, reduce } from '../core/state.js';
 import { view } from '../core/rules.js';
-import { forestsAt, monstersAt } from '../core/mech/forest.js';
+import { forestsAt, monstersAt, spawnList } from '../core/mech/forest.js';
+import * as zoneTypesMod from '../core/mech/zonetypes.js';
 
 const g = loadGame(JSON.parse(readFileSync(new URL('../data/game.json', import.meta.url))));
 const labData = JSON.parse(readFileSync(new URL('../data/lab.json', import.meta.url)));
 // Pin the forest timing these tests were written for (defaults may change)
-Object.assign(labData.forest, { at: 5, radius: 70, speed: 10, spawnEvery: 2, lifeMin: 12 });
+Object.assign(labData.forest, { at: 0, radius: 70, speed: 10, lifeMin: 5 });
 loadLab(g, labData);
 const fix = (p) => ({ ...toLatLon(g.origin, p.x, p.y), accuracy: 3 });
 const begin = () => {
   let s = initialState(g);
-  for (const m of ['score', 'inventory', 'forest']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
+  for (const m of ['score', 'inventory', 'forest', 'zonetypes']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
   s = reduce(s, { type: 'lab:start', t: 0 }, g);
   return { ...s, lab: { ...s.lab, seed: '4321' } };
 };
@@ -31,32 +32,51 @@ const chase = (s, k, t0, sec) => {
   return s;
 };
 
-test('forest grows at `at` and moves; monsters only visible from inside', () => {
+test('forest is there from minute 0 (and before the start as a preview) and moves; trolls only visible from inside', () => {
   const s = begin();
-  assert.equal(forestsAt(s, g, 4 * 60000).forests.length, 0);
-  const a = forestsAt(s, g, 6 * 60000).forests[0], b = forestsAt(s, g, 16 * 60000).forests[0];
+  const idle = { ...initialState(g), lab: { ...initialState(g).lab, seed: '4321', enabled: { forest: true } } };
+  assert.equal(forestsAt(idle, g, 0).forests.length, 1, 'preview before the start');
+  const a = forestsAt(s, g, 0).forests[0], b = forestsAt(s, g, 10 * 60000).forests[0];
   assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 20, 'it moves');
-  assert.ok(monstersAt(s, g, 6 * 60000).length >= 1);
+  assert.equal(monstersAt(s, g, 4 * 60000).length, 0, 'no troll before minute 5');
+  assert.equal(monstersAt(s, g, 6 * 60000).length, 1);
+  assert.equal(monstersAt(s, g, 11 * 60000).length, 0, 'it lives 5 minutes');
   assert.equal(view(s, g, 6 * 60000).lab.mech.forest.monsters.length, 0, 'hidden from outside');
 });
 
-test('sword kills a wolf (points + pelt, sold on the market); no sword = hurt', () => {
+test('trolls: levels 1–3 at 5…55 min; Meč kills level 1, then it is dull until a Brousek', () => {
+  assert.deepEqual(spawnList(g).map((x) => [x.at, x.type.level]), [[5, 1], [15, 1], [25, 1], [35, 2], [45, 2], [55, 3]]);
   let s = begin();
-  const ms = monstersAt(s, g, 12 * 60000);
-  const wolf = ms.find((m) => m.type.id === 'wolf');
-  assert.ok(wolf, ms.map((m) => m.type.id).join());
-  // without a sword: hurt
-  let h = chase(s, wolf.k, 12 * 60000, 30);
-  assert.ok((h.lab.forest?.hurtMs ?? 0) > 20000);
-  // with a sword: killed
   s = reduce(s, { type: 'lab:give', id: 'sword', t: 1 }, g);
-  s = chase(s, wolf.k, 12 * 60000, 10);
-  assert.ok(s.lab.forest.killed.includes(wolf.k));
+  s = reduce(s, { type: 'lab:give', id: 'whetstone', t: 1 }, g);
+  const t1 = monstersAt(s, g, 6 * 60000)[0];
+  s = chase(s, t1.k, 6 * 60000, 10);
+  assert.ok(s.lab.forest.killed.includes(t1.k));
   assert.equal(s.lab.log.filter((e) => e.src === 'forest').at(-1).pts, 10);
-  assert.ok(s.lab.items.some((x) => x.id === 'pelt'));
-  // Elfí kápě: no harm even without a fitting sword
+  assert.ok(s.lab.items.some((x) => x.id === 'trolltooth'));
+  assert.equal(s.lab.forest.dull, true, 'dull after the fight');
+  s = reduce(s, { type: 'lab:sharpen', t: 7 * 60000 }, g);
+  assert.equal(s.lab.forest.dull, false);
+  assert.ok(!s.lab.items.some((x) => x.id === 'whetstone'), 'Brousek used up');
+  // the level 2 troll needs the Runový meč: with a Meč you die
+  const t2 = monstersAt(s, g, 36 * 60000)[0];
+  assert.equal(t2.type.level, 2);
+  const d = chase(s, t2.k, 36 * 60000, 3);
+  assert.ok(d.lab.dead != null, 'killed by the troll');
+  // dead: no inventory actions, clues locked; the Kaple revives
+  assert.equal(reduce(d, { type: 'lab:sharpen', t: 37 * 60000 }, g), d);
+  const { zoneOfType } = zoneTypesMod;
+  const kz = g.zones.find((z) => z.id === zoneOfType(d, g, 'chapel')[0]);
+  const c = kz.shape.points.reduce((a2, p) => ({ x: a2.x + p.x / kz.shape.points.length, y: a2.y + p.y / kz.shape.points.length }), { x: 0, y: 0 });
+  let r = d;
+  for (let t = 37 * 60000; t <= 37 * 60000 + 20000; t += 5000) r = reduce(reduce(r, { type: 'position', fix: fix(c), t }, g), { type: 'tick', t }, g);
+  assert.equal(r.lab.dead, null, 'revived in the Kaple');
+});
+
+test('Elfí kápě: trolls do not see you', () => {
   let k = begin();
   k = reduce(k, { type: 'lab:give', id: 'mask', t: 1 }, g);
-  k = chase(k, wolf.k, 12 * 60000, 20);
-  assert.equal(k.lab.forest?.hurtMs ?? 0, 0);
+  const t1 = monstersAt(k, g, 6 * 60000)[0];
+  k = chase(k, t1.k, 6 * 60000, 20);
+  assert.equal(k.lab.dead ?? null, null);
 });

@@ -18,10 +18,14 @@ test('clues override replaces the whole map', () => {
   assert.deepEqual(r.lab.clues, { b: { type: 'fake' } });
 });
 
-test('older saved items list gets the new default items added', async () => {
+test('items, recipes and trolls come only from lab.json (old saved copies ignored)', async () => {
   const { applyOverrides } = await import('../core/labconfig.js');
-  const r = applyOverrides({ settings: {}, points: [] }, { items: [{ id: 'sword', zoneRate: 2 }, { id: 'rag' }] }, { lab: { items: [{ id: 'sword', zoneRate: 5 }] } });
-  assert.deepEqual(r.lab.items, [{ id: 'sword', zoneRate: 5 }, { id: 'rag' }]);
+  const defs = { items: [{ id: 'sword' }, { id: 'rag' }], forge: { craftSec: 20, recipes: [{ makes: 'a' }] }, forest: { radius: 100, spawn: [{ at: 5 }], monsters: [{ id: 't' }] } };
+  const r = applyOverrides({ settings: {}, points: [] }, defs, { lab: { items: [{ id: 'sword', zoneRate: 5 }], forge: { craftSec: 30, recipes: [] }, forest: { radius: 80, monsters: [] }, contamination: { at: 1 } } });
+  assert.deepEqual(r.lab.items, defs.items);
+  assert.deepEqual(r.lab.forge, { craftSec: 30, recipes: [{ makes: 'a' }] });
+  assert.deepEqual(r.lab.forest, { radius: 80, spawn: [{ at: 5 }], monsters: [{ id: 't' }] });
+  assert.equal(r.lab.contamination, undefined);
 });
 
 test('default messages added later show up in older saved settings', () => {

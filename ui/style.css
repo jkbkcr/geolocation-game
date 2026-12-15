@@ -205,3 +205,19 @@ dialog > button.xclose { position: sticky; top: 0; z-index: 5; display: block; w
 dialog > h2 { padding-right: 46px; }
 .x2 { color: #ffd54a; font-weight: 700; }
 #hudScore.final { color: #ffd54a; border-color: #8a6d10; box-shadow: 0 0 10px rgba(255,213,74,.35); }
+/* 🎛 organiser panel (LES v7): game key, speed, game control, time slider */
+#orgBtn { padding: 4px 10px; font-size: 15px; border-color: #4a3e1e; }
+#orgPanel { padding: 6px 10px 8px; border-bottom: 1px solid var(--line); background: #0c0a06; }
+#orgPanel .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+#orgPanel .f { display: flex; gap: 6px; align-items: center; margin: 0; }
+#orgPanel input[type=text], #orgPanel #orgSeed { width: 6em; }
+#orgPanel button { padding: 5px 10px; }
+#orgPanel button.on { border-color: #c0a868; color: #f0d890; }
+#orgPanel .orgTime input { flex: 1; min-width: 120px; }
+#orgPanel .small { margin: 2px 0; }
+#hudScore { white-space: nowrap; }
+/* LES v7: room for 🎛 in the top row */
+#hud { gap: 6px; padding-right: 6px; }
+#hud .clk { font-size: 14px; }
+#labHelpBtn, #orgBtn { padding: 4px 8px; }
+#hudScore { padding-left: 10px; padding-right: 10px; }

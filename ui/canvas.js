@@ -1,4 +1,3 @@
-import { inBlob } from '../core/mech/blob.js';
 import { inForestOne } from '../core/mech/forest.js';
 // Canvas map in local metres. North up. No basemap.
 // Draws: 50 m grid, zones (brighter when you're inside), trail, revealed
@@ -104,20 +103,24 @@ export class MapView {
     const active = new Set(this.view?.activeZones ?? []);
     const dark = new Set(this.view?.lab?.dark ?? []);
     for (const z of this.game.zones) this.drawZone(z, active.has(z.id), dark.has(z.id));
-    this.drawPaint();
     this.drawHazards();
+    this.drawBreadLine();
     this.drawLabAreas();
     this.drawAttribution();
     if (!this.state) return;
     this.drawHints();
     this.drawBeacon();
     this.drawQuest();
-    if (this.view?.lab?.enabled.fog) { this.drawFog(); if (this.view.lab.mech?.hintsInFog) this.drawHints(); } // Svítilna
+    const eclipse = this.view?.lab?.mech?.event?.eclipse; // Zatmění: only a small circle, no trail
+    const preview = this.view?.lab?.status === 'idle'; // before the start: the whole layout, no fog
+    if ((this.view?.lab?.enabled.fog && !preview) || eclipse) { this.drawFog(eclipse); if (this.view.lab.mech?.hintsInFog && !eclipse) this.drawHints(); } // Svítilna
     this.drawForest();
     this.drawRevealed();
     if (!this.hideMe()) this.drawTrail();
     this.drawFound();
     this.drawEndPlace();
+    this.drawForestBlind(); // inside the forest you don't see out
+    this.drawMonsters();
     if (this.hideMe()) this.drawForgeArrow(); else this.drawPosition();
     this.drawCompass();
     this.drawScale();
@@ -223,9 +226,8 @@ export class MapView {
       this.drawLooted(z, x + 20, y - 14);
       return;
     }
-    // Ordinary zones: just the outline (painting fills them in), no names
-    const blank = true; // faint fill: a clean, dark map (painting was removed)
-    ctx.globalAlpha = blank ? (active ? 0.12 : 0.05) : active ? 0.4 : 0.18; ctx.fillStyle = z.color ?? '#446'; ctx.fill();
+    // Ordinary zones: a faint fill and the outline, no names (a clean, dark map)
+    ctx.globalAlpha = active ? 0.12 : 0.05; ctx.fillStyle = z.color ?? '#446'; ctx.fill();
     ctx.globalAlpha = active ? 1 : 0.6; ctx.strokeStyle = z.color ?? '#446'; ctx.lineWidth = active ? 2.5 : 1.5; ctx.stroke();
     ctx.globalAlpha = 1;
     const sh = z.shape.type === 'multi' ? z.shape.parts[0] : z.shape;
@@ -247,21 +249,20 @@ export class MapView {
       const c = z.shape.type === 'circle' ? z.shape.center : centroid(z.shape.points);
       const [x, y] = this.toScreen(c);
       ctx.globalAlpha = 0.85; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x, y - 6, 15, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = 1; ctx.font = '20px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(T.icon, x, y - 6);
+      ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.font = '20px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(T.icon, x, y - 6);
     }
     ctx.restore();
   }
 
-  // Zone already "looted" (first-visit points taken with a sword): a small 🗡️
+  // Zone already visited (first-visit points taken): a small ✓
   drawLooted(z, x, y) {
     if (this.state?.lab?.visited?.[z.id] == null) return;
     const { ctx } = this;
     ctx.globalAlpha = 0.9; ctx.font = '15px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('🗡️', x, y); ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
+    ctx.fillStyle = '#9fe08a'; ctx.fillText('✓', x, y); ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
   }
 
-  // Lab: contaminated zones (yellow-green hatching ☢) and the zone with an
-  // outage (red, blinking ⚠). See core/mech/.
+  // Lab: the zone with a curse (red, blinking ⚠). See core/mech/.
   drawHazards() {
     const M = this.view?.lab?.mech;
     if (!M || this.view.lab.status !== 'running') return;
@@ -274,22 +275,6 @@ export class MapView {
       ctx.fillText(sym, x, y); ctx.textBaseline = 'alphabetic';
     };
     ctx.save();
-    // Contamination clouds: grid cells within the radius (yellow-green ☢)
-    const cell = M.contamination?.cell ?? 10;
-    for (const k of M.contamination?.clouds ?? []) {
-      ctx.fillStyle = '#c8d228';
-      const r = k.r * 1.35, x0 = Math.floor((k.x - r) / cell), x1 = Math.ceil((k.x + r) / cell), y0 = Math.floor((k.y - r) / cell), y1 = Math.ceil((k.y + r) / cell);
-      for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) {
-        const cx = (i + 0.5) * cell, cy = (j + 0.5) * cell, d = Math.hypot(cx - k.x, cy - k.y);
-        if (!inBlob(k, { x: cx, y: cy })) continue;
-        const [sx, sy] = this.toScreen({ x: i * cell, y: (j + 1) * cell });
-        ctx.globalAlpha = 0.22 + 0.25 * Math.max(0, 1 - d / r);
-        ctx.fillRect(sx, sy, cell * this.scale + 0.5, cell * this.scale + 0.5);
-      }
-      const [mx, my] = this.toScreen(k);
-      ctx.globalAlpha = 0.9; ctx.fillStyle = '#e0e840'; ctx.font = 'bold 22px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('☢', mx, my); ctx.textBaseline = 'alphabetic';
-    }
     const O = M.outage;
     if (O?.active) {
       const z = zone(O.zone);
@@ -304,33 +289,6 @@ export class MapView {
     ctx.restore();
   }
 
-  // Lab: painted parts of zones (core/mech/paint.js), clipped to the zone,
-  // with the share painted under the zone name.
-  drawPaint() {
-    const P = this.view?.lab?.mech?.paint;
-    if (!P) return;
-    const { ctx } = this;
-    const half = P.size / 2, px = P.size * this.scale + 0.6;
-    for (const z of this.game.zones) {
-      const idx = P.painted[z.id] ?? [], cells = P.cells[z.id] ?? [];
-      ctx.save();
-      if (idx.length) {
-        this.shapePath(z.shape); ctx.clip();
-        ctx.globalAlpha = 0.55; ctx.fillStyle = z.color ?? '#446';
-        for (const i of idx) { const c = cells[i]; if (!c) continue; const [x, y] = this.toScreen({ x: c.x - half, y: c.y + half }); ctx.fillRect(x, y, px, px); }
-      }
-      ctx.restore();
-      // Paint share only for the zone you stand in
-      if (!(this.view?.activeZones ?? []).includes(z.id) || this.view?.lab?.inactive?.includes(z.id)) continue;
-      const share = P.shares[z.id] ?? 0;
-      const c = z.shape.type === 'circle' ? z.shape.center : centroid(z.shape.points);
-      const top = z.shape.type === 'circle' ? c.y + z.shape.radius : Math.max(...z.shape.points.map((p) => p.y));
-      const [x] = this.toScreen(c), [, y] = this.toScreen({ x: 0, y: top });
-      ctx.globalAlpha = 1; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center';
-      ctx.fillStyle = share * 100 >= P.full ? '#9fe08a' : '#b0b0b0';
-      ctx.fillText(share * 100 >= P.full ? `✓ vybarveno ${Math.round(share * 100)} %` : `🎨 ${Math.round(share * 100)} %`, x, y + 16);
-    }
-  }
 
   drawTrail() {
     const { ctx } = this;
@@ -395,7 +353,7 @@ export class MapView {
   // into it); from inside it is see-through and shows the monsters.
   drawForest() {
     const F = this.view?.lab?.mech?.forest;
-    if (!F?.forests?.length || this.view.lab.status !== 'running') return;
+    if (!F?.forests?.length || !['running', 'idle', 'paused'].includes(this.view.lab.status)) return; // idle: preview of the start
     const { ctx } = this, cell = F.cell ?? 10;
     ctx.save();
     for (const k of F.forests) {
@@ -418,16 +376,71 @@ export class MapView {
         ctx.fillText('🌲', mx, my);
       }
     }
-    ctx.globalAlpha = 1;
-    for (const m of F.monsters ?? []) {
+    ctx.restore();
+  }
+
+  // Inside the forest: everything outside it is dark (you don't see out).
+  drawForestBlind() {
+    const F = this.view?.lab?.mech?.forest;
+    if (!F?.inside || !['running', 'paused'].includes(this.view.lab.status)) return; // not in the preview before the start
+    const { w, h } = this, dpr = devicePixelRatio || 1;
+    if (!this.blind) this.blind = document.createElement('canvas');
+    const f = this.blind;
+    if (f.width !== this.c.width || f.height !== this.c.height) { f.width = this.c.width; f.height = this.c.height; }
+    const g = f.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = 'rgba(0,0,0,0.97)'; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
+    for (const k of F.forests) {
+      const G = k.grid;
+      if (!G) continue;
+      const cw = G.cell * this.scale + 0.8;
+      for (let j = 0; j < G.rows; j++) for (let i = 0; i < G.cols; i++) {
+        if (!G.bits[j * G.cols + i]) continue;
+        const [sx, sy] = this.toScreen({ x: (G.x0 + i) * G.cell, y: (G.y0 + j + 1) * G.cell });
+        g.fillRect(sx - 0.4, sy - 0.4, cw, cw);
+      }
+    }
+    this.ctx.save(); this.ctx.setTransform(1, 0, 0, 1, 0, 0); this.ctx.drawImage(f, 0, 0); this.ctx.restore();
+  }
+
+  drawMonsters() {
+    const F = this.view?.lab?.mech?.forest;
+    if (!F?.monsters?.length) return;
+    const { ctx } = this;
+    ctx.save();
+    for (const m of F.monsters) {
       const [x, y] = this.toScreen(m);
       ctx.font = '22px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(m.icon, x, y);
-      ctx.font = 'bold 11px system-ui'; ctx.fillStyle = '#e0f0c0'; ctx.fillText(m.name, x, y + 18);
+      ctx.font = 'bold 11px system-ui'; ctx.fillStyle = '#e0f0c0'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+      const label = `${m.name}${m.level ? ` (${m.level})` : ''}`;
+      ctx.strokeText(label, x, y + 18); ctx.fillText(label, x, y + 18);
     }
     ctx.restore();
   }
 
-  // Lab: quest place (🧭 pulsing) and closed gates (🚧, event).
+  // Before the start: the line Tržiště → Pekárna with the bread price
+  drawBreadLine() {
+    const Z = this.view?.lab?.mech?.zoneTypes;
+    if (!Z?.breadLine || this.view.lab.started) return;
+    const { ctx } = this;
+    const [ax, ay] = this.toScreen(Z.breadLine.a), [bx, by] = this.toScreen(Z.breadLine.b);
+    ctx.save();
+    ctx.strokeStyle = '#e0a860'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.globalAlpha = 0.9;
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.setLineDash([]);
+    const mx = (ax + bx) / 2, my = (ay + by) / 2;
+    const d = Math.round(Math.hypot(Z.breadLine.a.x - Z.breadLine.b.x, Z.breadLine.a.y - Z.breadLine.b.y));
+    const txt = `🍞 ${d} m → chléb ${Z.breadBase} b`;
+    ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(txt).width + 12;
+    ctx.globalAlpha = 0.85; ctx.fillStyle = '#000'; ctx.fillRect(mx - tw / 2, my - 11, tw, 22);
+    ctx.globalAlpha = 1; ctx.fillStyle = '#f0c890'; ctx.fillText(txt, mx, my);
+    ctx.restore();
+  }
+
+  // Lab: quest place (🧭 pulsing).
   drawQuest() {
     const M = this.view?.lab?.mech;
     const { ctx } = this;
@@ -440,12 +453,6 @@ export class MapView {
       ctx.strokeStyle = '#5ac8dc'; ctx.lineWidth = 3; ctx.stroke();
       ctx.font = '20px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🧭', x, y);
       ctx.font = 'bold 12px system-ui'; ctx.fillStyle = '#8ae0f0'; ctx.fillText(`Výprava ${q.k + 1}`, x, y - q.r * this.scale - 10);
-    }
-    for (const g of M?.event?.gates ?? []) {
-      const [x, y] = this.toScreen(g);
-      ctx.beginPath(); ctx.arc(x, y, g.r * this.scale, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(220,60,40,.25)'; ctx.fill(); ctx.strokeStyle = '#e05040'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.font = '18px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🚧', x, y);
     }
     ctx.restore();
   }
@@ -534,7 +541,7 @@ export class MapView {
 
   // Lab: fog of war. Black everywhere except 80 m around you and 40 m
   // around every point of your trail.
-  drawFog() {
+  drawFog(eclipse = null) {
     const { w, h } = this;
     const dpr = devicePixelRatio || 1;
     if (!this.fog) this.fog = document.createElement('canvas');
@@ -553,10 +560,10 @@ export class MapView {
       grad.addColorStop(0, 'rgba(0,0,0,1)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = grad; g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2); g.fill();
     };
-    const t = this.state.trail;
+    const t = eclipse ? [] : this.state.trail; // Zatmění: the trail stays dark
     const step = Math.max(1, Math.floor(t.length / 400));
     for (let i = 0; i < t.length; i += step) hole({ x: t[i][0], y: t[i][1] }, this.view.lab.fog?.trail ?? 40);
-    if (this.state.position && !this.hideMe()) hole(this.state.position, this.view.lab.fog?.radius ?? 80);
+    if (this.state.position && !this.hideMe()) hole(this.state.position, eclipse ?? this.view.lab.fog?.radius ?? 80);
     this.ctx.save(); this.ctx.setTransform(1, 0, 0, 1, 0, 0); this.ctx.drawImage(f, 0, 0); this.ctx.restore();
   }
 

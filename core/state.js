@@ -4,7 +4,7 @@
 import { toLocal, signedDistance } from './geo.js';
 import { initialFence, updateFence } from './geofence.js';
 import { canInvestigate } from './rules.js';
-import { reduceLab, initialLab, newSeed } from './lab.js';
+import { reduceLab, initialLab, newSeed, gameMs } from './lab.js';
 import { onPositionMech } from './mech/index.js';
 
 export const TRAIL_MAX = 2000;     // points kept
@@ -41,6 +41,24 @@ export function reduce(state, action, game) {
     // keeps where you stand and which mechanics are switched on.
     case 'lab:reset':
       return { ...initialState(game), position: state.position, recent: state.recent, zones: state.zones, lab: { ...initialLab(state.lab?.enabled), seed: newSeed(action.t ?? 0) } };
+    // Organiser panel: a new game key (a running game starts again from 0 with
+    // it), and the time slider (forward = time jumps ahead; back = the game
+    // starts again with the same key at that minute, what you did is gone).
+    case 'lab:setSeed':
+    case 'lab:timeJump': {
+      const L = state.lab ?? {}, t = action.t ?? 0, started = L.startedAt != null;
+      const restart = (seed, ms) => reduceLab({ ...initialState(game), position: state.position, recent: state.recent, zones: state.zones,
+        lab: { ...initialLab(L.enabled), seed, startedAt: t - ms, lastTick: t - ms } }, { type: 'tick', t }, game);
+      if (action.type === 'lab:setSeed') {
+        const seed = String(action.seed ?? '').trim();
+        if (!seed) return state;
+        return started ? restart(seed, 0) : { ...state, lab: { ...L, seed } };
+      }
+      if (!started || L.endedAt != null) return state;
+      const target = Math.max(0, (action.min ?? 0) * 60000), now = gameMs(state, t) ?? 0;
+      if (target >= now) return reduceLab(state, { type: 'lab:timeShift', ms: target - now, t }, game);
+      return restart(L.seed, target);
+    }
     // Every other lab action (lab:start, lab:code, lab:craft, …) and the clock tick
     default: return action.type === 'tick' || action.type?.startsWith('lab:') ? reduceLab(state, action, game) : state;
   }

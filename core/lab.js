@@ -143,7 +143,7 @@ export function initialLab(enabled = {}) {
     beaconHits: 0,
     beaconShift: 0,    // debug "move beacon now" presses
     log: [],           // points events: { t, src, pts, label } (see addPoints)
-    ...initialMech(),  // outage, contamination, notes (core/mech/)
+    ...initialMech(),  // outage, notes, items (core/mech/)
   };
 }
 
@@ -200,6 +200,7 @@ export function lockReason(state, game, pointId, now) {
     const st = labStatus(state);
     return st === 'idle' || waitingMs(state, now) > 0 ? 'notStarted' : st === 'paused' ? 'paused' : 'ended';
   }
+  if (state.lab?.dead != null) return 'dead'; // killed by a troll: revive in the Kaple first
   const z = game.lab.pointZone?.[pointId];
   return z && isZoneDark(state, game, z, now) && !effect(state, game, 'darkWorks') ? 'dark' : null;
 }
@@ -312,6 +313,7 @@ export function reduceLab(state, action, game) {
     case 'lab:reroll': // before the start: new random layout (zones, clues, event) to preview
       return lab.startedAt == null ? { ...state, lab: { ...lab, seed: newSeed(t, lab.seed) } } : state;
     case 'lab:timeShift': // test: game time jumps ahead by ms (the ⏩ ×20 button), then a normal tick
+      if (labStatus(state) === 'paused') return { ...state, lab: { ...lab, startedAt: lab.startedAt - action.ms } };
       return labStatus(state) === 'running' ? tick({ ...state, lab: { ...lab, startedAt: lab.startedAt - action.ms } }, game, t) : state;
     case 'lab:beaconMove': // debug: jump the beacon to a new place right now
       return { ...state, lab: { ...state.lab, beaconShift: (state.lab.beaconShift ?? 0) + 1 } };
@@ -354,7 +356,7 @@ function tickTo(state, game, t) {
       const n = b.centers.length;
       const hit = Array.from({ length: n }, (_, i) => beaconSpot(state, game, beaconPeriod, i))
         .some((c) => Math.hypot(p.x - c.x, p.y - c.y) <= b.radius + 5);
-      if (hit && t - p.t < 20000 && !isOutside(state)) { beaconHits += 1; caught = true; }
+      if (hit && t - p.t < 20000 && !isOutside(state) && lab.dead == null) { beaconHits += 1; caught = true; }
     }
     beaconPeriod = b.period;
   }
@@ -371,11 +373,12 @@ function tickTo(state, game, t) {
   // number per beacon, so it never shifts beacon places, zones or items.
   if (caught && gameRng(state, game, `beaconDrop:${beaconPeriod}`)() * 100 < (game.lab.beacon.itemChance ?? 50)) out = giveRandom(out, game, 'base', `beaconItem:${beaconPeriod}`, t, 'maják'); // inventory
   out = clueDrops(out, game, t);
-  return tickMech(out, game, t, dt); // outage, contamination
+  return tickMech(out, game, t, dt); // outage, forest, zone types…
 }
 
-// Explored clue (or place): clueItemChance % (default 50) for a random base
-// item, once per clue. Own seeded roll per clue (doesn't shift other randomness).
+// Explored clue: either a random base item (clueItemChance %, default 50) or
+// a recipe you don't know yet (the rest; an item if you know them all).
+// Once per clue, own seeded roll per clue (doesn't shift other randomness).
 function clueDrops(state, game, t) {
   if (!on(state, 'inventory')) return state;
   const done = state.lab.clueDrops ?? [];
@@ -383,18 +386,17 @@ function clueDrops(state, game, t) {
   if (!fresh.length) return state;
   let s = { ...state, lab: { ...state.lab, clueDrops: [...done, ...fresh.map((p) => p.id)] } };
   for (const p of fresh) {
-    if (gameRng(state, game, `clueDrop:${p.id}`)() * 100 < (game.lab.clueItemChance ?? 50)) s = giveRandom(s, game, 'base', `clueItem:${p.id}`, t, `indicie ${p.title}`);
-    s = clueRecipe(s, game, p, t);
+    const item = gameRng(state, game, `clueDrop:${p.id}`)() * 100 < (game.lab.clueItemChance ?? 50);
+    const learned = item ? s : clueRecipe(s, game, p, t);
+    s = learned !== s ? learned : giveRandom(s, game, 'base', `clueItem:${p.id}`, t, `indicie ${p.title}`);
   }
   return s;
 }
 
-// LES: every explored clue teaches one recipe you don't know yet
-// (lab.clueRecipeChance %, default 100), picked by the game seed.
+// A recipe you don't know yet, picked by the game seed.
 function clueRecipe(state, game, p, t) {
   const R = game.lab?.forge?.recipes ?? [];
   if (!on(state, 'zonetypes') || !R.length) return state;
-  if (gameRng(state, game, `clueRecipe:${p.id}`)() * 100 >= (game.lab.clueRecipeChance ?? 100)) return state;
   const known = state.lab.known ?? [];
   const left = R.map((r, i) => i).filter((i) => !R[i].start && !known.includes(i));
   if (!left.length) return state;
@@ -416,7 +418,7 @@ const isOutside = (state) => on(state, 'boundary') && !!state.lab?.outside;
 // computed. Every source shows up in the points overview by its `src`.
 export const SRC_LABELS = {
   zone: 'Navštívené zóny', clue: 'Prozkoumané indicie', beacon: 'Maják', quest: 'Výpravy', event: 'Událost', forest: 'Les',
-  market: 'Tržiště', outage: 'Kletby', contamination: 'Zamoření', paint: 'Vybarvené zóny', item: 'Předměty',
+  market: 'Tržiště', outage: 'Kletby', item: 'Předměty',
 };
 export function addPoints(state, src, pts, label, t) {
   const lab = state.lab ?? initialLab();
@@ -430,12 +432,12 @@ export function finalMult(state, t) {
   return f != null && g != null && g >= f ? state.lab.finalMultiplier ?? 2 : 1;
 }
 // Computed sources: (state, game, ctx) => [{ src, pts, label?, t? }]. Other
-// mechanics can push their own (e.g. minus points for time in contamination).
+// mechanics can push their own (e.g. Lovecká zbroj points for time in the forest).
 export const SCORE_SOURCES = [
   (state, game, { P, now }) => game.points.filter((p) => state.investigations?.[p.id] && now >= state.investigations[p.id].revealAt)
     .map((p) => { const t = state.investigations[p.id].revealAt, m = finalMult(state, t);
       return { src: 'clue', pts: Math.round((P.perClue ?? 10) * m), label: m > 1 ? `${p.title} (×${m} závěr)` : p.title, t }; }),
-  mechScore, // contamination minus points, explored places (core/mech/)
+  mechScore, // continuous points of the mechanics (core/mech/)
 ];
 
 export function pointsOverview(state, game, now) {
@@ -491,7 +493,7 @@ export function labView(state, game, now) {
   // This game's random event: told at the start as a message (closable with ✕,
   // stays in Přehled › Události a zprávy)
   const E = mech.event;
-  if (E && lab.startedAt != null && !waiting) messages.push({ id: `event-${lab.startedAt}`, text: `${E.icon ?? '❗'} Událost této hry: ${E.name}${E.id === 'timeHunt' ? ' (celou hru)' : ` (od ${E.startMin}. minuty)`} – ${E.text}`, at: lab.startedAt });
+  if (E && lab.startedAt != null && !waiting) messages.push({ id: `event-${lab.startedAt}`, text: `${E.icon ?? '❗'} Událost této hry: ${E.name} (od ${E.startMin}. minuty) – ${E.text}`, at: lab.startedAt });
   if (ended) messages.push({ id: `end-${lab.startedAt}`, text: L.end?.text ?? 'Hra skončila. Vraťte se na místo srazu.', at: lab.endedAt ?? now });
   messages.sort((a, b) => a.at - b.at);
 
@@ -499,7 +501,7 @@ export function labView(state, game, now) {
   const here = game.zones.filter((z) => state.zones?.[z.id]?.inside && isZoneActive(state, game, z.id)).map((z) => ({
     id: z.id, name: z.name, color: z.color,
     visited: enabled.score && P.perZoneVisit > 0 ? lab.visited?.[z.id] != null : null, // first-visit points taken
-    sword: (effect(state, game, 'zoneRate') ?? 1) > 1,
+    dead: state.lab?.dead != null,
     earning: status === 'running' && enabled.score && zoneEarns(state, game, z.id, now),
     dark: dark.includes(z.id),
   }));
