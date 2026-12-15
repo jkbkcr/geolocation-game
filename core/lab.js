@@ -141,7 +141,6 @@ export function initialLab(enabled = {}) {
     visited: {},       // zone id -> when its first-visit points were paid
     beaconPeriod: -1,  // last beacon occurrence checked
     beaconHits: 0,
-    beaconShift: 0,    // debug "move beacon now" presses
     log: [],           // points events: { t, src, pts, label } (see addPoints)
     ...initialMech(),  // outage, notes, items (core/mech/)
   };
@@ -224,8 +223,7 @@ export function beaconAt(state, game, now) {
 // Same seed = same places on every phone.
 export function beaconSpot(state, game, k, i = 0) {
   const b = game.lab.beacon;
-  const shift = state.lab?.beaconShift ?? 0; // "move now" button presses
-  return areaSpot(game, b.areaRadius ?? 600, gameRng(state, game, `beacon:${k}:${i}:${shift}`));
+  return areaSpot(game, b.areaRadius ?? 600, gameRng(state, game, `beacon:${k}:${i}:0`)); // only the seed decides
 }
 
 // Inside the game boundary (hranice) when there is one, else within R m of the square.
@@ -315,8 +313,6 @@ export function reduceLab(state, action, game) {
     case 'lab:timeShift': // test: game time jumps ahead by ms (the ⏩ ×20 button), then a normal tick
       if (labStatus(state) === 'paused') return { ...state, lab: { ...lab, startedAt: lab.startedAt - action.ms } };
       return labStatus(state) === 'running' ? tick({ ...state, lab: { ...lab, startedAt: lab.startedAt - action.ms } }, game, t) : state;
-    case 'lab:beaconMove': // debug: jump the beacon to a new place right now
-      return { ...state, lab: { ...state.lab, beaconShift: (state.lab.beaconShift ?? 0) + 1 } };
     case 'lab:pause':
       return labStatus(state) === 'running' ? { ...state, lab: { ...lab, pausedAt: t } } : state;
     case 'lab:resume': // shift the start so game time continues where it stopped

@@ -171,7 +171,7 @@ export class LabUI {
         <h3>Mechaniky <span class="small">zapnout · ⚙ nastavit</span></h3>
         <div id="labMechs"></div>
         <h3>Testování</h3>
-        <div class="row"><button id="labBeaconMove">✦ Přesunout maják</button><button data-set="">⚙ Všechna nastavení</button></div>
+        <div class="row"><button data-set="">⚙ Všechna nastavení</button></div>
         <div class="row"><button id="labLog">💾 Uložit log hry</button><label class="cb"><input type="checkbox" id="labLogPos"> ukládat polohu</label></div>
         <p class="small">Stáhne soubor s průběhem hry (body, události, předměty, po 10 s zóna a skóre, se zaškrtnutím i poloha). Pošli mi ho a rozeberu, co potřebuje doladit.</p>
       </section>`);
@@ -200,7 +200,6 @@ export class LabUI {
     $('labLog').addEventListener('click', () => this.saveLog());
     $('labLogPos').checked = localStorage.getItem('geogame-lab:logPos') !== '0';
     $('labLogPos').addEventListener('change', (e) => localStorage.setItem('geogame-lab:logPos', e.target.checked ? '1' : '0'));
-    $('labBeaconMove').addEventListener('click', () => { send({ type: 'lab:beaconMove' }); $('menu').close(); });
     // Two taps, so it can't happen by accident
     const reset = $('orgReset');
     reset.addEventListener('click', () => {

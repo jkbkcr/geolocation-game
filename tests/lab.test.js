@@ -131,11 +131,6 @@ test('area beacon: on a street within the radius; move button jumps it', async (
     const p = beaconSpot({ lab: {} }, g, k);
     assert.ok(Math.abs(p.y - 50) < 1e-9 && Math.hypot(p.x, p.y) <= 200, 'on the nearby street');
   }
-  const s0 = { lab: { beaconShift: 0 } };
-  const { reduce } = await import('../core/state.js');
-  const s1 = reduce(s0, { type: 'lab:beaconMove' }, g);
-  assert.equal(s1.lab.beaconShift, 1);
-  assert.notDeepEqual(beaconSpot(s0, g, 3), beaconSpot(s1, g, 3));
 });
 
 test('points overview: log + zones + clues; fixed start waits; one seed for all', async () => {
