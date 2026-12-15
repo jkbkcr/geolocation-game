@@ -360,8 +360,23 @@ export class MapView {
       const G = k.grid;
       if (!G) continue;
       const w = G.cell * this.scale + 0.5;
-      ctx.globalAlpha = F.inside || this.view.lab.status === 'idle' ? 0.35 : 0.97; // before the start: see-through, wherever you stand
-      for (let j = 0; j < G.rows; j++) for (let i = 0; i < G.cols; i++) {
+      const preview = this.view.lab.status === 'idle';
+      ctx.globalAlpha = F.inside ? 0.35 : 0.97;
+      // Before the start: only the forest's edge (outline), nothing filled
+      if (preview) {
+        const on = (i, j) => i >= 0 && j >= 0 && i < G.cols && j < G.rows && G.bits[j * G.cols + i] === 1;
+        ctx.beginPath();
+        for (let j = 0; j < G.rows; j++) for (let i = 0; i < G.cols; i++) {
+          if (!on(i, j)) continue;
+          const x0 = (G.x0 + i) * G.cell, y0 = (G.y0 + j) * G.cell, x1 = x0 + G.cell, y1 = y0 + G.cell;
+          const seg = (a, b) => { const [ax, ay] = this.toScreen(a), [bx, by] = this.toScreen(b); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); };
+          if (!on(i - 1, j)) seg({ x: x0, y: y0 }, { x: x0, y: y1 });
+          if (!on(i + 1, j)) seg({ x: x1, y: y0 }, { x: x1, y: y1 });
+          if (!on(i, j - 1)) seg({ x: x0, y: y0 }, { x: x1, y: y0 });
+          if (!on(i, j + 1)) seg({ x: x0, y: y1 }, { x: x1, y: y1 });
+        }
+        ctx.globalAlpha = 0.95; ctx.strokeStyle = '#5fd36a'; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.stroke();
+      } else for (let j = 0; j < G.rows; j++) for (let i = 0; i < G.cols; i++) {
         if (!G.bits[j * G.cols + i]) continue;
         const gx = G.x0 + i, gy = G.y0 + j;
         // edge cells lighter: the forest looks like it has a canopy edge
