@@ -132,11 +132,12 @@ test('v58: 6 special zones spread over the map, some zones only clues, broken ba
     const P = ids.map((id) => require0(g, g.zones.find((z) => z.id === id).point));
     let mn = Infinity;
     for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) mn = Math.min(mn, Math.hypot(P[i].x - P[j].x, P[i].y - P[j].y));
-    assert.ok(mn > 60, `special zones at least 60 m apart (${Math.round(mn)})`);
+    assert.ok(mn >= (g.lab.zoneTypes.minDist ?? 100), `special zones far enough apart (${Math.round(mn)})`);
     assert.equal(L.inactive.length, g.lab.zoneClues);
     assert.ok(L.inactive.every((id) => !L.types[id]));
     const zc = g.points.filter((p) => p.zoneClue);
-    assert.equal(zc.filter((p) => !isPointHidden(s, g, p)).length, g.lab.zoneClues, 'their clues show');
+    assert.ok(zc.filter((p) => !isPointHidden(s, g, p)).every((p) => L.inactive.includes(p.zoneClue)), 'only zones that sit out can be clues');
+    assert.equal(g.points.filter((p) => !isPointHidden(s, g, p)).length, g.lab.clueCount, 'only clueCount clues used');
   }
   // broken bag
   let seed = null;
@@ -148,4 +149,22 @@ test('v58: 6 special zones spread over the map, some zones only clues, broken ba
   assert.equal(s.lab.items.length, 5, 'a minute to choose');
   for (let t = e.startMs + 35000; t <= e.startMs + 70000; t += 5000) s = reduce(s, { type: 'tick', t }, g);
   assert.equal(s.lab.items.length, 3, 'then the newest fall out');
+});
+
+test('v59: preview before the start – reroll changes the layout, start keeps it', () => {
+  const g = real();
+  let s = initialState(g);
+  for (const m of ['zonetypes', 'zoneclues', 'events']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
+  s = reduce(s, { type: 'lab:reroll', t: 5 }, g);
+  const seed1 = s.lab.seed;
+  assert.ok(/^\d{4}$/.test(seed1));
+  assert.ok(gameEvent(s, g), 'event known before the start');
+  s = reduce(s, { type: 'lab:reroll', t: 6 }, g);
+  assert.notEqual(s.lab.seed, seed1);
+  const seed2 = s.lab.seed;
+  s = reduce(s, { type: 'lab:start', t: 10 }, g);
+  assert.equal(s.lab.seed, seed2, 'start keeps the previewed layout');
+  assert.equal(reduce(s, { type: 'lab:reroll', t: 20 }, g).lab.seed, seed2, 'no reroll during the game');
+  s = reduce(s, { type: 'lab:reset', t: 30 }, g);
+  assert.ok(s.lab.seed && s.lab.startedAt == null, 'reset gives a fresh preview');
 });

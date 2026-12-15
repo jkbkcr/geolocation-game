@@ -20,7 +20,7 @@ const on = (state) => !!state.lab?.enabled?.events;
 export function gameEvent(state, game) {
   const c = cfg(game);
   const types = (c?.types ?? []).filter((x) => x.on !== false);
-  if (!on(state) || !types.length || state.lab?.startedAt == null) return null;
+  if (!on(state) || !types.length || (state.lab?.startedAt == null && state.lab?.seed == null)) return null;
   const rnd = gameRng(state, game, 'event');
   const ty = types[Math.floor(rnd() * types.length)];
   if (ty.id === 'timeHunt') return { ...ty, startMs: 0, endMs: Infinity };

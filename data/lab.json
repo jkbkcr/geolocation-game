@@ -549,7 +549,7 @@
       }
     ]
   },
-  "defaultsVersion": 55,
+  "defaultsVersion": 56,
   "backpack": 5,
   "zoneTypes": {
     "_note": "6 zone types (incl. the Kovárna) placed by the seed at the start, spread over the map (each next one far from the others). No rotation.",
@@ -605,7 +605,8 @@
     "bakeSec": 60,
     "powerChargeMin": 3,
     "breadPer100m": 8,
-    "breadMin": 10
+    "breadMin": 10,
+    "minDist": 100
   },
   "clueItemChance": 50,
   "final": {
@@ -676,5 +677,6 @@
       }
     ]
   },
-  "zoneClues": 7
+  "zoneClues": 9,
+  "clueCount": 15
 }

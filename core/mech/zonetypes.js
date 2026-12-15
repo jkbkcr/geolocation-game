@@ -40,12 +40,12 @@ export function zoneLayout(state, game) {
     const types = {}, chosen = [];
     if (on(state)) for (const t of c?.types ?? []) {
       if (!pool.length) break;
-      let id;
-      if (!chosen.length) id = pool[Math.floor(rnd() * pool.length)];
-      else {
-        const far = [...pool].sort((a, b) => Math.min(...chosen.map((q) => dist(P[b], P[q]))) - Math.min(...chosen.map((q) => dist(P[a], P[q]))));
-        id = far[Math.floor(rnd() * Math.min(3, far.length))];
-      }
+      // Random, but at least zoneTypes.minDist (m) from the special zones
+      // already placed, so there is something between them. If no zone is
+      // that far, the farthest one.
+      const gap = (a) => (chosen.length ? Math.min(...chosen.map((q) => dist(P[a], P[q]))) : Infinity);
+      const ok = pool.filter((a) => gap(a) >= (c.minDist ?? 100));
+      const id = ok.length ? ok[Math.floor(rnd() * ok.length)] : [...pool].sort((a, b) => gap(b) - gap(a))[0];
       types[id] = t; chosen.push(id); pool = pool.filter((x) => x !== id);
     }
     // Zones that are only a clue this game (lab.zoneClues: how many)

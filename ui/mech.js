@@ -15,7 +15,7 @@ export const MECH_LABELS = {
 export const MECH_HELP = {
   outage: 'V některé zóně vypukne porucha (⚠ červeně na mapě). Dojdi do ní do vypršení času a chvíli v ní zůstaň, tím ji opravíš. Když to nestihneš, přijdeš o body.',
   contamination: 'Od 8. minuty se po mapě pomalu posouvají mraky zamoření (☢ žlutozelené čtverečky). Dokud stojíš v mraku, ztrácíš body každou minutu a obrazovka bliká žlutě. Mrak taky maže vybarvené čtverečky zón (když je vybarvíš znovu, body se vrátí). Plynová maska tě ochrání před ztrátou, s Ochranným oblekem v mraku body naopak získáváš. V Kaplí ti mrak neublíží.',
-  zoneclues: 'Každou hru se 7 obyčejných zón vynechá: na mapě nejsou a v jejich bodě je místo nich indicie. Proto hra pokaždé vypadá trochu jinak.',
+  zoneclues: 'Každou hru se 9 obyčejných zón vynechá: na mapě nejsou a v jejich bodě může být indicie. Z indicií (místa + vynechané zóny) se pak použije jen 15. Proto hra pokaždé vypadá jinak. Rozložení uvidíš před začátkem a tlačítkem 🎲 si můžeš vylosovat jiné.',
   quests: 'Ve 30. minutě se na mapě objeví místo výpravy 🧭. Máš 4 minuty, abys tam došel. Když to stihneš, ve 40. minutě přijde další a v 50. třetí, každá za víc bodů. Když jednu nestihneš, výpravy končí.',
   events: 'Každá hra má jednu náhodnou událost, kterou vidíš už na začátku (v Přehledu a v pruhu nad mapou, když se blíží): výpadek mapy, zavřené brány, sucho, rozbitý batoh nebo hon na čas.',
   journal: 'Každá prozkoumaná indicie nebo místo se zapíše do Deníku (tlačítko Deník dole). Můžeš si tam psát i vlastní poznámky.',

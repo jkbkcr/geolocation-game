@@ -67,6 +67,8 @@ export function gameSeed(state, game) {
   const s = game.lab?.seed ?? game.lab?.beacon?.seed;
   return s ? String(s) : String(state.lab?.seed ?? state.lab?.startedAt ?? 0);
 }
+// A random four-digit game key (seed)
+export function newSeed(t, prev = '') { return String(1000 + Math.floor(rng(`seed:${t}:${prev}`)() * 9000)); }
 export function gameRng(state, game, key) { return rng(`${gameSeed(state, game)}:${key}`); }
 
 // Where we are in a schedule: occurrence index k (-1 = not yet), whether one
@@ -304,8 +306,11 @@ export function reduceLab(state, action, game) {
       // Pressed by hand after that time: start now from 0. The automatic start
       // (action.auto) and phones opened a little late keep the shared clock.
       const at = fixed != null && (fixed > t || (action.auto && fixed > t - 2 * 3600000)) ? fixed : t;
-      return { ...state, lab: { ...initialLab(lab.enabled), startedAt: at, seed: String(1000 + Math.floor(rng(`seed:${at}`)() * 9000)), lastTick: Math.max(t, at) } };
+      // Keep the seed picked (and previewed) before the start
+      return { ...state, lab: { ...initialLab(lab.enabled), startedAt: at, seed: lab.seed ?? newSeed(at), lastTick: Math.max(t, at) } };
     }
+    case 'lab:reroll': // before the start: new random layout (zones, clues, event) to preview
+      return lab.startedAt == null ? { ...state, lab: { ...lab, seed: newSeed(t, lab.seed) } } : state;
     case 'lab:beaconMove': // debug: jump the beacon to a new place right now
       return { ...state, lab: { ...state.lab, beaconShift: (state.lab.beaconShift ?? 0) + 1 } };
     case 'lab:pause':

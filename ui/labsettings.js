@@ -63,6 +63,9 @@ registerSection({
 registerSection({
   id: 'zonetypes', title: 'Typy zón (Knihovna, Rozvodna, Tržiště, Pekárna)',
   html: ({ L }) => { const Z = L.zoneTypes ?? {}; return `
+    ${field('s_ztMinDist', 'Zvláštní zóny: nejmenší rozestup (m)', Z.minDist ?? 100, 'mezi středy zvláštních zón; jinak se losují náhodně', 'number')}
+    ${field('s_zoneClues', 'Kolik zón vynechat', L.zoneClues ?? 9, 'z 27; vynechané zóny jsou jen indicie (mechanika „Část zón jen jako indicie“)', 'number')}
+    ${field('s_clueCount', 'Kolik indicií použít', L.clueCount ?? 15, 'z míst a vynechaných zón; 0 = všechny', 'number')}
     ${field('s_ztBread100', 'Chléb: bodů za 100 m', Z.breadPer100m ?? '', 'cena chleba = vzdálenost Tržiště–Pekárna (středy zón); 0 = pevná cena níž', 'number')}
     ${field('s_ztBreadMin', 'Chléb: nejmenší cena', Z.breadMin ?? 10, '', 'number')}
     ${field('s_ztBread', 'Chléb: pevná cena', Z.breadPrice ?? 30, 'jen když je „bodů za 100 m“ 0', 'number')}
@@ -70,7 +73,7 @@ registerSection({
     ${field('s_ztTrade', 'Tržiště: kolik předmětů za 1', Z.tradeGive ?? 2, '', 'number')}
     ${field('s_ztLib', 'Knihovna: čekání po odchodu (min)', Z.libraryCooldownMin ?? 5, '', 'number')}
     ${field('s_ztPower', 'Rozvodna: nabití z prázdné na plnou (min)', Z.powerChargeMin ?? 3, '', 'number')}`; },
-  collect: () => ({ lab: { zoneTypes: { breadPer100m: num(v('s_ztBread100')) ?? 0, ...clean({ breadMin: num(v('s_ztBreadMin')), breadPrice: num(v('s_ztBread')), bakeSec: num(v('s_ztBake')), tradeGive: num(v('s_ztTrade')), libraryCooldownMin: num(v('s_ztLib')), powerChargeMin: num(v('s_ztPower')) }) } } }),
+  collect: () => ({ lab: { ...clean({ zoneClues: num(v('s_zoneClues')), clueCount: num(v('s_clueCount')) }), zoneTypes: { breadPer100m: num(v('s_ztBread100')) ?? 0, ...clean({ minDist: num(v('s_ztMinDist')), breadMin: num(v('s_ztBreadMin')), breadPrice: num(v('s_ztBread')), bakeSec: num(v('s_ztBake')), tradeGive: num(v('s_ztTrade')), libraryCooldownMin: num(v('s_ztLib')), powerChargeMin: num(v('s_ztPower')) }) } } }),
 });
 
 registerSection({

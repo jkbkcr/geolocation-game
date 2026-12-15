@@ -203,7 +203,8 @@ export class LabUI {
       if (!e.target.closest('.close')) return;
       this.seen.add(this.msgId); this.saveSeen(); this.update(...this.last);
     });
-    $('hudNext').addEventListener('click', () => { this.allChips = !this.allChips; this.update(...this.last); });
+    $('hudNext').addEventListener('click', (e) => {
+      if (e.target.closest('#labReroll')) { this.send({ type: 'lab:reroll' }); return; } this.allChips = !this.allChips; this.update(...this.last); });
   }
 
   mechanics() { return MECHANICS; }
@@ -354,7 +355,15 @@ export class LabUI {
     const more = chips.length - shown.length;
     let nextHtml = shown.map((c) => c[1]).join('') + (more > 0 ? `<span class="chip more">+${more}</span>` : '');
     if (L.ended && L.endPlace) nextHtml += `<span class="chip end">🚩 Sraz: <b>${esc(L.endPlace.name)}</b></span>`;
-    if (!L.started) nextHtml += '<span class="chip">hru zahájíš v ⋯</span>';
+    // Before the start: preview of this layout (zones, clues and the event on
+    // the map) and 🎲 for another one. The seed stays the same at the start.
+    if (!L.started) {
+      const E = L.mech?.event;
+      if (E) nextHtml += `<span class="chip dark">${esc(E.icon ?? '')} ${esc(E.name)}${E.id === 'timeHunt' ? '' : ` v ${E.startMin}. min`}</span>`;
+      nextHtml += this.game.lab?.seed ? `<span class="chip">klíč ${esc(String(this.game.lab.seed))} (pevný v Nastavení)</span>`
+        : `<button class="chip" id="labReroll">🎲 Jiné rozložení · klíč ${esc(L.seed ?? '')}</button>`;
+      nextHtml += '<span class="chip">hru zahájíš v ⋯</span>';
+    }
     if ($('hudNext').dataset.html !== nextHtml) { $('hudNext').innerHTML = nextHtml; $('hudNext').dataset.html = nextHtml; }
     // "Začátek hry v 15:50": the game starts by itself (the clock waits for
     // 15:50 on every phone). Not if that time is more than 2 hours past.
@@ -366,6 +375,7 @@ export class LabUI {
         this.autoStarted = true; localStorage.setItem(key, String(at)); this.begin(true); return;
       }
     }
+    if (!L.started && !L.seed && !this.game.lab?.seed) { this.send({ type: 'lab:reroll' }); return; }
     if (!L.started && !this.introShown) { this.introShown = true; $('labintro').showModal(); }
 
     // One place for everything current (over the map): warnings, the newest

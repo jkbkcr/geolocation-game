@@ -4,7 +4,7 @@
 import { toLocal, signedDistance } from './geo.js';
 import { initialFence, updateFence } from './geofence.js';
 import { canInvestigate } from './rules.js';
-import { reduceLab, initialLab } from './lab.js';
+import { reduceLab, initialLab, newSeed } from './lab.js';
 import { onPositionMech } from './mech/index.js';
 
 export const TRAIL_MAX = 2000;     // points kept
@@ -40,7 +40,7 @@ export function reduce(state, action, game) {
     // Lab "Vynulovat": back to before the start (time, points, clues, trail),
     // keeps where you stand and which mechanics are switched on.
     case 'lab:reset':
-      return { ...initialState(game), position: state.position, recent: state.recent, zones: state.zones, lab: initialLab(state.lab?.enabled) };
+      return { ...initialState(game), position: state.position, recent: state.recent, zones: state.zones, lab: { ...initialLab(state.lab?.enabled), seed: newSeed(action.t ?? 0) } };
     // Every other lab action (lab:start, lab:code, lab:craft, …) and the clock tick
     default: return action.type === 'tick' || action.type?.startsWith('lab:') ? reduceLab(state, action, game) : state;
   }
