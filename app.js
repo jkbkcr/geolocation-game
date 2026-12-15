@@ -42,6 +42,7 @@ async function main() {
   const transport = new LocalTransport(game, LAB ? { key: `geogame-lab:${game.id}` } : {});
 
   const map = new MapView(document.getElementById('map'), game);
+  window.__map = map; // debug (tests)
   fetch('data/basemap.json').then((r) => r.json()).then((b) => { map.setBasemap(b); if (LAB) attachRoads(game, b); }).catch(() => {});
   const panel = new Panel(game, {
     onInvestigate: (pointId) => transport.sendAction({ type: 'investigate', pointId }),

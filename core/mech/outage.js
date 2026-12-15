@@ -7,7 +7,7 @@
 // The zone of each outage comes from the game seed, so all phones with the
 // same seed get the same faults at the same time.
 import { occurrence, gameRng, addPoints, occurrenceStartGameMs, darkZonesIn, atGameMs, gameSeed } from '../lab.js';
-import { insideType, safeZones, zoneOfType } from './zonetypes.js';
+import { insideType, safeZones, zoneOfType, isZoneActive } from './zonetypes.js';
 import { effect } from './inventory.js';
 import { pickZones, zoneName } from './pick.js';
 
@@ -24,12 +24,14 @@ const memo = new WeakMap();
 export function outageZone(state, game, k) {
   const c = cfg(game), m = memo.get(game) ?? new Map(); memo.set(game, m);
   const E = state.lab?.enabled ?? {};
-  const key = `${gameSeed(state, game)}|${!!E.dark}|${!!E.contamination}|${!!E.zonetypes}|${k}`;
+  const key = `${gameSeed(state, game)}|${!!E.dark}|${!!E.contamination}|${!!E.zonetypes}|${!!E.zoneclues}|${k}`;
   if (!m.has(key)) {
     const g0 = occurrenceStartGameMs({ at: c.at ?? 3, every: c.every }, state, game, k);
     const g1 = g0 + (c.deadline ?? 5) * 60000;
     const avoid = new Set([...darkZonesIn(state, game, g0, g1), ...safeZones(state, game)]); // + Kaple
-    m.set(key, pickZones(game, c.zones, 1, gameRng(state, game, `outage:${k}`), [...avoid])[0]);
+    // never in a zone that sits out this game (shown only as a clue)
+    const list = (c.zones?.length ? c.zones : game.zones.map((z) => z.id)).filter((id) => isZoneActive(state, game, id));
+    m.set(key, pickZones(game, list, 1, gameRng(state, game, `outage:${k}`), [...avoid])[0]);
   }
   return m.get(key);
 }

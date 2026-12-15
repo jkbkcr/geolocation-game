@@ -7,7 +7,7 @@ export function journalEntries(state, game, now) {
   const texts = game.lab?.journal ?? {};
   const found = game.points
     .filter((p) => state.investigations[p.id] && now >= state.investigations[p.id].revealAt)
-    .map((p) => ({ kind: p.unlock ? 'place' : 'clue', id: p.id, t: state.investigations[p.id].revealAt, title: p.title, text: texts[p.id] ?? p.text ?? '' }));
+    .map((p) => ({ kind: 'clue', id: p.id, t: state.investigations[p.id].revealAt, title: p.title, text: texts[p.id] ?? p.text ?? '' }));
   const notes = (state.lab?.notes ?? []).map((n) => ({ kind: 'note', t: n.t, text: n.text }));
   return [...found, ...notes].sort((a, b) => a.t - b.t);
 }

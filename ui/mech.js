@@ -9,19 +9,20 @@ const clock = (t) => new Date(t).toLocaleTimeString('cs-CZ', { hour: '2-digit', 
 
 export const MECH_LABELS = {
   outage: 'Kletba', contamination: 'Zamoření', journal: 'Deník (indicie jako zápisy)',
-  paint: 'Vybarvování zón', inventory: 'Inventář, předměty a kovárna', boundary: 'Hranice hry', zonetypes: 'Typy zón (Knihovna, Svatyně, Tržiště, Pekárna, Kaple)',
-  quests: 'Výpravy (30., 40., 50. minuta)', events: 'Náhodná událost', forest: 'Les a příšery',
+  paint: 'Vybarvování zón', inventory: 'Inventář, předměty a kovárna', boundary: 'Hranice hry', zonetypes: 'Zvláštní zóny (Kovárna, Knihovna, Svatyně, Tržiště, Pekárna, Kaple)',
+  quests: 'Výpravy (30., 40., 50. minuta)', events: 'Náhodná událost', zoneclues: 'Část zón jen jako indicie', forest: 'Les a příšery',
 };
 export const MECH_HELP = {
   outage: 'V některé zóně vypukne kletba (⚠ červeně na mapě). Dojdi do ní do vypršení času a chvíli v ní zůstaň, tím ji zlomíš. Když to nestihneš, přijdeš o body.',
   contamination: 'Od 8. minuty se po mapě pomalu posouvají mraky zamoření (☢ žlutozelené čtverečky). Dokud stojíš v mraku, ztrácíš body každou minutu a obrazovka bliká žlutě. Mrak taky maže vybarvené čtverečky zón (když je vybarvíš znovu, body se vrátí). Plynová maska tě ochrání před ztrátou, s Ochranným oblekem v mraku body naopak získáváš. V Kaplí ti mrak neublíží.',
+  zoneclues: 'Každou hru se 9 obyčejných zón vynechá: na mapě nejsou a v jejich bodě může být indicie. Z indicií (místa + vynechané zóny) se pak použije jen 15. Proto hra pokaždé vypadá jinak. Rozložení uvidíš před začátkem a tlačítkem 🎲 si můžeš vylosovat jiné.',
   forest: 'Od 5. minuty se po mapě pomalu toulá Les 🌲. Zvenku do něj nevidíš; když do něj vstoupíš, uvidíš příšery uvnitř. Vlka zabije Meč, trolla a vlkodlaka až Runový meč: stůj u příšery pár sekund. Za každou dostaneš body a trofej, kterou prodáš na Tržišti. U příšery, na kterou nemáš meč, ztrácíš body – uteč. Elfí kápě tě před příšerami skryje, s Loveckou zbrojí v Lese body získáváš.',
   quests: 'Ve 30. minutě se na mapě objeví místo výpravy 🧭. Máš 4 minuty, abys tam došel. Když to stihneš, ve 40. minutě přijde další a v 50. třetí, každá za víc bodů. Když jednu nestihneš, výpravy končí.',
   events: 'Každá hra má jednu náhodnou událost, kterou vidíš už na začátku (v Přehledu a v pruhu nad mapou, když se blíží): výpadek mapy, zavřené brány, sucho, rozbitý batoh nebo hon na čas.',
   journal: 'Každá prozkoumaná indicie nebo místo se zapíše do Deníku (tlačítko Deník dole). Můžeš si tam psát i vlastní poznámky.',
   paint: 'Na začátku jsou všechny zóny nevybarvené. Vybarvovat můžeš, jen když máš 🖌️ Štětec (nebo Barevný válec): kudy s ním v zóně projdeš, tam se vybarví. Za každý vybarvený kousek dostaneš body (velké zóny dají víc) a za skoro celou vybarvenou zónu bonus. Kolik procent máš, ukazuje 🎨 pod názvem zóny.',
-  inventory: 'Předměty najdeš pod tlačítkem Inventář dole. Získáš je za chycený maják, za prozkoumanou indicii (s 50% šancí) a za zlomenou kletbu. Do batohu se vejde 5 věcí. V Kovárně (⚒ na mapě) z nich vykuješ silnější předměty; Plynovou masku a Svítilnu umíš hned, další recepty se naučíš v Knihovně. Svítilna a Rádio běží na baterii (20 min): nabít ji jde jen v Svatyni (✨), z prázdné na plnou za 3 min. Za zlomenou kletbu si vybereš díl nebo Krystal – hned na místě, odchodem ze zóny propadne.',
-  zonetypes: 'Pět zón má na začátku hry zvláštní typ (ikona u názvu na mapě): 📚 Knihovna – při každé návštěvě se nauč jeden nový recept, po odchodu musíš 5 min počkat na další. ✨ Svatyně – jednou za hru tu tlačítkem zlomíš kletbu na dálku (kdy, je na tobě); dokud tu jsi, nabíjejí se předměty s krystalem (Svítilna, Rádio), z prázdné na plnou za 3 min. 🏪 Tržiště – vyměň 2 základní předměty za 1, kup mouku za 1 základní předmět, prodej chléb za body (čím dál je Pekárna od Tržiště, tím víc). 🍞 Pekárna – z mouky upečeš chléb. 🕯 Kaple – bezpečné místo (mrak tu neškodí, kletba tu nevypukne) a skrýš na 1 předmět. Kovárna ⚒ je pořád na svém místě.',
+  inventory: 'Předměty najdeš pod tlačítkem Inventář dole. Získáš je za chycený maják, za prozkoumanou indicii (s 50% šancí) a za zlomenou kletbu. Do batohu se vejde 5 věcí. V Kovárně (⚒ na mapě) z nich vykuješ silnější předměty; Plynovou masku a Svítilnu umíš hned, další recepty se naučíš v Knihovně. Svítilna a Rádio běží na baterii (20 min): nabít ji jde jen v Svatyni (⚡), z prázdné na plnou za 3 min. Za zlomenou kletbu si vybereš díl nebo Baterii – hned na místě, odchodem ze zóny propadne.',
+  zonetypes: 'Šest zón dostane na začátku hry zvláštní typ (barevné, s ikonou), rozmístěné po celé mapě a pokaždé jinde: ⚒ Kovárna – z předmětů tu vykováš silnější (vidíš jen recepty, které znáš). 📚 Knihovna – při každé návštěvě se nauč jeden recept, po odchodu 5 min čekání. ✨ Svatyně – jednou za hru tu tlačítkem zlomíš kletbu na dálku; nabíjí krystaly v předmětech. 🏪 Tržiště – vyměň 2 základní předměty za 1, kup mouku, prodej chléb (čím dál je Pekárna, tím víc bodů). 🍞 Pekárna – z mouky upečeš chléb. 🕯 Kaple – bezpečí a skrýš na 1 předmět.',
   boundary: 'Červená přerušovaná čára je hranice hry. Když ji překročíš, obrazovka tě upozorní a dokud se nevrátíš, nezískáváš body za zóny, maják ani vybarvování. Majáky se objevují jen uvnitř.',
 };
 
@@ -68,27 +69,20 @@ export class MechUI {
       if (b) send({ type: 'lab:bank', index: b.dataset.bank === 'out' ? null : Number(b.dataset.bank) });
     });
     $('libBox').addEventListener('click', (e) => { const b = e.target.closest('[data-learn]'); if (b) send({ type: 'lab:learn', recipe: Number(b.dataset.learn) }); });
-    $('marketBox').addEventListener('change', () => this.marketReady());
     $('partBox').addEventListener('click', (e) => { const b = e.target.closest('[data-part]'); if (b) send({ type: 'lab:pickPart', id: b.dataset.part }); });
     $('bakeBox').addEventListener('click', (e) => { if (e.target.closest('#bakeGo')) send({ type: 'lab:bake' }); });
     $('marketBox').addEventListener('click', (e) => {
-      if (e.target.closest('#buyFlour')) { const c = $('marketBox').querySelector('[data-give]:checked'); if (c) send({ type: 'lab:buy', give: Number(c.dataset.give) }); return; }
-      if (e.target.closest('#sellBread')) { send({ type: 'lab:sell' }); return; }
-      const sell = e.target.closest('[data-sell]');
-      if (sell) { send({ type: 'lab:sell', id: sell.dataset.sell }); return; }
+      const g = e.target.closest('[data-give]'), w = e.target.closest('[data-get]');
+      if (g) { const i = Number(g.dataset.give), S = this.tradeSel ?? [];
+        this.tradeSel = S.includes(i) ? S.filter((x) => x !== i) : [...S, i].slice(-(this.marketGive ?? 2)); this.refresh?.(); return; }
+      if (w) { this.tradeGet = w.dataset.get; this.refresh?.(); return; }
       if (!e.target.closest('#tradeGo')) return;
-      const give = [...$('marketBox').querySelectorAll('[data-give]:checked')].map((c) => Number(c.dataset.give));
-      send({ type: 'lab:trade', give, get: $('tradeGet').value });
+      send({ type: 'lab:trade', give: this.tradeSel ?? [], get: this.tradeGet }); this.tradeSel = [];
     });
-    $('invBtn').addEventListener('click', () => $('inventory').showModal());
+    $('invBtn').addEventListener('click', () => { $('inventory').showModal(); this.placeZonePanel(); });
+    $('inventory').addEventListener('close', () => this.placeZonePanel());
     $('forgeBox').addEventListener('click', (e) => { const b = e.target.closest('[data-recipe]'); if (b) send({ type: 'lab:craft', recipe: Number(b.dataset.recipe) }); });
-    // Item buttons: new battery, throw away (two taps)
-    $('invList').addEventListener('click', (e) => {
-      const d = e.target.closest('[data-drop]');
-      if (!d) return;
-      if (!d.dataset.armed) { d.dataset.armed = '1'; d.textContent = 'Opravdu?'; return; }
-      send({ type: 'lab:drop', index: Number(d.dataset.drop) });
-    });
+    this.bindSlots($('invList'));
     $('inventory').querySelector('[data-close]').addEventListener('click', () => $('inventory').close());
     // The Indicie button becomes Deník while the journal is on.
     $('cluesBtn').addEventListener('click', (e) => {
@@ -99,6 +93,7 @@ export class MechUI {
   }
 
   update(state, view) {
+    this.lastArgs = [state, view]; this.refresh = () => this.update(...this.lastArgs);
     const M = view.lab?.mech;
     if (!M) return;
     this.journalOn = !!M.journal;
@@ -119,14 +114,6 @@ export class MechUI {
       const n = I.items.length, F = I.forge;
       $('invCount').hidden = !n; $('invCount').textContent = n;
       const full = I.max != null && n >= I.max;
-      const html = (I.max != null ? `<p class="small bag ${full ? 'full' : ''}">🎒 Batoh: ${n} / ${I.max}${full ? ' – plný, další předmět propadne. Něco vyhoď nebo vykuj.' : ''}</p>` : '')
-        + (n
-        ? `<div class="inv">${I.items.map((it) => `<div class="item ${it.works ? '' : 'dead'}"><span class="ic">${esc(it.icon ?? '◆')}</span><b>${esc(it.name)}</b><small>${esc(it.text ?? '')}</small>`
-          + (it.battery ? `<small class="bat">${it.works ? `🔋 ${it.chargeMin} min` : '🪫 vyčerpaný'}</small>` : '')
-          + `<button class="drop" data-drop="${it.i}">Vyhodit</button></div>`).join('')}</div>`
-        : '<p>Zatím nemáš žádný předmět. Získáš je za chycený maják, za prozkoumanou indicii (s 50% šancí) a za zlomenou kletbu.</p>')
-        + (I.zoneRate !== 1 ? `<p class="rate">Za první návštěvu nové zóny teď dostaneš body <b>×${esc(+I.zoneRate.toFixed(2))}</b>.</p>` : '');
-      if ($('invList').dataset.html !== html) { $('invList').innerHTML = html; $('invList').dataset.html = html; }
 
       const ah = ['base', 'part'].map((k) => I.all.filter((it) => (it.kind ?? 'base') === k).map((it) => `<li><span class="ic">${esc(it.icon ?? '◆')}</span><b>${esc(it.name)}</b>${it.count ? ` <span class="have">máš ${it.count}×</span>` : ''}<br><small>${esc(it.text ?? '')}${k === 'part' ? ' Díl dostaneš za zlomenou kletbu.' : ''}</small></li>`).join('')).join('');
       const allHtml = `<ul class="allItems">${ah}</ul><p class="small">Základní předměty padají z majáku a z prozkoumaných indicií (s 50% šancí). Vykované předměty a jejich recepty uvidíš v Kovárně.</p>`;
@@ -137,64 +124,109 @@ export class MechUI {
       $('invBtn').classList.toggle('forge', !!F?.inside || inLib || !!mk || !!bk?.inside || (M.partsToPick ?? 0) > 0 || !!Z?.chapel?.inside || !!Z?.here?.some((h) => h.id === 'power'));
       // Díl za zlomení kletby: pick one of the parts
       $('partWrap').hidden = !(M.partsToPick > 0);
-      // A new part to pick: open the Inventář at once (pick before leaving the zone)
-      if ((M.partsToPick ?? 0) > (this.lastParts ?? 0) && !$('inventory').open) $('inventory').showModal();
-      this.lastParts = M.partsToPick ?? 0;
-      const ph = M.partsToPick > 0 ? `<p class="small">Za zlomenou kletbu si vyber jeden díl${M.partsToPick > 1 ? ` (${M.partsToPick}×)` : ''} <b>hned</b> – když odejdeš ze zóny, díl propadne.</p>`
-        + I.all.filter((it) => it.kind === 'part' || it.id === 'battery').map((it) => `<button data-part="${esc(it.id)}">${esc(it.icon ?? '')} ${esc(it.name)}</button>`).join('') : '';
+      // Rozbitý batoh: open the Inventář once so the player throws things away
+      const bag = M.event?.bag;
+      if (bag && bag.have > bag.slots && !this.bagShown && !$('inventory').open) { this.bagShown = true; $('inventory').showModal(); }
+      if (!bag) this.bagShown = false;
+      // Zone panels as cards/tiles in a grid (clearer on a phone)
+      const haveN = (id) => I.items.filter((x) => x.id === id).length;
+      const needsHtml = (r) => { const used = {}; return `<div class="needs">${r.needs.map((x) => { used[x.id] = (used[x.id] ?? 0) + 1; const ok = haveN(x.id) >= used[x.id];
+        return `<span class="need ${ok ? 'ok' : 'miss'}">${esc(x.icon ?? '')} ${esc(x.name)} ${ok ? '✓' : '✗'}</span>`; }).join('')}</div>`; };
+      const tile = (it, attrs, on, extra = '') => `<button class="tile ${on ? 'on' : ''}" ${attrs}><span class="ic">${esc(it.icon ?? '◆')}</span><span>${esc(it.name)}</span>${extra}</button>`;
+      const bar = (f) => `<div class="bar"><i style="width:${Math.round(f * 100)}%"></i></div>`;
+      const ph = M.partsToPick > 0 ? `<p class="small">Vyber si jeden díl${M.partsToPick > 1 ? ` (${M.partsToPick}×)` : ''} <b>hned</b> – když odejdeš ze zóny, propadne.</p>`
+        + `<div class="tiles">${I.all.filter((it) => it.kind === 'part' || it.id === 'battery').map((it) => tile(it, `data-part="${esc(it.id)}"`, false)).join('')}</div>` : '';
       if ($('partBox').dataset.html !== ph) { $('partBox').innerHTML = ph; $('partBox').dataset.html = ph; }
       // Svatyně: the one remote repair, when the player chooses
       const O2 = M.outage, inPower = !!Z?.here?.some((h) => h.id === 'power');
       $('powerWrap').hidden = !inPower;
-      const pw = !inPower ? '' : Z.power.used ? '<p class="small">Zlomení na dálku už jsi v téhle hře využil.</p>'
-        : O2?.remote ? `<p class="small">Lámeš kletbu v zóně ${esc(O2.zoneName)} na dálku: ${Math.round((O2.progress ?? 0) * 100)} % – zůstaň v Svatyni.</p>`
-        : O2?.canRemote ? `<p class="small">Kletba v zóně ${esc(O2.zoneName)}. Můžeš ji zlomit odsud – ale jen jednou za hru.</p><button id="remoteGo">✨ Zlomit kletbu na dálku</button>`
-        : '<p class="small">Teď není co opravovat. Zlomení na dálku můžeš použít jednou za hru, až bude kletba.</p>';
+      const bats = I.items.filter((it) => it.battery);
+      const pw = !inPower ? '' : `<div class="cards">
+        <div class="card"><div class="ci">🔧</div><b>Oprava na dálku</b><small>jednou za hru</small>${Z.power.used ? '<p class="small">Už jsi ji využil.</p>'
+          : O2?.remote ? `<p class="small">Opravuješ ${esc(O2.zoneName)} – zůstaň tu.</p>${bar(O2.progress ?? 0)}`
+          : O2?.canRemote ? `<p class="small">Kletba: ${esc(O2.zoneName)}</p><button id="remoteGo">✨ Zlomit</button>`
+          : '<p class="small">Teď tu není kletba.</p>'}</div>
+        <div class="card"><div class="ci">🔋</div><b>Nabíjení</b><small>dokud tu stojíš</small>${bats.length ? bats.map((it) => `<p class="small">${esc(it.icon ?? '')} ${esc(it.name)}: ${it.works ? `${it.chargeMin} min` : 'vybitá'}</p>`).join('') : '<p class="small">Nemáš nic s baterií.</p>'}</div></div>`;
       if ($('powerBox').dataset.html !== pw) { $('powerBox').innerHTML = pw; $('powerBox').dataset.html = pw; }
       // Kaple: hide one item
       const ch = Z?.chapel;
       $('chapelWrap').hidden = !ch?.inside;
-      const chh = !ch?.inside ? '' : ch.bank
-        ? `<p class="small">Ve skrýši je ${esc(ch.bank.icon ?? '')} <b>${esc(ch.bank.name)}</b>.</p><button data-bank="out" ${full ? 'disabled' : ''}>Vzít si ho zpět${full ? ' (batoh je plný)' : ''}</button>`
-        : `<p class="small">Skrýš je prázdná. Ulož sem 1 předmět – nezabírá místo v batohu a vyzvedneš si ho v kterékoli Kapli.</p>${I.items.map((it) => `<button data-bank="${it.i}">${esc(it.icon ?? '')} ${esc(it.name)}</button>`).join('') || '<p>Nemáš co uložit.</p>'}`;
+      const chh = !ch?.inside ? '' : `<div class="cards"><div class="card"><div class="ci">🕯</div><b>Skrýš</b><small>1 předmět, nezabírá místo v batohu</small>
+        ${ch.bank ? `<div class="slot has bankSlot"><span class="ic">${esc(ch.bank.icon ?? '')}</span><b>${esc(ch.bank.name)}</b></div><button data-bank="out" ${full ? 'disabled' : ''}>Vzít zpět${full ? ' (batoh plný)' : ''}</button>`
+          : '<div class="slot bankSlot" data-target="bank"></div><p class="small">Přetáhni sem předmět z batohu nebo na něm klepni a zvol 🕯 Schovat.</p>'}</div>
+        <div class="card"><div class="ci">🛡</div><b>Bezpečí</b><small>příšery ti tu neublíží, kletba tu nevypukne</small></div></div>`;
       if ($('chapelBox').dataset.html !== chh) { $('chapelBox').innerHTML = chh; $('chapelBox').dataset.html = chh; }
       // Pekárna: bake flour into bread
       $('bakeWrap').hidden = !bk;
       const flour = I.items.filter((it) => it.id === 'flour').length;
-      const bh = !bk ? '' : bk.progress != null
-        ? `<div class="crafting">🍞 Peču chléb… <div class="bar"><i style="width:${Math.round(bk.progress * 100)}%"></i></div></div>${bk.inside ? '' : '<p class="small">Vrať se do Pekárny, ať chléb dopeče.</p>'}`
-        : `<p class="small">Z 🌾 mouky upečeš 🍞 chléb za ${bk.bakeSec} s (zůstaň v Pekárně). Mouku koupíš na Tržišti. Chléb se tam teď prodává za <b>${Z.breadPrice} b</b>.</p><button id="bakeGo" ${flour && bk.inside ? '' : 'disabled'}>Upéct chléb${flour ? '' : ' (nemáš mouku)'}</button>`;
+      const bh = !bk ? '' : `<div class="flow"><div class="card"><div class="ci">🌾</div><b>Mouka</b><small>máš ${flour}</small></div><div class="arrow">→ ${bk.bakeSec} s →</div><div class="card"><div class="ci">🍞</div><b>Chléb</b><small>na Tržišti za <b>${Z.breadPrice} b</b></small></div></div>`
+        + (bk.progress != null ? `<div class="crafting">🍞 Peču chléb… ${bar(bk.progress)}</div>${bk.inside ? '' : '<p class="small">Vrať se do Pekárny, ať chléb dopeče.</p>'}`
+          : `<button id="bakeGo" class="big" ${flour && bk.inside ? '' : 'disabled'}>Upéct chléb${flour ? '' : ' (nemáš mouku – kup ji na Tržišti)'}</button>`);
       if ($('bakeBox').dataset.html !== bh) { $('bakeBox').innerHTML = bh; $('bakeBox').dataset.html = bh; }
       $('libWrap').hidden = !inLib;
       const unknown = (F?.recipes ?? []).filter((r) => !r.known);
-      const lh = !inLib ? '' : `<p class="small">${Z.library.canLearn ? 'Vyber si jeden recept, který se naučíš. Další až po odchodu a ' + (this.game.lab.zoneTypes?.libraryCooldownMin ?? 5) + ' min čekání.'
+      const lh = !inLib ? '' : `<p class="small">${Z.library.canLearn ? 'Vyber si jeden recept. Další až po odchodu a ' + (this.game.lab.zoneTypes?.libraryCooldownMin ?? 5) + ' min čekání.'
           : Z.library.learned ? 'Při téhle návštěvě už ses jeden recept naučil.' : `Další recept se můžeš naučit za ${Math.ceil(Z.library.readyInMs / 1000)} s.`}</p>`
-        + (unknown.length ? unknown.map((r) => `<div class="recipe"><span>${esc(r.makes?.icon ?? '')} <b>${esc(r.makes?.name ?? '?')}</b> = ${r.needs.map((x) => `${esc(x.icon ?? '')} ${esc(x.name)}`).join(' + ')}</span>
-            <button data-learn="${r.i}" ${Z.library.canLearn ? '' : 'disabled'}>Naučit se</button></div>`).join('') : '<p>Znáš už všechny recepty.</p>');
+        + (unknown.length ? `<div class="cards">${unknown.map((r) => `<div class="card"><div class="ci">${esc(r.makes?.icon ?? '')}</div><b>${esc(r.makes?.name ?? '?')}</b><small>${esc(r.makes?.text ?? '')}</small>${needsHtml(r)}
+            <button data-learn="${r.i}" ${Z.library.canLearn ? '' : 'disabled'}>📚 Naučit se</button></div>`).join('')}</div>` : '<p>Znáš už všechny recepty.</p>');
       if ($('libBox').dataset.html !== lh) { $('libBox').innerHTML = lh; $('libBox').dataset.html = lh; }
       $('marketWrap').hidden = !mk;
-      const baseOwned = I.items.filter((it) => ['base', 'part'].includes(it.kind ?? 'base'));
+      const baseOwned = I.items.filter((it) => (it.kind ?? 'base') === 'base');
       const bread = I.items.filter((it) => it.id === 'bread').length;
-      const mh = !mk ? '' : mk.drought ? `<p class="small">🌵 Sucho: Tržiště teď neprodává mouku a nevyměňuje. Chléb vykoupí za dvojnásobek.</p><button id="sellBread" ${bread ? '' : 'disabled'}>Prodat 🍞 chléb (+${mk.breadPrice} b)</button>` : `<p class="small">Zaškrtni 1 předmět = koupíš za něj 🌾 mouku. Zaškrtni ${mk.give} základní předměty = vyměníš je za předmět, který vybereš dole.</p>
-        ${baseOwned.length ? baseOwned.map((it) => `<label class="cb"><input type="checkbox" data-give="${it.i}" data-kind="${esc(it.kind ?? 'base')}"> ${esc(it.icon ?? '')} ${esc(it.name)}${it.kind === 'part' ? ' <span class="dim">(díl – jen na mouku)</span>' : ''}</label>`).join('') : '<p>Nemáš nic na výměnu.</p>'}
-        <label class="f"><span>Chci</span><select id="tradeGet">${I.all.filter((it) => (it.kind ?? 'base') === 'base').map((it) => `<option value="${esc(it.id)}">${esc(it.icon ?? '')} ${esc(it.name)}</option>`).join('')}</select></label>
-        <button id="tradeGo" disabled>Vyměnit ${mk.give} → 1</button>
-        <div class="row"><button id="buyFlour" disabled>Koupit 🌾 mouku za 1 předmět</button>
-        <button id="sellBread" ${bread ? '' : 'disabled'}>Prodat 🍞 chléb (+${mk.breadPrice} b)</button></div>
-        ${I.items.filter((it) => it.sell > 0).map((it) => `<button data-sell="${esc(it.id)}">Prodat ${esc(it.icon ?? '')} ${esc(it.name)} (+${it.sell} b)</button>`).join('')}
-        ${mk.dist ? `<p class="small">Pekárna je ${mk.dist} m daleko – čím dál, tím víc bodů za chléb.</p>` : ''}<div></div>`;
-      if ($('marketBox').dataset.html !== mh) { $('marketBox').innerHTML = mh; $('marketBox').dataset.html = mh; this.marketNeed = mk?.give; this.marketReady(); }
+      // Trade: tap the items you give, tap what you want
+      this.tradeSel = (this.tradeSel ?? []).filter((i) => baseOwned.some((it) => it.i === i));
+      const allBase = I.all.filter((it) => (it.kind ?? 'base') === 'base');
+      if (!allBase.some((it) => it.id === this.tradeGet)) this.tradeGet = allBase[0]?.id;
+      this.marketGive = mk?.give ?? 2;
+      const tradeOk = this.tradeSel.length === this.marketGive;
+      const mh = !mk ? '' : `<div class="cards">
+          <div class="card"><div class="ci">🌾</div><b>Mouka</b><small>${mk.drought ? 'teď ne – sucho' : 'za 1 předmět nebo díl z batohu'}</small></div>
+          <div class="card"><div class="ci">🍞</div><b>Chléb</b><small>vykoupí za <b>${mk.breadPrice} b</b>${mk.drought ? ' (sucho ×2)' : ''}${mk.dist ? ` · Pekárna ${mk.dist} m` : ''}</small></div></div>
+        <p class="small">Mouku i chléb řešíš u předmětu v batohu (klepni nebo přetáhni na 🌾 / 💰).</p>`
+        + (mk.drought ? '<p class="small">🌵 Sucho: výměna teď nejde.</p>' : `<h4>🔁 Výměna ${this.marketGive} → 1</h4><p class="small">Dáš (klepni na ${this.marketGive}):</p>
+        <div class="tiles">${baseOwned.length ? baseOwned.map((it) => tile(it, `data-give="${it.i}"`, this.tradeSel.includes(it.i))).join('') : '<p class="small">Nemáš žádný základní předmět.</p>'}</div>
+        <p class="small">Dostaneš:</p><div class="tiles">${allBase.map((it) => tile(it, `data-get="${esc(it.id)}"`, it.id === this.tradeGet)).join('')}</div>
+        <button id="tradeGo" class="big" ${tradeOk ? '' : 'disabled'}>Vyměnit (${this.tradeSel.length}/${this.marketGive})</button>`);
+      if ($('marketBox').dataset.html !== mh) { $('marketBox').innerHTML = mh; $('marketBox').dataset.html = mh; }
+
+      // Backpack as slots: tap an item for what you can do with it here, or
+      // drag it to another slot or onto an action (Vyhodit, Mouka, Prodat, Kaple).
+      const acts = (it) => [
+        mk && !mk.drought && ['base', 'part'].includes(it.kind ?? 'base') ? ['flour', '🌾 Vyměnit za mouku'] : null,
+        mk && it.id === 'bread' ? ['sell', `💰 Prodat (+${mk.breadPrice} b)`] : null,
+        mk && it.sell > 0 ? ['sell', `💰 Prodat trofej (+${it.sell} b)`] : null,
+        ch?.inside && !ch.bank ? ['bank', '🕯 Schovat v Kapli'] : null,
+        ['drop', '🗑 Vyhodit'],
+      ].filter(Boolean);
+      if (this.sel != null && !I.items[this.sel]) this.sel = null;
+      const slots = Math.max(I.max ?? n, n);
+      const S = I.items[this.sel];
+      const shtml = (I.max != null ? `<p class="small bag ${full ? 'full' : ''}">🎒 Batoh: ${n} / ${I.max}${full ? ' – plný, další předmět propadne. Něco vyhoď nebo vykuj.' : ''}</p>` : '')
+        + `<div class="slots">${Array.from({ length: slots }, (_, k) => {
+          const it = I.items[k];
+          return it ? `<div class="slot has ${it.works ? '' : 'dead'} ${k === this.sel ? 'sel' : ''}" data-slot="${k}"><span class="ic">${esc(it.icon ?? '◆')}</span><b>${esc(it.name)}</b>${it.battery ? `<small class="bat">${it.works ? `🔋 ${it.chargeMin} min` : '🪫'}</small>` : ''}</div>`
+            : `<div class="slot" data-slot="${k}"></div>`; }).join('')}</div>`
+        + (S ? `<div class="itemAct"><p><b>${esc(S.icon ?? '')} ${esc(S.name)}</b> – ${esc(S.text ?? '')}</p><div class="row">${acts(S).map(([a, l]) => `<button data-act="${a}" data-i="${S.i}">${l}</button>`).join('')}</div></div>`
+          : n ? '<p class="small">Klepni na předmět a uvidíš, co s ním můžeš udělat. Přetažením prstem ho přesuneš do jiného slotu nebo na akci dole.</p>'
+          : '<p>Zatím nemáš žádný předmět. Získáš je za chycený maják, za prozkoumanou indicii (s 50% šancí) a za zlomenou kletbu.</p>')
+        + (n ? `<div class="dropRow">${[['drop', '🗑 Vyhodit'], ...(mk && !mk.drought ? [['flour', '🌾 Mouka']] : []), ...(mk ? [['sell', '💰 Prodat']] : []), ...(ch?.inside && !ch.bank ? [['bank', '🕯 Kaple']] : [])].map(([a, l]) => `<div class="dropT" data-target="${a}">${l}</div>`).join('')}</div>` : '')
+        + (I.zoneRate !== 1 ? `<p class="rate">Za první návštěvu nové zóny teď dostaneš body <b>×${esc(+I.zoneRate.toFixed(2))}</b>.</p>` : '');
+      for (const box of [$('invList'), $('zpInv')]) if (box && box.dataset.html !== shtml) { box.innerHTML = shtml; box.dataset.html = shtml; }
+      this.itemKinds = I.items.map((it) => ({ id: it.id, kind: it.kind ?? 'base' }));
+      // In the market or the chapel the backpack shows in the panel on the map too
+      if ($('zpInv')) $('zpInv').hidden = !(mk || ch?.inside);
 
       const showForge = !!F && (F.inside || !!F.crafting);
       $('forgeWrap').hidden = !showForge;
       const fh = !showForge ? ''
-        : `<p class="small">${F.inside ? `Jsi v kovárně. Vyber, co chceš vykovat (trvá ${F.craftSec} s, musíš zůstat uvnitř).` : 'Vrať se do kovárny, ať můžeš kování dokončit.'}</p>
-          ${F.crafting ? `<div class="crafting">⚒ Kuješ ${esc(F.crafting.makes?.icon ?? '')} ${esc(F.crafting.makes?.name ?? '')}… <div class="bar"><i style="width:${Math.round(F.crafting.progress * 100)}%"></i></div></div>` : ''}
-          ${F.recipes.filter((r) => r.known).map((r) => `<div class="recipe ${r.ready ? 'ready' : ''}"><span>${esc(r.makes?.icon ?? '')} <b>${esc(r.makes?.name ?? '?')}</b> = ${r.needs.map((x) => `${esc(x.icon ?? '')} ${esc(x.name)}`).join(' + ')}</span>
-            <button data-recipe="${r.i}" ${r.ready && F.inside && !F.crafting ? '' : 'disabled'}>Kovat</button></div>`).join('')}
+        : `<p class="small">${F.inside ? `Kování trvá ${F.craftSec} s, musíš zůstat uvnitř.` : 'Vrať se do kovárny, ať můžeš kování dokončit.'}</p>
+          ${F.crafting ? `<div class="crafting">⚒ Kuješ ${esc(F.crafting.makes?.icon ?? '')} ${esc(F.crafting.makes?.name ?? '')}… ${bar(F.crafting.progress)}</div>` : ''}
+          <div class="cards">${F.recipes.filter((r) => r.known).sort((a, b) => b.ready - a.ready).map((r) => `<div class="card ${r.ready ? 'ready' : ''}"><div class="ci">${esc(r.makes?.icon ?? '')}</div><b>${esc(r.makes?.name ?? '?')}</b><small>${esc(r.makes?.text ?? '')}</small>${needsHtml(r)}
+            <button data-recipe="${r.i}" ${r.ready && F.inside && !F.crafting ? '' : 'disabled'}>⚒ Kovat</button></div>`).join('')}</div>
           ${F.recipes.some((r) => !r.known) ? '<p class="small">Další recepty se naučíš v 📚 Knihovně.</p>' : ''}`;
       if ($('forgeBox').dataset.html !== fh) { $('forgeBox').innerHTML = fh; $('forgeBox').dataset.html = fh; }
     }
+    this.placeZonePanel();
 
     // Journal
     if (M.journal) {
@@ -205,11 +237,88 @@ export class MechUI {
     }
   }
 
-  marketReady() {
-    const sel = [...$('marketBox').querySelectorAll('[data-give]:checked')], n = sel.length;
-    if ($('tradeGo')) $('tradeGo').disabled = n !== this.marketNeed || sel.some((c) => c.dataset.kind !== 'base');
-    if ($('buyFlour')) $('buyFlour').disabled = n !== 1;
+  // Special zone (and the part pick after a repair): its section shows in a
+  // small panel right on the map while you stand there, and goes away when
+  // you leave. With the Inventář open, the sections are back in it.
+  placeZonePanel() {
+    const ids = ['partWrap', 'powerWrap', 'chapelWrap', 'bakeWrap', 'libWrap', 'marketWrap', 'forgeWrap'];
+    let panel = $('zonePanel');
+    if (!panel) {
+      $('zonebar').parentElement.insertAdjacentHTML('beforeend', '<div id="zonePanel" hidden><button id="zpToggle"></button><div id="zpInv" hidden></div><div id="zpBody"></div></div>');
+      panel = $('zonePanel');
+      this.bindSlots($('zpInv'));
+      // Open or small: the player's choice, remembered on the phone
+      $('zpToggle').addEventListener('click', () => {
+        localStorage.setItem('geogame-lab:zonePanel', localStorage.getItem('geogame-lab:zonePanel') === 'min' ? 'open' : 'min');
+        this.placeZonePanel();
+      });
+    }
+    const body = $('zpBody'), inv = $('inventory'), toPanel = !inv.open, anchor = $('allBox').previousElementSibling;
+    for (const id of ids) {
+      const el = $(id), want = toPanel ? body : inv;
+      if (el.parentElement !== want) (toPanel ? body.appendChild(el) : inv.insertBefore(el, anchor));
+    }
+    const shown = ids.filter((id) => !$(id).hidden);
+    panel.hidden = !toPanel || !shown.length;
+    const min = localStorage.getItem('geogame-lab:zonePanel') === 'min';
+    body.hidden = min; panel.classList.toggle('min', min);
+    panel.classList.toggle('one', shown.length === 1); // the header already names the zone
+    $('zpInv').style.display = min ? 'none' : '';
+    const t = shown.map((id) => $(id).querySelector('h3').textContent).join(' · ') + (min ? '  ▾ otevřít' : '  ▴ sbalit');
+    if ($('zpToggle').textContent !== t) $('zpToggle').textContent = t;
+    // Top half of the screen: the notices over the map move below the panel
+    $('zonebar').style.top = panel.hidden ? '' : `${panel.offsetHeight + 16}px`;
   }
+
+  // An item action: from a button (tap) or by dropping the item on a target
+  itemAction(act, i, el) {
+    if (act === 'drop') {
+      if (el && !el.dataset.armed) { el.dataset.armed = '1'; el.textContent = 'Opravdu vyhodit?'; return; }
+      this.send({ type: 'lab:drop', index: i });
+    } else if (act === 'flour') this.send({ type: 'lab:buy', give: i });
+    else if (act === 'sell') this.send({ type: 'lab:sell', index: i });
+    else if (act === 'bank') this.send({ type: 'lab:bank', index: i });
+    this.sel = null;
+  }
+
+  // Slots: tap = select (actions below), drag with a finger = move to another
+  // slot or onto an action target. Works in the Inventář and the zone panel.
+  bindSlots(box) {
+    if (!box) return;
+    let drag = null;
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act]');
+      if (b) { this.itemAction(b.dataset.act, Number(b.dataset.i), b.dataset.act === 'drop' ? b : null); if (b.dataset.act !== 'drop' || !b.dataset.armed) this.refresh?.(); }
+    });
+    box.addEventListener('pointerdown', (e) => {
+      const s = e.target.closest('.slot.has');
+      if (!s) return;
+      drag = { i: Number(s.dataset.slot), x: e.clientX, y: e.clientY, el: s, ghost: null };
+      s.setPointerCapture(e.pointerId);
+    });
+    box.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      if (!drag.ghost && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) {
+        drag.ghost = drag.el.cloneNode(true); drag.ghost.classList.add('ghost');
+        document.body.appendChild(drag.ghost); box.classList.add('dragging');
+      }
+      if (drag.ghost) { e.preventDefault(); drag.ghost.style.left = `${e.clientX - 32}px`; drag.ghost.style.top = `${e.clientY - 32}px`; }
+    });
+    const end = (e) => {
+      if (!drag) return;
+      const d = drag; drag = null; box.classList.remove('dragging');
+      if (!d.ghost) { this.sel = this.sel === d.i ? null : d.i; this.refresh?.(); return; } // a tap
+      d.ghost.remove();
+      if (e.type === 'pointercancel') return;
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      const t = under?.closest('[data-target]'), s = under?.closest('[data-slot]');
+      if (t) { this.itemAction(t.dataset.target, d.i, null); this.refresh?.(); }
+      else if (s && Number(s.dataset.slot) !== d.i) { this.send({ type: 'lab:moveItem', from: d.i, to: Math.min(Number(s.dataset.slot), (this.itemKinds?.length ?? 1) - 1) }); this.sel = null; }
+    };
+    box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+  }
+
+
 
   // Clue card text: the journal entry (lab.json "journal") while the journal is on.
   clueBody(state, view) {

@@ -8,7 +8,6 @@ import { initialState, reduce } from '../core/state.js';
 import { view } from '../core/rules.js';
 import { tickOutage, outageView, outageZone } from '../core/mech/outage.js';
 import { tickContamination, contaminationView, contaminationPoints } from '../core/mech/contamination.js';
-import { attachPlaces, isPointHidden } from '../core/mech/places.js';
 import { journalEntries, reduceNote } from '../core/mech/journal.js';
 
 const mk = (lab) => {
@@ -75,16 +74,19 @@ test('contamination clouds: they move, cost points inside, wipe paint', async ()
 test('integration: tick runs outage + contamination, first zone visit pays, journal notes', () => {
   const g = mk({
     points: { perZoneVisit: 10, visitSec: 10 },
+    items: [{ id: 'sword', name: 'Meč', zoneRate: 2 }],
     outage: { at: 100, every: 100, deadline: 3 },
     contamination: { at: 50, count: 1, perMinute: 60 },
   });
   let s = initialState(g);
   for (const m of ['score', 'outage', 'contamination', 'journal']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
   s = reduce(s, { type: 'lab:start', t: 0 }, g);
+  s = reduce(s, { type: 'lab:toggle', mechanic: 'inventory', on: true, t: 0 }, g);
+  s = reduce(s, { type: 'lab:give', id: 'sword', t: 0 }, g);
   s = walk(g, s, at(g, 'namesti'), 0, 60000, (s, t) => reduce(s, { type: 'tick', t }, g));
   const v = view(s, g, 60000);
   assert.equal(s.lab.log.filter((e) => e.src === 'zone').length, 1, 'one first-visit reward');
-  assert.equal(v.lab.score, 10);
+  assert.equal(v.lab.score, 20);
   s = reduce(s, { type: 'lab:note', text: 'ahoj', t: 127000 }, g);
   assert.equal(view(s, g, 128000).lab.mech.journal.at(-1).text, 'ahoj');
 });
@@ -120,18 +122,16 @@ test('paint: with items on, only a Štětec lets you paint', () => {
   assert.ok(view(s, g, 4000).lab.mech.paint.shares.north > 0, 'with brush it paints');
 });
 
-test('inventory: code "meč" gives the sword once, zones pay twice as fast', () => {
-  const g = mk({ points: { perZoneMinute: 1 }, items: [{ id: 'sword', name: 'Meč', codes: [hashCode('MEC')], zoneRate: 2 }] });
+test('inventory: first visit pays only with a sword (×2)', () => {
+  const g = mk({ points: { perZoneVisit: 10, visitSec: 10 }, items: [{ id: 'sword', name: 'Meč', zoneRate: 2 }] });
   let s = initialState(g);
   for (const m of ['score', 'inventory']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
   s = reduce(s, { type: 'lab:start', t: 0 }, g);
-  s = reduce(s, { type: 'lab:give', id: idOf(g, 'meč'), t: 1 }, g);
-  assert.equal(s.lab.items.length, 1);
-  s = walk(g, s, at(g, 'north'), 0, 120000, (s, t) => reduce(s, { type: 'tick', t }, g));
-  const v = view(s, g, 120000);
-  assert.equal(v.lab.mech.inventory.zoneRate, 2);
-  const zone = v.lab.points.bySrc.find((b) => b.src === 'zone').pts, bonus = v.lab.points.bySrc.find((b) => b.src === 'item').pts;
-  assert.ok(zone >= 1 && bonus === zone, `zone ${zone} bonus ${bonus}`);
+  s = walk(g, s, at(g, 'north'), 0, 60000, (s, t) => reduce(s, { type: 'tick', t }, g));
+  assert.equal(s.lab.log.filter((e) => e.src === 'zone').length, 0, 'no sword, no points');
+  s = reduce(s, { type: 'lab:give', id: 'sword', t: 61000 }, g);
+  s = walk(g, s, at(g, 'north'), 65000, 90000, (s, t) => reduce(s, { type: 'tick', t }, g));
+  assert.equal(s.lab.log.filter((e) => e.src === 'zone').at(-1).pts, 20);
 });
 
 test('forge: craft a gas mask from filter + rag, it protects from contamination', () => {
@@ -243,7 +243,9 @@ test('new items: backpack limit, battery runs out and recharges, library, market
   assert.equal(s.lab.items.length, 5, 'backpack holds 5');
   assert.match(s.lab.log.at(-1).label, /Batoh je plný/);
   // Svítilna (known from the start): craft it in the forge
-  const fx = g.lab.forge.shape.points.reduce((a, p) => ({ x: a.x + p.x / 4, y: a.y + p.y / 4 }), { x: 0, y: 0 });
+  // zone types are off here: the fallback fixed forge polygon (zone 0's shape)
+  g.lab.forge.shape = g.zones[0].shape;
+  const fx = g.zones[0].shape.points.reduce((a, p, _, l) => ({ x: a.x + p.x / l.length, y: a.y + p.y / l.length }), { x: 0, y: 0 });
   const { toLatLon } = await import('../core/geo.js');
   const ll = toLatLon(g.origin, fx.x, fx.y);
   s = reduce(s, { type: 'position', fix: { ...ll, accuracy: 5 }, t: 2 }, g);

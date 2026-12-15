@@ -20,7 +20,7 @@ export const clock = (t) => new Date(t).toLocaleTimeString('cs-CZ', { hour: '2-d
 export const HELP = {
   dark: 'Zóny postupně na chvíli zhasínají. Zhasnutá zóna je šedá, nedává body a její indicie jsou zamčené. Řádek pod časem ukazuje, která zhasne příště.',
   fog: 'Mapa je černá. Vidíš jen okolí kolem sebe a místa, kudy jsi už prošel.',
-  score: 'Body nahoře vpravo (klepni na ně pro přehled): body za první návštěvu každé zóny (stačí v ní být 10 s), za indicie, maják a další mechaniky. Posledních 10 minut hry se všechny získané body násobí ×2.',
+  score: 'Body nahoře vpravo (klepni na ně pro přehled): za první návštěvu každé zóny s mečem (stačí v ní být 10 s), za indicie, maják a další mechaniky. Posledních 10 minut hry se všechny získané body násobí ×2.',
   beacon: 'Oranžový kruh ✦ se po čase přesune jinam. Kdo v něm stojí ve chvíli přesunu, dostane body.',
   ...MECH_HELP,
   messages: 'Občas přijde zpráva od vedoucího hry (telefon zavibruje). Všechny zprávy s časem najdeš pod tlačítkem Zprávy.',
@@ -39,10 +39,9 @@ const LEGEND = [
   ['?', 'Žlutý čárkovaný kruh = tady někde je indicie. Projdi ho, až najdeš přesné místo, objeví se Prozkoumat.'],
   ['📍', 'Modrý kruh = místo odemčené kódem.'],
   ['✦', 'Oranžový kruh = maják. Stůj v něm, až se přesune. 📡 čárkovaně = kam půjde příště (Detektor), 🧭 šipka na okraji = směr k němu.'],
-  ['📚', 'Ikona před názvem zóny = typ zóny: 📚 Knihovna, ✨ Svatyně, 🏪 Tržiště, 🍞 Pekárna, 🕯 Kaple.'],
+  ['📚', 'Ikona v zóně = typ zóny: ⚒ Kovárna, 📚 Knihovna, ✨ Svatyně, 🏪 Tržiště, 🍞 Pekárna, 🕯 Kaple.'],
   ['⚠', 'Červená blikající zóna = kletba, dojdi ji zlomit.'],
-  ['☢', 'Žlutozeleně šrafovaná zóna = zamoření, ber body pryč.'],
-  ['⚒', 'Oranžová plocha = kovárna.'],
+  ['🌲', 'Tmavě zelená plocha = Les. Zvenku do něj nevidíš, uvnitř jsou příšery.'],
   ['┅', 'Červená čárkovaná čára = hranice hry.'],
   ['🚩', 'Po konci hry: místo srazu.'],
 ];
@@ -76,6 +75,25 @@ export class LabUI {
 
     // --- Dialogs ---
     const helpList = () => this.mechanics().map((m) => `<li><b>${esc(label(m))}</b><br>${esc(HELP[m] ?? '')}</li>`).join('');
+    // Pravidla v kostce: short rules from the current settings + this game's event
+    const rulesHtml = () => {
+      const L = this.game.lab, V = this.last?.[1].lab, E = V?.mech?.event;
+      const min = (L.end?.at ?? '+60').toString().replace('+', '');
+      const P = L.points ?? {}, F = L.final ?? {};
+      const types = (L.zoneTypes?.types ?? []).map((t) => `${t.icon} ${t.name}`).join(', ');
+      return `<ul class="rules">
+        <li>🎯 <b>Cíl:</b> co nejvíc bodů za ${esc(min)} minut. Posledních ${F.minutes ?? 10} minut se body násobí ×${F.mult ?? 2}.</li>
+        <li>🗡️ <b>Zóny:</b> za každou zónu, do které poprvé přijdeš s mečem (stačí 10 s): s Mečem ${Math.round((P.perZoneVisit ?? 15) * 2)} b, s Runovým mečem ${Math.round((P.perZoneVisit ?? 15) * 2.5)} b. Bez meče za zóny nic.</li>
+        <li>❓ <b>Indicie</b> (čárkované kruhy): najdi přesné místo a prozkoumej, +${P.perClue ?? 10} b a možná předmět.</li>
+        <li>✦ <b>Maják</b> se každé ${L.beacon?.every ?? 3} min přesune; kdo v něm stojí, dostane body a předmět.</li>
+        <li>🧭 <b>Výpravy</b> ve ${(L.quests?.at ?? [30, 40, 50]).join('., ')}. minutě: dojdi na místo do ${L.quests?.windowMin ?? 4} min, jinak výpravy končí.</li>
+        <li>⚠ <b>Kletba:</b> dojdi do zóny a chvíli tam vydrž, jinak −${L.outage?.penalty ?? 10} b. Za zlomení si vyber díl.</li>
+        <li>🌲 <b>Les</b> se toulá po mapě. Uvnitř jsou příšery: s Mečem porazíš Vlka, s Runovým mečem i Trolla a Vlkodlaka (stůj u nich pár sekund). Dostaneš body a trofej na prodej na Tržišti. U příšery bez dost silného meče ztrácíš ${L.forest?.hurtPerMinute ?? 30} b/min. Chrání Elfí kápě.</li>
+        <li>🏛 <b>Zvláštní zóny</b> (barevné s ikonou): ${esc(types)}. Kovárna kuje, Knihovna učí recepty, Svatyně láme kletbu na dálku a nabíjí krystaly, Tržiště a Pekárna = chléb a trofeje za body, Kaple = bezpečí a skrýš.</li>
+        <li>🎨 <b>Vybarvování</b> se Štětcem: body za vybarvené části zón.</li>
+        ${E ? `<li class="ev">${esc(E.icon ?? '❗')} <b>Událost této hry: ${esc(E.name)}</b>${E.startMin ? ` (od ${E.startMin}. minuty)` : ''} – ${esc(E.text)}</li>` : '<li class="ev">❗ <b>Náhodná událost</b> se vylosuje při zahájení hry a uvidíš ji tady.</li>'}
+      </ul>`;
+    };
     document.body.insertAdjacentHTML('beforeend', `
       <dialog id="labintro">
         <h2>Testovací verze hry</h2>
@@ -86,16 +104,21 @@ export class LabUI {
           <li>Hru ovládáš v <b>⋯</b>: zahájit, pauza, ukončit, vynulovat, zapnutí a nastavení každé mechaniky.</li>
         </ol>
         <button id="labGo" class="big">Zahájit hru</button>
-        <details><summary>Co která mechanika dělá</summary><ul class="help" data-help></ul></details>
+        <h3>Pravidla v kostce</h3><div data-rules></div>
+        <details><summary>Podrobně: co která mechanika dělá</summary><ul class="help" data-help></ul></details>
         <button data-close>Jen se rozhlédnout</button>
       </dialog>
-      <dialog id="labhelp"><h2>Jak to funguje</h2><ul class="help" data-help></ul>
+      <dialog id="labhelp"><h2>Pravidla v kostce</h2><div data-rules></div>
+        <details><summary>Podrobně: co která mechanika dělá</summary><ul class="help" data-help></ul></details>
         <details><summary>Co znamenají značky na mapě</summary><ul class="help legend">${LEGEND.map(([s, t]) => `<li><span class="sym">${s}</span> ${t}</li>`).join('')}</ul></details>
         <button data-close>Zavřít</button></dialog>
       <dialog id="labfeed"><div class="tabs"><button data-tab="events">Události a zprávy</button><button data-tab="stats">Body a statistika</button></div>
         <div id="labfeedBody"></div><button data-close>Zavřít</button></dialog>
       <dialog id="labend"><h2>Konec hry</h2><div id="labendBody"></div><button data-close>Zavřít</button></dialog>`);
-    const fillHelp = () => { for (const u of document.querySelectorAll('[data-help]')) u.innerHTML = helpList(); };
+    const fillHelp = () => {
+      for (const u of document.querySelectorAll('[data-help]')) u.innerHTML = helpList();
+      for (const u of document.querySelectorAll('[data-rules]')) u.innerHTML = rulesHtml();
+    };
     fillHelp();
     for (const b of document.querySelectorAll('#labintro [data-close], #labhelp > [data-close], #labfeed [data-close], #labend [data-close]')) {
       b.addEventListener('click', () => b.closest('dialog').close());
@@ -138,6 +161,7 @@ export class LabUI {
         <h3>Mechaniky <span class="small">zapnout · ⚙ nastavit</span></h3>
         <div id="labMechs"></div>
         <h3>Testování</h3>
+        <div class="row"><button id="labFast">⏩ Hra ×20</button><span class="small">celý herní čas běží 20× rychleji (Les, majáky, kletby, výpravy, událost, konec)</span></div>
         <div class="row"><button id="labBeaconMove">✦ Přesunout maják</button><button data-set="">⚙ Všechna nastavení</button></div>
         <div class="row"><button id="labLog">💾 Uložit log hry</button><label class="cb"><input type="checkbox" id="labLogPos"> ukládat polohu</label></div>
         <p class="small">Stáhne soubor s průběhem hry (body, události, předměty, po 10 s zóna a skóre, se zaškrtnutím i poloha). Pošli mi ho a rozeberu, co potřebuje doladit.</p>
@@ -148,6 +172,16 @@ export class LabUI {
     $('labLog').addEventListener('click', () => this.saveLog());
     $('labLogPos').checked = localStorage.getItem('geogame-lab:logPos') !== '0';
     $('labLogPos').addEventListener('change', (e) => localStorage.setItem('geogame-lab:logPos', e.target.checked ? '1' : '0'));
+    // Test: the whole game time runs 20× faster (every 250 ms it jumps 19 × 250 ms ahead)
+    $('labFast').addEventListener('click', (e) => {
+      if (this.fastTimer) { clearInterval(this.fastTimer); this.fastTimer = null; }
+      else this.fastTimer = setInterval(() => {
+        if (this.last?.[1].lab.status !== 'running') { clearInterval(this.fastTimer); this.fastTimer = null; $('labFast').textContent = '⏩ Hra ×20'; return; }
+        send({ type: 'lab:timeShift', ms: 19 * 250 });
+      }, 250);
+      e.target.textContent = this.fastTimer ? '⏸ Normální rychlost' : '⏩ Hra ×20';
+      $('menu').close();
+    });
     $('labBeaconMove').addEventListener('click', () => { send({ type: 'lab:beaconMove' }); $('menu').close(); });
     $('labStart').addEventListener('click', () => this.begin());
     // Two taps, so it can't happen by accident
@@ -179,7 +213,8 @@ export class LabUI {
       if (!e.target.closest('.close')) return;
       this.seen.add(this.msgId); this.saveSeen(); this.update(...this.last);
     });
-    $('hudNext').addEventListener('click', () => { this.allChips = !this.allChips; this.update(...this.last); });
+    $('hudNext').addEventListener('click', (e) => {
+      if (e.target.closest('#labReroll')) { this.send({ type: 'lab:reroll' }); return; } this.allChips = !this.allChips; this.update(...this.last); });
   }
 
   mechanics() { return MECHANICS; }
@@ -199,8 +234,7 @@ export class LabUI {
     const row = (a, b, c = '') => `<tr><td>${a}</td><td class="n">${c}</td><td class="n">${b}</td></tr>`;
     const sign = (n) => (n > 0 ? `+${n}` : `${n}`);
     return `${withTotal ? `<p class="total">${P.total} b</p>` : ''}
-      <table class="pts"><tbody>${P.bySrc.length ? P.bySrc.map((b) => row(esc(b.label), `<b>${sign(b.pts)}</b>`, b.src === 'zone' ? '' : `${b.count}×`)).join('') : row('Zatím žádné body', '')}</tbody></table>
-      ${P.zones.length ? `<h3>Zóny</h3><table class="pts"><tbody>${P.zones.map((z) => row(esc(z.label), sign(z.pts), `${Math.floor(z.min)} min`)).join('')}</tbody></table>` : ''}
+      <table class="pts"><tbody>${P.bySrc.length ? P.bySrc.map((b) => row(esc(b.label), `<b>${sign(b.pts)}</b>`, `${b.count}×`)).join('') : row('Zatím žádné body', '')}</tbody></table>
       `;
   }
   msgHtml(m) { return `${m.image ? `<img src="${esc(m.image)}" alt="">` : ''}${m.text ? `<p>${esc(m.text)}</p>` : ''}`; }
@@ -331,7 +365,16 @@ export class LabUI {
     const more = chips.length - shown.length;
     let nextHtml = shown.map((c) => c[1]).join('') + (more > 0 ? `<span class="chip more">+${more}</span>` : '');
     if (L.ended && L.endPlace) nextHtml += `<span class="chip end">🚩 Sraz: <b>${esc(L.endPlace.name)}</b></span>`;
-    if (!L.started) nextHtml += '<span class="chip">hru zahájíš v ⋯</span>';
+    // Before the start: preview of this layout (zones, clues and the event on
+    // the map) and 🎲 for another one. The seed stays the same at the start.
+    if (!L.started) {
+      const E = L.mech?.event;
+      if (E) nextHtml += `<span class="chip dark">${esc(E.icon ?? '')} ${esc(E.name)}${E.id === 'timeHunt' ? '' : ` v ${E.startMin}. min`}</span>`;
+      nextHtml += this.game.lab?.seed ? `<span class="chip">klíč ${esc(String(this.game.lab.seed))} (pevný v Nastavení)</span>`
+        : `<button class="chip" id="labReroll">🎲 Jiné rozložení · klíč ${esc(L.seed ?? '')}</button>`;
+      nextHtml += '<span class="chip">hru zahájíš v ⋯</span>';
+    }
+    if (this.fastTimer) nextHtml = '<span class="chip end">⏩ Hra běží ×20 (vypneš v ⋯)</span>' + nextHtml;
     if ($('hudNext').dataset.html !== nextHtml) { $('hudNext').innerHTML = nextHtml; $('hudNext').dataset.html = nextHtml; }
     // "Začátek hry v 15:50": the game starts by itself (the clock waits for
     // 15:50 on every phone). Not if that time is more than 2 hours past.
@@ -343,6 +386,7 @@ export class LabUI {
         this.autoStarted = true; localStorage.setItem(key, String(at)); this.begin(true); return;
       }
     }
+    if (!L.started && !L.seed && !this.game.lab?.seed) { this.send({ type: 'lab:reroll' }); return; }
     if (!L.started && !this.introShown) { this.introShown = true; $('labintro').showModal(); }
 
     // One place for everything current (over the map): warnings, the newest
@@ -359,7 +403,7 @@ export class LabUI {
     for (const a of L.alerts ?? []) bars.push([a.kind ?? 'info', `<div class="zb ${esc(a.kind ?? 'info')}">${esc(a.text)}</div>`]);
     if (L.started) for (const z of L.here ?? []) {
       if (z.dark) bars.push(['zone', `<div class="zb dark" style="--zc:${esc(z.color)}">🌑 <b>${esc(z.name)}</b> je zhasnutá – teď nedává body</div>`]);
-      else bars.push(['zone', `<div class="zb ${z.earning ? 'earning' : ''}" style="--zc:${esc(z.color)}"><i></i>Jsi v zóně <b>${esc(z.name)}</b>${z.pts != null ? ` · tady <b>${z.pts} b</b>` : ''}${z.visited === true ? ' · ✓ navštívena' : z.visited === false ? ' · nová zóna, body za chvíli' : ''}</div>`]);
+      else bars.push(['zone', `<div class="zb ${z.earning ? 'earning' : ''}" style="--zc:${esc(z.color)}"><i></i>Jsi v zóně <b>${esc(z.name)}</b>${z.visited === true ? ' · ✓ body za ni máš' : z.visited === false ? (z.sword ? ' · nová zóna, body za chvíli' : ' · body za ni dostaneš, až sem přijdeš s mečem') : ''}</div>`]);
     }
     bars.sort((a, b) => (PRIO[a[0]] ?? 3) - (PRIO[b[0]] ?? 3));
     const MAXBARS = 2;

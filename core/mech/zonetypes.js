@@ -15,37 +15,52 @@
 //   chapel    Kaple: just a safe place: never contaminated, no outage.
 // minCells: only zones with at least this many paint cells (8×8 m) get it.
 import { gameRng, gameSeed, addPoints } from '../lab.js';
-import { dist } from '../geo.js';
+import { dist, toLocal } from '../geo.js';
 import { itemDef, giveItem, recipeKnownIdx, backpack } from './inventory.js';
 import { droughtNow, breadMult } from './events.js';
 
 const cfg = (game) => game.lab?.zoneTypes;
 const on = (state) => !!state.lab?.enabled?.zonetypes;
 
-// zone id -> type (memoised per seed)
+// Layout of one game (memoised per seed): which zone gets which type and
+// which zones sit this game out (shown only as a clue at their point).
+// Types are spread over the map: each next type goes to a zone far from
+// the ones already picked (a random one among the 3 farthest), so the special
+// places are never all in one corner, but still differ between games.
 const memo = new WeakMap();
-export function zoneTypeMap(state, game) {
+const zpt = (game, z) => (z.point ? toLocal(game.origin, z.point[0], z.point[1]) : centre(z.shape));
+export function zoneLayout(state, game) {
   const c = cfg(game);
-  if (!c?.types?.length || !on(state)) return {};
   const m = memo.get(game) ?? new Map(); memo.set(game, m);
-  const key = gameSeed(state, game);
+  const key = `${gameSeed(state, game)}|${on(state)}|${!!state.lab?.enabled?.zoneclues}`;
   if (!m.has(key)) {
     const rnd = gameRng(state, game, 'zoneTypes');
-    const size = (id) => game.lab?.paintCells?.[id]?.length ?? 99;
-    let pool = (c.zones?.length ? c.zones : game.zones.map((z) => z.id)).filter((id) => game.zones.some((z) => z.id === id));
-    const out = {};
-    // Types with a size limit first, so they still find a big enough zone
-    for (const t of [...c.types].sort((a, b) => (b.minCells ?? 0) - (a.minCells ?? 0))) {
-      const fit = pool.filter((id) => size(id) >= (t.minCells ?? 0));
-      const from = fit.length ? fit : pool;
-      if (!from.length) break;
-      const id = from[Math.floor(rnd() * from.length)];
-      out[id] = t; pool = pool.filter((x) => x !== id);
+    let pool = (c?.zones?.length ? c.zones : game.zones.map((z) => z.id)).filter((id) => game.zones.some((z) => z.id === id));
+    const P = Object.fromEntries(game.zones.map((z) => [z.id, zpt(game, z)]));
+    const types = {}, chosen = [];
+    if (on(state)) for (const t of c?.types ?? []) {
+      if (!pool.length) break;
+      // Random, but at least zoneTypes.minDist (m) from the special zones
+      // already placed, so there is something between them. If no zone is
+      // that far, the farthest one.
+      const gap = (a) => (chosen.length ? Math.min(...chosen.map((q) => dist(P[a], P[q]))) : Infinity);
+      const ok = pool.filter((a) => gap(a) >= (c.minDist ?? 100));
+      const id = ok.length ? ok[Math.floor(rnd() * ok.length)] : [...pool].sort((a, b) => gap(b) - gap(a))[0];
+      types[id] = t; chosen.push(id); pool = pool.filter((x) => x !== id);
     }
-    m.set(key, out);
+    // Zones that are only a clue this game (lab.zoneClues: how many)
+    const inactive = [];
+    const n = state.lab?.enabled?.zoneclues ? game.lab?.zoneClues ?? 0 : 0;
+    const rest = game.zones.map((z) => z.id).filter((id) => !types[id] && game.zones.find((z) => z.id === id).point);
+    const r2 = gameRng(state, game, 'zoneClues');
+    while (inactive.length < Math.min(n, rest.length)) { const id = rest[Math.floor(r2() * rest.length)]; if (!inactive.includes(id)) inactive.push(id); }
+    m.set(key, { types, inactive });
   }
   return m.get(key);
 }
+export const zoneTypeMap = (state, game) => zoneLayout(state, game).types;
+export const inactiveZones = (state, game) => zoneLayout(state, game).inactive;
+export const isZoneActive = (state, game, id) => !zoneLayout(state, game).inactive.includes(id);
 export const zoneOfType = (state, game, typeId) => Object.entries(zoneTypeMap(state, game)).filter(([, t]) => t.id === typeId).map(([z]) => z);
 export const insideType = (state, game, typeId) => zoneOfType(state, game, typeId).some((z) => state.zones?.[z]?.inside);
 // Zones events should avoid (Kaple is safe)
@@ -132,10 +147,14 @@ export function breadPrice(state, game, t) {
   const base = !c.breadPer100m || d == null ? c.breadPrice ?? 30 : Math.max(c.breadMin ?? 10, Math.round(d / 100 * c.breadPer100m));
   return base * breadMult(state, game, t ?? state.lab?.lastTick); // Sucho: more
 }
-export function reduceSell(state, game, { t, id = BREAD }) {
-  const items = state.lab.items ?? [], i = items.findIndex((x) => x.id === id);
+export function reduceSell(state, game, { t, index, id }) {
+  const items = state.lab.items ?? [];
+  // by slot (Inventář: tap/drag) or by id; bread or a trophy (Les) with a `sell` price
+  const sellable = (x) => x && (x.id === BREAD || itemDef(game, x.id)?.sell > 0);
+  const i = index != null ? (sellable(items[index]) ? index : -1) : items.findIndex((x) => x.id === (id ?? BREAD));
+  if (!on(state) || !insideType(state, game, 'market') || i < 0 || !sellable(items[i])) return state;
+  id = items[i].id;
   const d = itemDef(game, id);
-  if (!on(state) || !insideType(state, game, 'market') || i < 0 || (id !== BREAD && !(d?.sell > 0))) return state;
   const s = { ...state, lab: { ...state.lab, items: items.filter((_, j) => j !== i) } };
   if (id !== BREAD) return addPoints(s, 'market', d.sell, `🏪 Prodáno: ${d.icon ?? ''} ${d.name}`, t); // trophies (Les)
   return addPoints(s, 'market', breadPrice(state, game, t), '🏪 Prodán chléb', t);
@@ -186,7 +205,7 @@ export function zoneTypesView(state, game, now) {
   const L = state.lab?.library ?? {};
   const here = Object.entries(map).filter(([z]) => state.zones?.[z]?.inside).map(([z, t]) => ({ zone: z, ...t }));
   return {
-    byZone: Object.fromEntries(Object.entries(map).map(([z, t]) => [z, { id: t.id, name: t.name, icon: t.icon, text: t.text }])),
+    byZone: Object.fromEntries(Object.entries(map).map(([z, t]) => [z, { id: t.id, name: t.name, icon: t.icon, text: t.text, color: t.color }])),
     here,
     library: { inside: !!L.inside, learned: !!L.learned, readyInMs: Math.max(0, (L.readyAt ?? 0) - now), canLearn: canLearn(state, game, now) },
     market: insideType(state, game, 'market') ? { give: cfg(game).tradeGive ?? 2, breadPrice: breadPrice(state, game, now), dist: Math.round(breadDistance(state, game) ?? 0), drought: droughtNow(state, game, now) } : null,

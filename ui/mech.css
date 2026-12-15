@@ -65,3 +65,42 @@ body.contaminated::after { content: ''; position: fixed; inset: 0; pointer-event
 #inventory .allItems .ic { display: inline-block; width: 26px; }
 #inventory .allItems .have { color: #9fe08a; font-size: 12px; }
 #inventory .allItems small { color: var(--dim); }
+
+/* Backpack slots (tap = actions, drag = move or drop on an action) */
+.slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 6px 0; }
+.slot { min-height: 64px; border: 1px dashed #3a3320; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 3px; }
+.slot.has { border-style: solid; background: #15120a; touch-action: none; user-select: none; cursor: grab; }
+.slot.has.sel { border-color: #e0c070; box-shadow: 0 0 0 2px #e0c07066; }
+.slot.dead { opacity: .6; }
+.slot .ic { font-size: 26px; line-height: 1.1; }
+.slot b { color: #e0c070; font-size: 10.5px; line-height: 1.15; }
+.slot .bat { font-size: 10px; color: #9fe08a; }
+.slot.ghost { position: fixed; z-index: 1000; width: 64px; pointer-events: none; opacity: .9; background: #2a2412; }
+.itemAct { border: 1px solid #3a3320; border-radius: 10px; padding: 6px 10px; margin: 4px 0; }
+.itemAct p { margin: 2px 0 6px; font-size: 13px; }
+.itemAct .row { flex-wrap: wrap; gap: 6px; }
+.dropRow { display: flex; gap: 6px; margin: 6px 0; }
+.dropT { flex: 1; text-align: center; border: 1px dashed #555; border-radius: 10px; padding: 10px 4px; font-size: 12px; color: #aaa; }
+.dragging ~ * .dropT, .dragging .dropT { border-color: #e0c070; color: #e0c070; background: #e0c07014; }
+
+/* Zone panels: cards and tiles */
+.cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 6px 0; }
+.card { border: 1px solid #3a3320; background: #15120a; border-radius: 12px; padding: 8px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; }
+.card.ready { border-color: #8fd07a; }
+.card .ci { font-size: 28px; line-height: 1.1; }
+.card b { color: #e0c070; font-size: 13px; }
+.card small { font-size: 10.5px; color: #aaa; }
+.card p.small { margin: 2px 0; }
+.card button { margin-top: auto; width: 100%; padding: 7px 4px; font-size: 13px; }
+.needs { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; margin: 3px 0; }
+.need { font-size: 10.5px; border-radius: 8px; padding: 2px 5px; }
+.need.ok { background: #1f3318; color: #b8e8a0; } .need.miss { background: #2a1a14; color: #c08a7a; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 0 8px; }
+.tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; font-size: 10.5px; border-radius: 10px; margin: 0; }
+.tile .ic { font-size: 22px; }
+.tile.on { border-color: #e0c070; background: #2a2412; box-shadow: 0 0 0 2px #e0c07055; }
+.flow { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: center; margin: 6px 0; }
+.flow .arrow { font-size: 12px; color: #aaa; text-align: center; }
+button.big { width: 100%; padding: 11px; font-size: 15px; }
+.bankSlot { min-height: 64px; width: 72px; }
+h4 { margin: 10px 0 2px; font-size: 14px; color: #e0c070; }

@@ -3,11 +3,11 @@
 // (game.lab is then set). Each mechanic has an on/off switch in state.lab.enabled.
 // All timing is relative to state.lab.startedAt ("Start test game").
 import { toLocal, signedDistance } from './geo.js';
-import { MECH_ACTIONS, initialMech, reduceMech, tickMech, mechScore, mechView, mechAlerts, isContaminated, attachMech, attachMechAfter, giveRandom, giveItem, effect, insideBoundary } from './mech/index.js';
+import { MECH_ACTIONS, initialMech, reduceMech, tickMech, mechScore, mechView, mechAlerts, attachMech, attachMechAfter, giveRandom, giveItem, effect, insideBoundary, isPointHidden, inactiveZones, isZoneActive } from './mech/index.js';
 
 // 'dark' (zones going dark) is switched off for now (Jakub, 2026-12-13): the code stays,
 // lab.json has no dark config and the switch isn't offered.
-export const MECHANICS = ['fog', 'score', 'beacon', 'boundary', 'outage', 'zonetypes', 'journal', 'paint', 'inventory', 'quests', 'events', 'forest', 'messages'];
+export const MECHANICS = ['fog', 'score', 'beacon', 'boundary', 'outage', 'zonetypes', 'journal', 'paint', 'inventory', 'quests', 'events', 'zoneclues', 'forest', 'messages'];
 export const TICK_MAX_MS = 30000; // longer gaps (phone asleep) don't earn zone time
 
 // --- Game clock --------------------------------------------------------
@@ -67,6 +67,8 @@ export function gameSeed(state, game) {
   const s = game.lab?.seed ?? game.lab?.beacon?.seed;
   return s ? String(s) : String(state.lab?.seed ?? state.lab?.startedAt ?? 0);
 }
+// A random four-digit game key (seed)
+export function newSeed(t, prev = '') { return String(1000 + Math.floor(rng(`seed:${t}:${prev}`)() * 9000)); }
 export function gameRng(state, game, key) { return rng(`${gameSeed(state, game)}:${key}`); }
 
 // Where we are in a schedule: occurrence index k (-1 = not yet), whether one
@@ -116,7 +118,7 @@ export function darkZonesIn(state, game, g0, g1) {
 // opts.dayStartMs: local midnight of the game evening (for "21:30" times).
 export function loadLab(game, data, { dayStartMs = null } = {}) {
   const loc = ([lat, lon]) => toLocal(game.origin, lat, lon);
-  attachMech(game, data); // places unlocked by codes (core/mech/)
+  attachMech(game, data); // zone clues (core/mech/)
   const zoneOf = (pt) => game.zones.find((z) => signedDistance(pt, z.shape) <= 0)?.id ?? null;
   game.lab = {
     ...data,
@@ -136,12 +138,11 @@ export function initialLab(enabled = {}) {
     endedAt: null,
     enabled: Object.fromEntries([...new Set([...MECHANICS, ...Object.keys(enabled)])].map((m) => [m, !!enabled[m]])),
     lastTick: null,
-    zoneMs: {},        // zone id -> ms spent inside (only while lit and running)
+    visited: {},       // zone id -> when its first-visit points were paid
     beaconPeriod: -1,  // last beacon occurrence checked
     beaconHits: 0,
     beaconShift: 0,    // debug "move beacon now" presses
     log: [],           // points events: { t, src, pts, label } (see addPoints)
-    codesUsed: [],     // code hashes
     ...initialMech(),  // outage, contamination, notes (core/mech/)
   };
 }
@@ -305,8 +306,13 @@ export function reduceLab(state, action, game) {
       // Pressed by hand after that time: start now from 0. The automatic start
       // (action.auto) and phones opened a little late keep the shared clock.
       const at = fixed != null && (fixed > t || (action.auto && fixed > t - 2 * 3600000)) ? fixed : t;
-      return { ...state, lab: { ...initialLab(lab.enabled), startedAt: at, seed: String(1000 + Math.floor(rng(`seed:${at}`)() * 9000)), lastTick: Math.max(t, at) } };
+      // Keep the seed picked (and previewed) before the start
+      return { ...state, lab: { ...initialLab(lab.enabled), startedAt: at, seed: lab.seed ?? newSeed(at), lastTick: Math.max(t, at) } };
     }
+    case 'lab:reroll': // before the start: new random layout (zones, clues, event) to preview
+      return lab.startedAt == null ? { ...state, lab: { ...lab, seed: newSeed(t, lab.seed) } } : state;
+    case 'lab:timeShift': // test: game time jumps ahead by ms (the ⏩ ×20 button), then a normal tick
+      return labStatus(state) === 'running' ? tick({ ...state, lab: { ...lab, startedAt: lab.startedAt - action.ms } }, game, t) : state;
     case 'lab:beaconMove': // debug: jump the beacon to a new place right now
       return { ...state, lab: { ...state.lab, beaconShift: (state.lab.beaconShift ?? 0) + 1 } };
     case 'lab:pause':
@@ -339,12 +345,6 @@ function tickTo(state, game, t) {
   const lab = state.lab;
   if (t < lab.startedAt) return state; // waiting for a fixed start time
   const dt = lab.lastTick == null ? 0 : Math.min(Math.max(0, t - Math.max(lab.lastTick, lab.startedAt)), TICK_MAX_MS);
-  const zoneMs = { ...lab.zoneMs };
-  if (on(state, 'score')) {
-    for (const z of game.zones) {
-      if (state.zones[z.id]?.inside && zoneEarns(state, game, z.id, t)) zoneMs[z.id] = (zoneMs[z.id] ?? 0) + dt;
-    }
-  }
   // Beacon: when it moves, whoever is inside the old spot scores.
   let { beaconPeriod, beaconHits } = lab, caught = false;
   const b = beaconAt(state, game, t);
@@ -365,7 +365,7 @@ function tickTo(state, game, t) {
     const g = gameMs(state, t);
     if (o && o.k < 0 && g != null) finalGameMs = g + o.nextInMs - game.lab.final.minutes * 60000;
   }
-  let out = { ...state, lab: { ...lab, lastTick: t, zoneMs, beaconPeriod, beaconHits, finalGameMs, finalMultiplier: game.lab.final?.mult ?? 2 } };
+  let out = { ...state, lab: { ...lab, lastTick: t, beaconPeriod, beaconHits, finalGameMs, finalMultiplier: game.lab.final?.mult ?? 2 } };
   if (caught) out = addPoints(out, 'beacon', game.lab.beacon.points ?? 20, 'Chycený maják', t);
   // Item from the beacon: beacon.itemChance % (default 50). Its own random
   // number per beacon, so it never shifts beacon places, zones or items.
@@ -392,7 +392,6 @@ function clueDrops(state, game, t) {
 // Out of the game boundary nothing pays (the warning tells the player why).
 export function zoneEarns(state, game, zoneId, t) {
   return (!isZoneDark(state, game, zoneId, t) || !!effect(state, game, 'darkWorks')) // Svítilna
-    && (!(on(state, 'contamination') && isContaminated(state, game, zoneId, t)) || !!effect(state, game, 'noContamination')) // Plynová maska
     && !isOutside(state);
 }
 const isOutside = (state) => on(state, 'boundary') && !!state.lab?.outside;
@@ -418,11 +417,7 @@ export function finalMult(state, t) {
 // Computed sources: (state, game, ctx) => [{ src, pts, label?, t? }]. Other
 // mechanics can push their own (e.g. minus points for time in contamination).
 export const SCORE_SOURCES = [
-  (state, game, { enabled, P }) => !enabled.score || !(P.perZoneMinute > 0) ? [] : Object.entries(state.lab.zoneMs ?? {}).map(([id, ms]) => ({
-    src: 'zone', pts: Math.floor(ms / 60000 * (P.perZoneMinute ?? 1)), zone: id, min: ms / 60000,
-    label: game.zones.find((z) => z.id === id)?.name ?? id,
-  })),
-  (state, game, { P, now }) => game.points.filter((p) => !p.unlock && state.investigations?.[p.id] && now >= state.investigations[p.id].revealAt)
+  (state, game, { P, now }) => game.points.filter((p) => state.investigations?.[p.id] && now >= state.investigations[p.id].revealAt)
     .map((p) => { const t = state.investigations[p.id].revealAt, m = finalMult(state, t);
       return { src: 'clue', pts: Math.round((P.perClue ?? 10) * m), label: m > 1 ? `${p.title} (×${m} závěr)` : p.title, t }; }),
   mechScore, // contamination minus points, explored places (core/mech/)
@@ -439,9 +434,8 @@ export function pointsOverview(state, game, now) {
     b.pts += it.pts; b.count += 1;
   }
   const total = Object.values(by).reduce((a, b) => a + b.pts, 0);
-  const zones = items.filter((i) => i.src === 'zone').sort((a, b) => b.min - a.min);
-  const log = items.filter((i) => i.t != null && i.src !== 'zone').sort((a, b) => b.t - a.t);
-  return { total, bySrc: Object.values(by).sort((a, b) => b.pts - a.pts), zones, log };
+  const log = items.filter((i) => i.t != null).sort((a, b) => b.t - a.t);
+  return { total, bySrc: Object.values(by).sort((a, b) => b.pts - a.pts), log };
 }
 
 // --- View --------------------------------------------------------------
@@ -459,10 +453,8 @@ export function labView(state, game, now) {
   const zoneName = (id) => game.zones.find((z) => z.id === id)?.name ?? id;
   const endO = L.end ? occurrence(L.end, state, game, now) : null;
   const ended = status === 'ended' || (endO && endO.k >= 0);
-  const revealed = game.points.filter((p) => !p.unlock && state.investigations[p.id] && now >= state.investigations[p.id].revealAt);
-  const codesFound = (L.codes ?? []).filter((c) => lab.codesUsed.includes(c.hash));
+  const revealed = game.points.filter((p) => state.investigations[p.id] && now >= state.investigations[p.id].revealAt);
 
-  const zoneMin = Object.values(lab.zoneMs).reduce((a, b) => a + b, 0) / 60000;
   const points = pointsOverview(state, game, now);
   // Before the start (waiting for "Začátek hry v"): nothing of the game shows yet
   const waiting = waitingMs(state, now) > 0;
@@ -481,23 +473,27 @@ export function labView(state, game, now) {
       }
     }
   });
+  // This game's random event: told at the start as a message (closable with ✕,
+  // stays in Přehled › Události a zprávy)
+  const E = mech.event;
+  if (E && lab.startedAt != null && !waiting) messages.push({ id: `event-${lab.startedAt}`, text: `${E.icon ?? '❗'} Událost této hry: ${E.name}${E.id === 'timeHunt' ? ' (celou hru)' : ` (od ${E.startMin}. minuty)`} – ${E.text}`, at: lab.startedAt });
   if (ended) messages.push({ id: `end-${lab.startedAt}`, text: L.end?.text ?? 'Hra skončila. Vraťte se na místo srazu.', at: lab.endedAt ?? now });
   messages.sort((a, b) => a.at - b.at);
 
   // Inside a zone: its name, points earned there, whether it pays now.
-  const here = game.zones.filter((z) => state.zones?.[z.id]?.inside).map((z) => ({
+  const here = game.zones.filter((z) => state.zones?.[z.id]?.inside && isZoneActive(state, game, z.id)).map((z) => ({
     id: z.id, name: z.name, color: z.color,
-    pts: enabled.score && P.perZoneMinute > 0 ? Math.floor((lab.zoneMs[z.id] ?? 0) / 60000 * P.perZoneMinute) : null,
     visited: enabled.score && P.perZoneVisit > 0 ? lab.visited?.[z.id] != null : null, // first-visit points taken
+    sword: (effect(state, game, 'zoneRate') ?? 1) > 1,
     earning: status === 'running' && enabled.score && zoneEarns(state, game, z.id, now),
     dark: dark.includes(z.id),
   }));
   let walked = 0;
   for (let i = 1; i < (state.trail?.length ?? 0); i++) walked += Math.hypot(state.trail[i][0] - state.trail[i - 1][0], state.trail[i][1] - state.trail[i - 1][1]);
   const stats = {
-    playedMs: e, walkedM: Math.round(walked), clues: revealed.length, cluesTotal: game.points.filter((p) => !p.unlock).length,
-    zones: Object.values(lab.zoneMs).filter((ms) => ms > 0).length, zonesTotal: game.zones.length,
-    beacons: lab.beaconHits, codes: codesFound.length,
+    playedMs: e, walkedM: Math.round(walked), clues: revealed.length, cluesTotal: game.points.filter((p) => !isPointHidden(state, game, p)).length,
+    zones: Object.keys(lab.visited ?? {}).length, zonesTotal: game.zones.length - inactiveZones(state, game).length,
+    beacons: lab.beaconHits,
   };
 
   return {
@@ -505,12 +501,13 @@ export function labView(state, game, now) {
     started: e != null, status, ended: !!ended, elapsedMs: e, enabled, waitingMs: waitingMs(state, now),
     here: waiting ? [] : here, alerts: status === 'running' && !waiting ? mechAlerts(mech) : [], points, stats, seed: game.lab.seed || game.lab.beacon?.seed || state.lab?.seed || '',
     dark: waiting ? [] : dark,
+    inactive: inactiveZones(state, game), // zones that are only a clue this game
     darkInfo: !waiting && dn && { zone: dn.zone && zoneName(dn.zone), backInMs: dn.backInMs, next: dn.next.inMs != null ? { zone: zoneName(dn.next.zone), inMs: dn.next.inMs } : null },
     end: endO && endO.k < 0 ? { inMs: endO.nextInMs, place: L.end.place } : null,
     // Meeting point (end.placeAt): shown on the map once the game is over
     endPlace: L.end?.placeAt ? { ...toLocal(game.origin, L.end.placeAt[0], L.end.placeAt[1]), name: L.end.place ?? 'Místo srazu', show: !!ended } : null,
     beacon: waiting ? null : beaconAt(state, game, now), beaconHits: lab.beaconHits,
-    score, zoneMin, codesFound, messages, mech,
+    score, messages, mech,
   };
 }
 
