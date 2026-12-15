@@ -29,12 +29,14 @@ registerSection({
     <p class="small">Mraky se pomalu přesouvají mezi body zón a indicií, trasa podle herního klíče. V mraku se ztrácí body a mrak maže vybarvení.</p>
     ${field('s_cAt', 'Mraky se objeví', C.at ?? 8, AT)}
     ${field('s_cCount', 'Počet mraků', C.count ?? 2, '', 'number')}
-    ${field('s_cRad', 'Poloměr mraku (m)', C.radius ?? 40, '', 'number')}
+    ${field('s_cRad', 'Poloměr mraku (m)', C.radius ?? 55, 'okraj je nepravidelný: 0,6× až 1,35× poloměr', 'number')}
+    ${field('s_cIrr', 'Nepravidelnost tvaru', C.irregular ?? 0.3, '0 = kruh, 0,3 = výchozí, 0,6 = hodně rozeklané', 'number')}
+    ${field('s_cApart', 'Rozestup tras (m)', C.apart ?? 145, 'trasy mraků se k sobě nepřiblíží víc; menší = mraky chodí blíž k sobě', 'number')}
     ${field('s_cSpeed', 'Rychlost (m za minutu)', C.speed ?? 20, 'chůze je asi 80 m/min', 'number')}
     ${field('s_cCell', 'Velikost čtverečku (m)', C.cell ?? 10, 'jen vzhled', 'number')}
     ${field('s_cPer', 'Ztráta bodů za minutu v mraku', C.perMinute ?? 60, '', 'number')}
     ${field('s_cSuit', 'Ochranný oblek: bodů za minutu v mraku', C.suitPerMinute ?? 8, '', 'number')}`; },
-  collect: ({ clean, num, parseAt }) => ({ lab: { contamination: clean({ at: parseAt($('s_cAt').value), count: num($('s_cCount').value), radius: num($('s_cRad').value),
+  collect: ({ clean, num, parseAt }) => ({ lab: { contamination: clean({ at: parseAt($('s_cAt').value), count: num($('s_cCount').value), radius: num($('s_cRad').value), irregular: num($('s_cIrr').value), apart: num($('s_cApart').value),
     speed: num($('s_cSpeed').value), cell: num($('s_cCell').value), perMinute: num($('s_cPer').value), suitPerMinute: num($('s_cSuit').value) }) } }),
 }, { after: 'outage' });
 

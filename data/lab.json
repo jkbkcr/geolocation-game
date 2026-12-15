@@ -60,11 +60,13 @@
   "contamination": {
     "at": 8,
     "count": 2,
-    "radius": 40,
+    "radius": 55,
     "speed": 20,
     "cell": 10,
     "perMinute": 60,
-    "suitPerMinute": 8
+    "suitPerMinute": 8,
+    "irregular": 0.3,
+    "apart": 145
   },
   "journal": {},
   "paint": {
@@ -549,7 +551,7 @@
       }
     ]
   },
-  "defaultsVersion": 56,
+  "defaultsVersion": 57,
   "backpack": 5,
   "zoneTypes": {
     "_note": "6 zone types (incl. the Kovárna) placed by the seed at the start, spread over the map (each next one far from the others). No rotation.",

@@ -15,6 +15,7 @@ import { gameRng, gameSeed, gameMs } from '../lab.js';
 import { toLocal, dist } from '../geo.js';
 import { effect } from './inventory.js';
 import { safeZones } from './zonetypes.js';
+import { lobes, inBlob, outsideBy } from './blob.js';
 
 const cfg = (game) => game.lab?.contamination;
 
@@ -28,10 +29,21 @@ export function waypoints(game) {
   return game.lab._cloudPts;
 }
 
-// Routes of all clouds of a group, built together so they keep apart: the
-// cloud that reaches its waypoint first picks the next one, out of 20 random
-// waypoints at least 60 m away, the one farthest from where the other clouds
-// are heading. Group 0 = contamination clouds, group 100 = LES forests.
+// Routes of all clouds of a group, built together so they don't cross: the
+// cloud that reaches its waypoint first picks the next one at random among
+// waypoints at least 60 m away whose path stays at least `apart` m (default
+// 2.65 × radius) from the other clouds' current paths. Only if none does, the
+// one that keeps farthest. So they wander freely but never run into each
+// other. Group 0 = contamination clouds, group 100 = LES forests.
+// Shortest distance between two segments (sampled; good enough here)
+function segGap(a, b, c, d) {
+  let m = Infinity;
+  for (let s = 0; s <= 8; s++) for (let u = 0; u <= 8; u++) {
+    const p = { x: a.x + (b.x - a.x) * s / 8, y: a.y + (b.y - a.y) * s / 8 }, q = { x: c.x + (d.x - c.x) * u / 8, y: c.y + (d.y - c.y) * u / 8 };
+    m = Math.min(m, dist(p, q));
+  }
+  return m;
+}
 const memo = new WeakMap();
 function routes(state, game, base) {
   const m = memo.get(game) ?? new Map(); memo.set(game, m);
@@ -46,16 +58,21 @@ function routes(state, game, base) {
       R0[i] = best; return [best];
     });
     const len = new Array(n).fill(0);
+    const C = base >= 100 ? game.lab?.forest : cfg(game);
+    const apart = C?.apart ?? 2.65 * (C?.radius ?? 40);
     while (R.some((r) => r.length < 400)) {
       let i = 0; for (let j = 1; j < n; j++) if (len[j] < len[i]) i = j; // reaches its waypoint first
       const cur = R[i][R[i].length - 1];
-      let best = null, bd = -1;
-      for (let k = 0; k < 20; k++) {
+      // the other clouds' current legs (from their last waypoint to the next)
+      const legs = R.filter((_, j) => j !== i).map((r) => [r[Math.max(0, r.length - 2)], r[r.length - 1]]);
+      const cand = [];
+      for (let k = 0; k < 30; k++) {
         const p = pts[Math.floor(rnd() * pts.length)];
         if (dist(p, cur) < 60) continue;
-        const d = n > 1 ? Math.min(...R.filter((_, j) => j !== i).map((r) => dist(p, r[r.length - 1]))) : 0;
-        if (d > bd) { bd = d; best = p; }
+        cand.push([p, legs.length ? Math.min(...legs.map(([a, b]) => segGap(cur, p, a, b))) : Infinity]);
       }
+      const ok = cand.filter(([, g]) => g >= apart);
+      let best = ok.length ? ok[Math.floor(rnd() * ok.length)][0] : cand.sort((a, b) => b[1] - a[1])[0]?.[0];
       best ??= pts[Math.floor(rnd() * pts.length)];
       len[i] += dist(cur, best); R[i].push(best);
       if (R[i].length >= 400) len[i] = Infinity;
@@ -84,10 +101,12 @@ export function cloudsAt(state, game, now) {
   if (g < start) return { clouds: [], inMs: start - g };
   const walked = (g - start) / 60000 * (c.speed ?? 20);
   const n = Math.max(1, Math.round(c.count ?? 2));
-  return { clouds: Array.from({ length: n }, (_, i) => ({ ...along(route(state, game, i), walked), r: c.radius ?? 40 })), inMs: 0 };
+  return { clouds: Array.from({ length: n }, (_, i) => ({ ...along(route(state, game, i), walked), r: c.radius ?? 40, lobes: shape(state, game, i), w: walked / 40 })), inMs: 0 };
 }
+// Ragged outline of cloud i (lab.json contamination.irregular, 0 = circle)
+function shape(state, game, i) { return lobes(gameRng(state, game, `cloudShape:${i}`), cfg(game).irregular ?? 0.3); }
 
-export const inCloud = (clouds, p) => !!p && clouds.some((c) => dist(c, p) <= c.r);
+export const inCloud = (clouds, p) => !!p && clouds.some((c) => inBlob(c, p));
 const inSafeZone = (state, game) => safeZones(state, game).some((z) => state.zones?.[z]?.inside);
 
 
@@ -136,7 +155,7 @@ export function contaminationView(state, game, now) {
     clouds, cell: c.cell ?? 10, startsInMs: inMs,
     inside, protected: !!effect(state, game, 'noContamination') || !!effect(state, game, 'contamPays'),
     suit: !!effect(state, game, 'contamPays'),
-    nearM: state.position && clouds.length ? Math.round(Math.max(0, Math.min(...clouds.map((k) => dist(k, state.position) - k.r)))) : null,
+    nearM: state.position && clouds.length ? Math.round(Math.max(0, Math.min(...clouds.map((k) => outsideBy(k, state.position))))) : null,
     perMinute: c.perMinute ?? 60, suitPerMinute: c.suitPerMinute ?? 8,
     lost: -contaminationPoints(state, game),
   };
