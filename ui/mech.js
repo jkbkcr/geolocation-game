@@ -68,15 +68,15 @@ export class MechUI {
       if (b) send({ type: 'lab:bank', index: b.dataset.bank === 'out' ? null : Number(b.dataset.bank) });
     });
     $('libBox').addEventListener('click', (e) => { const b = e.target.closest('[data-learn]'); if (b) send({ type: 'lab:learn', recipe: Number(b.dataset.learn) }); });
-    $('marketBox').addEventListener('change', () => this.marketReady());
     $('partBox').addEventListener('click', (e) => { const b = e.target.closest('[data-part]'); if (b) send({ type: 'lab:pickPart', id: b.dataset.part }); });
     $('bakeBox').addEventListener('click', (e) => { if (e.target.closest('#bakeGo')) send({ type: 'lab:bake' }); });
     $('marketBox').addEventListener('click', (e) => {
-      if (e.target.closest('#buyFlour')) { const c = $('marketBox').querySelector('[data-give]:checked'); if (c) send({ type: 'lab:buy', give: Number(c.dataset.give) }); return; }
-      if (e.target.closest('#sellBread')) { send({ type: 'lab:sell' }); return; }
+      const g = e.target.closest('[data-give]'), w = e.target.closest('[data-get]');
+      if (g) { const i = Number(g.dataset.give), S = this.tradeSel ?? [];
+        this.tradeSel = S.includes(i) ? S.filter((x) => x !== i) : [...S, i].slice(-(this.marketGive ?? 2)); this.refresh?.(); return; }
+      if (w) { this.tradeGet = w.dataset.get; this.refresh?.(); return; }
       if (!e.target.closest('#tradeGo')) return;
-      const give = [...$('marketBox').querySelectorAll('[data-give]:checked')].map((c) => Number(c.dataset.give));
-      send({ type: 'lab:trade', give, get: $('tradeGet').value });
+      send({ type: 'lab:trade', give: this.tradeSel ?? [], get: this.tradeGet }); this.tradeSel = [];
     });
     $('invBtn').addEventListener('click', () => { $('inventory').showModal(); this.placeZonePanel(); });
     $('inventory').addEventListener('close', () => this.placeZonePanel());
@@ -127,47 +127,66 @@ export class MechUI {
       const bag = M.event?.bag;
       if (bag && bag.have > bag.slots && !this.bagShown && !$('inventory').open) { this.bagShown = true; $('inventory').showModal(); }
       if (!bag) this.bagShown = false;
-      const ph = M.partsToPick > 0 ? `<p class="small">Za opravenou poruchu si vyber jeden díl${M.partsToPick > 1 ? ` (${M.partsToPick}×)` : ''} <b>hned</b> – když odejdeš ze zóny, díl propadne.</p>`
-        + I.all.filter((it) => it.kind === 'part' || it.id === 'battery').map((it) => `<button data-part="${esc(it.id)}">${esc(it.icon ?? '')} ${esc(it.name)}</button>`).join('') : '';
+      // Zone panels as cards/tiles in a grid (clearer on a phone)
+      const haveN = (id) => I.items.filter((x) => x.id === id).length;
+      const needsHtml = (r) => { const used = {}; return `<div class="needs">${r.needs.map((x) => { used[x.id] = (used[x.id] ?? 0) + 1; const ok = haveN(x.id) >= used[x.id];
+        return `<span class="need ${ok ? 'ok' : 'miss'}">${esc(x.icon ?? '')} ${esc(x.name)} ${ok ? '✓' : '✗'}</span>`; }).join('')}</div>`; };
+      const tile = (it, attrs, on, extra = '') => `<button class="tile ${on ? 'on' : ''}" ${attrs}><span class="ic">${esc(it.icon ?? '◆')}</span><span>${esc(it.name)}</span>${extra}</button>`;
+      const bar = (f) => `<div class="bar"><i style="width:${Math.round(f * 100)}%"></i></div>`;
+      const ph = M.partsToPick > 0 ? `<p class="small">Vyber si jeden díl${M.partsToPick > 1 ? ` (${M.partsToPick}×)` : ''} <b>hned</b> – když odejdeš ze zóny, propadne.</p>`
+        + `<div class="tiles">${I.all.filter((it) => it.kind === 'part' || it.id === 'battery').map((it) => tile(it, `data-part="${esc(it.id)}"`, false)).join('')}</div>` : '';
       if ($('partBox').dataset.html !== ph) { $('partBox').innerHTML = ph; $('partBox').dataset.html = ph; }
       // Rozvodna: the one remote repair, when the player chooses
       const O2 = M.outage, inPower = !!Z?.here?.some((h) => h.id === 'power');
       $('powerWrap').hidden = !inPower;
-      const pw = !inPower ? '' : Z.power.used ? '<p class="small">Opravu na dálku už jsi v téhle hře využil.</p>'
-        : O2?.remote ? `<p class="small">Opravuješ poruchu v zóně ${esc(O2.zoneName)} na dálku: ${Math.round((O2.progress ?? 0) * 100)} % – zůstaň v Rozvodně.</p>`
-        : O2?.canRemote ? `<p class="small">Porucha v zóně ${esc(O2.zoneName)}. Můžeš ji opravit odsud – ale jen jednou za hru.</p><button id="remoteGo">⚡ Opravit poruchu na dálku</button>`
-        : '<p class="small">Teď není co opravovat. Opravu na dálku můžeš použít jednou za hru, až bude porucha.</p>';
+      const bats = I.items.filter((it) => it.battery);
+      const pw = !inPower ? '' : `<div class="cards">
+        <div class="card"><div class="ci">🔧</div><b>Oprava na dálku</b><small>jednou za hru</small>${Z.power.used ? '<p class="small">Už jsi ji využil.</p>'
+          : O2?.remote ? `<p class="small">Opravuješ ${esc(O2.zoneName)} – zůstaň tu.</p>${bar(O2.progress ?? 0)}`
+          : O2?.canRemote ? `<p class="small">Porucha: ${esc(O2.zoneName)}</p><button id="remoteGo">⚡ Opravit</button>`
+          : '<p class="small">Teď není co opravovat.</p>'}</div>
+        <div class="card"><div class="ci">🔋</div><b>Nabíjení</b><small>dokud tu stojíš</small>${bats.length ? bats.map((it) => `<p class="small">${esc(it.icon ?? '')} ${esc(it.name)}: ${it.works ? `${it.chargeMin} min` : 'vybitá'}</p>`).join('') : '<p class="small">Nemáš nic s baterií.</p>'}</div></div>`;
       if ($('powerBox').dataset.html !== pw) { $('powerBox').innerHTML = pw; $('powerBox').dataset.html = pw; }
       // Kaple: hide one item
       const ch = Z?.chapel;
       $('chapelWrap').hidden = !ch?.inside;
-      const chh = !ch?.inside ? '' : ch.bank
-        ? `<p class="small">Ve skrýši je ${esc(ch.bank.icon ?? '')} <b>${esc(ch.bank.name)}</b>.</p><button data-bank="out" ${full ? 'disabled' : ''}>Vzít si ho zpět${full ? ' (batoh je plný)' : ''}</button>`
-        : `<p class="small">Skrýš je prázdná. Ulož sem 1 předmět – nezabírá místo v batohu a vyzvedneš si ho v kterékoli Kapli.</p>${I.items.map((it) => `<button data-bank="${it.i}">${esc(it.icon ?? '')} ${esc(it.name)}</button>`).join('') || '<p>Nemáš co uložit.</p>'}`;
+      const chh = !ch?.inside ? '' : `<div class="cards"><div class="card"><div class="ci">🕯</div><b>Skrýš</b><small>1 předmět, nezabírá místo v batohu</small>
+        ${ch.bank ? `<div class="slot has bankSlot"><span class="ic">${esc(ch.bank.icon ?? '')}</span><b>${esc(ch.bank.name)}</b></div><button data-bank="out" ${full ? 'disabled' : ''}>Vzít zpět${full ? ' (batoh plný)' : ''}</button>`
+          : '<div class="slot bankSlot" data-target="bank"></div><p class="small">Přetáhni sem předmět z batohu nebo na něm klepni a zvol 🕯 Schovat.</p>'}</div>
+        <div class="card"><div class="ci">🛡</div><b>Bezpečí</b><small>mrak ti tu neublíží, porucha tu nevypukne</small></div></div>`;
       if ($('chapelBox').dataset.html !== chh) { $('chapelBox').innerHTML = chh; $('chapelBox').dataset.html = chh; }
       // Pekárna: bake flour into bread
       $('bakeWrap').hidden = !bk;
       const flour = I.items.filter((it) => it.id === 'flour').length;
-      const bh = !bk ? '' : bk.progress != null
-        ? `<div class="crafting">🍞 Peču chléb… <div class="bar"><i style="width:${Math.round(bk.progress * 100)}%"></i></div></div>${bk.inside ? '' : '<p class="small">Vrať se do Pekárny, ať chléb dopeče.</p>'}`
-        : `<p class="small">Z 🌾 mouky upečeš 🍞 chléb za ${bk.bakeSec} s (zůstaň v Pekárně). Mouku koupíš na Tržišti. Chléb se tam teď prodává za <b>${Z.breadPrice} b</b>.</p><button id="bakeGo" ${flour && bk.inside ? '' : 'disabled'}>Upéct chléb${flour ? '' : ' (nemáš mouku)'}</button>`;
+      const bh = !bk ? '' : `<div class="flow"><div class="card"><div class="ci">🌾</div><b>Mouka</b><small>máš ${flour}</small></div><div class="arrow">→ ${bk.bakeSec} s →</div><div class="card"><div class="ci">🍞</div><b>Chléb</b><small>na Tržišti za <b>${Z.breadPrice} b</b></small></div></div>`
+        + (bk.progress != null ? `<div class="crafting">🍞 Peču chléb… ${bar(bk.progress)}</div>${bk.inside ? '' : '<p class="small">Vrať se do Pekárny, ať chléb dopeče.</p>'}`
+          : `<button id="bakeGo" class="big" ${flour && bk.inside ? '' : 'disabled'}>Upéct chléb${flour ? '' : ' (nemáš mouku – kup ji na Tržišti)'}</button>`);
       if ($('bakeBox').dataset.html !== bh) { $('bakeBox').innerHTML = bh; $('bakeBox').dataset.html = bh; }
       $('libWrap').hidden = !inLib;
       const unknown = (F?.recipes ?? []).filter((r) => !r.known);
-      const lh = !inLib ? '' : `<p class="small">${Z.library.canLearn ? 'Vyber si jeden recept, který se naučíš. Další až po odchodu a ' + (this.game.lab.zoneTypes?.libraryCooldownMin ?? 5) + ' min čekání.'
+      const lh = !inLib ? '' : `<p class="small">${Z.library.canLearn ? 'Vyber si jeden recept. Další až po odchodu a ' + (this.game.lab.zoneTypes?.libraryCooldownMin ?? 5) + ' min čekání.'
           : Z.library.learned ? 'Při téhle návštěvě už ses jeden recept naučil.' : `Další recept se můžeš naučit za ${Math.ceil(Z.library.readyInMs / 1000)} s.`}</p>`
-        + (unknown.length ? unknown.map((r) => `<div class="recipe"><span>${esc(r.makes?.icon ?? '')} <b>${esc(r.makes?.name ?? '?')}</b> = ${r.needs.map((x) => `${esc(x.icon ?? '')} ${esc(x.name)}`).join(' + ')}</span>
-            <button data-learn="${r.i}" ${Z.library.canLearn ? '' : 'disabled'}>Naučit se</button></div>`).join('') : '<p>Znáš už všechny recepty.</p>');
+        + (unknown.length ? `<div class="cards">${unknown.map((r) => `<div class="card"><div class="ci">${esc(r.makes?.icon ?? '')}</div><b>${esc(r.makes?.name ?? '?')}</b><small>${esc(r.makes?.text ?? '')}</small>${needsHtml(r)}
+            <button data-learn="${r.i}" ${Z.library.canLearn ? '' : 'disabled'}>📚 Naučit se</button></div>`).join('')}</div>` : '<p>Znáš už všechny recepty.</p>');
       if ($('libBox').dataset.html !== lh) { $('libBox').innerHTML = lh; $('libBox').dataset.html = lh; }
       $('marketWrap').hidden = !mk;
       const baseOwned = I.items.filter((it) => (it.kind ?? 'base') === 'base');
       const bread = I.items.filter((it) => it.id === 'bread').length;
-      const mh = !mk ? '' : mk.drought ? `<p class="small">🌵 Sucho: Tržiště teď neprodává mouku a nevyměňuje. Chléb vykoupí za dvojnásobek (+${mk.breadPrice} b) – klepni na něj v batohu nebo ho přetáhni na 💰 Prodat.</p>` : `<p class="small">Mouku koupíš a chléb prodáš přímo u předmětu v batohu (klepni na něj nebo ho přetáhni na 🌾 Mouka / 💰 Prodat). Výměna: zaškrtni ${mk.give} základní předměty a vyber, co chceš.</p>
-        ${baseOwned.length ? baseOwned.map((it) => `<label class="cb"><input type="checkbox" data-give="${it.i}" data-kind="${esc(it.kind ?? 'base')}"> ${esc(it.icon ?? '')} ${esc(it.name)}</label>`).join('') : '<p>Nemáš nic na výměnu.</p>'}
-        <label class="f"><span>Chci</span><select id="tradeGet">${I.all.filter((it) => (it.kind ?? 'base') === 'base').map((it) => `<option value="${esc(it.id)}">${esc(it.icon ?? '')} ${esc(it.name)}</option>`).join('')}</select></label>
-        <button id="tradeGo" disabled>Vyměnit ${mk.give} → 1</button>
-        ${mk.dist ? `<p class="small">Pekárna je ${mk.dist} m daleko – čím dál, tím víc bodů za chléb.</p>` : ''}<div></div>`;
-      if ($('marketBox').dataset.html !== mh) { $('marketBox').innerHTML = mh; $('marketBox').dataset.html = mh; this.marketNeed = mk?.give; this.marketReady(); }
+      // Trade: tap the items you give, tap what you want
+      this.tradeSel = (this.tradeSel ?? []).filter((i) => baseOwned.some((it) => it.i === i));
+      const allBase = I.all.filter((it) => (it.kind ?? 'base') === 'base');
+      if (!allBase.some((it) => it.id === this.tradeGet)) this.tradeGet = allBase[0]?.id;
+      this.marketGive = mk?.give ?? 2;
+      const tradeOk = this.tradeSel.length === this.marketGive;
+      const mh = !mk ? '' : `<div class="cards">
+          <div class="card"><div class="ci">🌾</div><b>Mouka</b><small>${mk.drought ? 'teď ne – sucho' : 'za 1 předmět nebo díl z batohu'}</small></div>
+          <div class="card"><div class="ci">🍞</div><b>Chléb</b><small>vykoupí za <b>${mk.breadPrice} b</b>${mk.drought ? ' (sucho ×2)' : ''}${mk.dist ? ` · Pekárna ${mk.dist} m` : ''}</small></div></div>
+        <p class="small">Mouku i chléb řešíš u předmětu v batohu (klepni nebo přetáhni na 🌾 / 💰).</p>`
+        + (mk.drought ? '<p class="small">🌵 Sucho: výměna teď nejde.</p>' : `<h4>🔁 Výměna ${this.marketGive} → 1</h4><p class="small">Dáš (klepni na ${this.marketGive}):</p>
+        <div class="tiles">${baseOwned.length ? baseOwned.map((it) => tile(it, `data-give="${it.i}"`, this.tradeSel.includes(it.i))).join('') : '<p class="small">Nemáš žádný základní předmět.</p>'}</div>
+        <p class="small">Dostaneš:</p><div class="tiles">${allBase.map((it) => tile(it, `data-get="${esc(it.id)}"`, it.id === this.tradeGet)).join('')}</div>
+        <button id="tradeGo" class="big" ${tradeOk ? '' : 'disabled'}>Vyměnit (${this.tradeSel.length}/${this.marketGive})</button>`);
+      if ($('marketBox').dataset.html !== mh) { $('marketBox').innerHTML = mh; $('marketBox').dataset.html = mh; }
 
       // Backpack as slots: tap an item for what you can do with it here, or
       // drag it to another slot or onto an action (Vyhodit, Mouka, Prodat, Kaple).
@@ -198,10 +217,10 @@ export class MechUI {
       const showForge = !!F && (F.inside || !!F.crafting);
       $('forgeWrap').hidden = !showForge;
       const fh = !showForge ? ''
-        : `<p class="small">${F.inside ? `Jsi v kovárně. Vyber, co chceš vykovat (trvá ${F.craftSec} s, musíš zůstat uvnitř).` : 'Vrať se do kovárny, ať můžeš kování dokončit.'}</p>
-          ${F.crafting ? `<div class="crafting">⚒ Kuješ ${esc(F.crafting.makes?.icon ?? '')} ${esc(F.crafting.makes?.name ?? '')}… <div class="bar"><i style="width:${Math.round(F.crafting.progress * 100)}%"></i></div></div>` : ''}
-          ${F.recipes.filter((r) => r.known).map((r) => `<div class="recipe ${r.ready ? 'ready' : ''}"><span>${esc(r.makes?.icon ?? '')} <b>${esc(r.makes?.name ?? '?')}</b> = ${r.needs.map((x) => `${esc(x.icon ?? '')} ${esc(x.name)}`).join(' + ')}</span>
-            <button data-recipe="${r.i}" ${r.ready && F.inside && !F.crafting ? '' : 'disabled'}>Kovat</button></div>`).join('')}
+        : `<p class="small">${F.inside ? `Kování trvá ${F.craftSec} s, musíš zůstat uvnitř.` : 'Vrať se do kovárny, ať můžeš kování dokončit.'}</p>
+          ${F.crafting ? `<div class="crafting">⚒ Kuješ ${esc(F.crafting.makes?.icon ?? '')} ${esc(F.crafting.makes?.name ?? '')}… ${bar(F.crafting.progress)}</div>` : ''}
+          <div class="cards">${F.recipes.filter((r) => r.known).sort((a, b) => b.ready - a.ready).map((r) => `<div class="card ${r.ready ? 'ready' : ''}"><div class="ci">${esc(r.makes?.icon ?? '')}</div><b>${esc(r.makes?.name ?? '?')}</b><small>${esc(r.makes?.text ?? '')}</small>${needsHtml(r)}
+            <button data-recipe="${r.i}" ${r.ready && F.inside && !F.crafting ? '' : 'disabled'}>⚒ Kovat</button></div>`).join('')}</div>
           ${F.recipes.some((r) => !r.known) ? '<p class="small">Další recepty se naučíš v 📚 Knihovně.</p>' : ''}`;
       if ($('forgeBox').dataset.html !== fh) { $('forgeBox').innerHTML = fh; $('forgeBox').dataset.html = fh; }
     }
@@ -241,6 +260,7 @@ export class MechUI {
     panel.hidden = !toPanel || !shown.length;
     const min = localStorage.getItem('geogame-lab:zonePanel') === 'min';
     body.hidden = min; panel.classList.toggle('min', min);
+    panel.classList.toggle('one', shown.length === 1); // the header already names the zone
     $('zpInv').style.display = min ? 'none' : '';
     const t = shown.map((id) => $(id).querySelector('h3').textContent).join(' · ') + (min ? '  ▾ otevřít' : '  ▴ sbalit');
     if ($('zpToggle').textContent !== t) $('zpToggle').textContent = t;
@@ -296,11 +316,7 @@ export class MechUI {
     box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
   }
 
-  marketReady() {
-    const sel = [...$('marketBox').querySelectorAll('[data-give]:checked')], n = sel.length;
-    if ($('tradeGo')) $('tradeGo').disabled = n !== this.marketNeed || sel.some((c) => c.dataset.kind !== 'base');
-    if ($('buyFlour')) $('buyFlour').disabled = n !== 1;
-  }
+
 
   // Clue card text: the journal entry (lab.json "journal") while the journal is on.
   clueBody(state, view) {

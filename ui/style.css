@@ -197,3 +197,4 @@ body.lab.noclue #hint, body.lab.noclue #investigate { display: none; }
 #zonePanel.min #zpToggle { border-bottom: 0; border-radius: 12px; }
 #zonePanel .cb { display: block; margin: 4px 0; }
 #zonePanel .f { display: flex; gap: 8px; align-items: center; }
+#zonePanel.one #zpBody > div > h3 { display: none; }

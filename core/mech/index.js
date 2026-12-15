@@ -109,10 +109,9 @@ export function mechAlerts(m) {
   const out = [];
   const C = m?.contamination, O = m?.outage, B = m?.boundary, F = m?.inventory?.forge;
   if (B?.outside) out.push({ kind: 'danger', text: `🚧 JSI MIMO HERNÍ ÚZEMÍ${B.distance ? ` (${B.distance} m za hranicí)` : ''}! Vrať se zpátky.` });
-  if (F?.crafting) out.push({ kind: F.inside ? 'info' : 'warn', text: F.inside
-    ? `⚒ Kuješ ${F.crafting.makes?.name ?? ''}: ${Math.round(F.crafting.progress * 100)} % – zůstaň v kovárně`
-    : `⚒ Kování přerušeno – vrať se do kovárny (${Math.round(F.crafting.progress * 100)} %)` });
-  else if (F?.inside) out.push({ kind: 'info', text: '⚒ Jsi v kovárně – otevři Inventář a vykuj si předmět' });
+  // Inside a special zone its panel on the map says everything; here only
+  // what matters once you have left (interrupted forging / baking).
+  if (F?.crafting && !F.inside) out.push({ kind: 'warn', text: `⚒ Kování přerušeno – vrať se do kovárny (${Math.round(F.crafting.progress * 100)} %)` });
   if (C?.inside) out.push(C.suit ? { kind: 'info', text: `🥼 Jsi v zamoření – oblek tě chrání a dostáváš ${C.suitPerMinute} b/min` }
     : C.protected ? { kind: 'warn', text: '😷 Jsi v zamoření – plynová maska tě chrání' }
     : { kind: 'danger', text: `☢ JSI V ZAMOŘENÍ! Ztrácíš ${C.perMinute} b/min – uteč z mraku. (ztraceno ${C.lost} b)` });
@@ -124,25 +123,8 @@ export function mechAlerts(m) {
   const F2 = m?.forecast;
   if (F2 && O?.next && !O.active && O.next.inMs <= F2 * 60000) out.push({ kind: 'info', text: `📻 Za ${mmss(O.next.inMs)} vypukne porucha v zóně ${O.next.zoneName}` });
   if (F2 && C?.startsInMs > 0 && C.startsInMs <= F2 * 60000) out.push({ kind: 'info', text: `📻 Za ${mmss(C.startsInMs)} se objeví mraky zamoření` });
-  // Zone types: what you can do where you stand
   const Z = m?.zoneTypes;
-  for (const h of Z?.here ?? []) {
-    if (h.id === 'library') {
-      const L = Z.library;
-      out.push({ kind: 'info', text: L.canLearn ? '📚 Jsi v Knihovně – v panelu nahoře se nauč jeden recept'
-        : L.learned ? '📚 Recept naučen. Další můžeš až za chvíli po odchodu z Knihovny.'
-        : `📚 Knihovna: další recept se můžeš naučit za ${mmss(L.readyInMs)}` });
-    } else if (h.id === 'market') out.push({ kind: 'info', text: `🏪 Tržiště – v panelu nahoře vyměníš ${Z.market?.give ?? 2} základní předměty za 1` });
-    else if (h.id === 'power') {
-      const P = Z.power;
-      const fix = P.used ? 'opravu na dálku už jsi využil' : O?.remote ? 'opravuješ poruchu na dálku – zůstaň tu' : O?.canRemote ? 'můžeš opravit poruchu na dálku (tlačítko v panelu nahoře, jen jednou za hru)' : 'jednou za hru tu můžeš opravit poruchu na dálku';
-      out.push({ kind: 'info', text: `⚡ Rozvodna – ${fix}${P.charging ? ' · nabíjíš předměty s baterií' : ''}` });
-    }
-    else if (h.id === 'bakery') out.push({ kind: 'info', text: Z.bakery?.progress != null ? `🍞 Pečeš chléb: ${Math.round(Z.bakery.progress * 100)} % – zůstaň v Pekárně` : `🍞 Pekárna – z mouky tu v panelu nahoře upečeš chléb (prodáš za ${Z.breadPrice} b)` });
-    else if (h.id === 'chapel') out.push({ kind: 'info', text: `🕯 Kaple – bezpečí a skrýš na 1 předmět (${Z.chapel?.bank ? `ukryto: ${Z.chapel.bank.name}` : 'prázdná'})` });
-  }
   if (Z?.bakery && !Z.bakery.inside && Z.bakery.progress != null) out.push({ kind: 'warn', text: `🍞 Pečení přerušeno – vrať se do Pekárny (${Math.round(Z.bakery.progress * 100)} %)` });
-  if ((m?.partsToPick ?? 0) > 0) out.push({ kind: 'warn', text: '🔧 Vyber si díl v panelu nahoře hned – když odejdeš ze zóny, propadne' });
   if (Z && !Z.library.inside && Z.library.readyInMs > 0) out.push({ kind: 'info', text: `📚 Další recept v Knihovně za ${mmss(Z.library.readyInMs)}` });
   for (const it of m?.inventory?.items ?? []) if (it.battery && !it.works) out.push({ kind: 'warn', text: `🔋 ${it.name}: vybitá baterie – nabij ji v Rozvodně` });
   // Výprava
