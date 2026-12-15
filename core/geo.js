@@ -51,5 +51,6 @@ export function signedDistance(p, shape) {
     }
     return pointInPolygon(p, pts) ? -min : min;
   }
+  if (shape.type === 'multi') return Math.min(...shape.parts.map((s) => signedDistance(p, s)));
   throw new Error(`Unknown shape type: ${shape.type}`);
 }

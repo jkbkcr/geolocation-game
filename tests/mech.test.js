@@ -357,6 +357,7 @@ test('explored clues drop a base item about half the time, once each', async () 
   const g = loadGame(JSON.parse(readFileSync(new URL('../data/game.json', import.meta.url))));
   loadLab(g, { ...JSON.parse(readFileSync(new URL('../data/lab.json', import.meta.url))), backpack: 99 });
   let drops = 0;
+  const n = g.points.filter((p) => !p.unlock).length * 20;
   for (let seed = 1; seed <= 20; seed++) {
     let s = reduce(initialState(g), { type: 'lab:toggle', mechanic: 'inventory', on: true, t: 0 }, g);
     s = reduce(s, { type: 'lab:start', t: seed * 1000 }, g);
@@ -366,5 +367,5 @@ test('explored clues drop a base item about half the time, once each', async () 
     s = reduce(s, { type: 'tick', t: seed * 1000 + 10000 }, g);
     drops += s.lab.items.length;
   }
-  assert.ok(drops > 40 && drops < 120, `drops ${drops} of 160`);
+  assert.ok(drops > n * 0.25 && drops < n * 0.75, `drops ${drops} of ${n}`);
 });

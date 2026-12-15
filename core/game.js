@@ -7,7 +7,10 @@ export function loadGame(data) {
 
   const zones = data.zones.map((z) => ({
     ...z,
-    shape: z.polygon
+    // polygons: one zone made of several separate parts (e.g. two streets)
+    shape: z.polygons
+      ? { type: 'multi', parts: z.polygons.map((r) => ({ type: 'polygon', points: r.map(loc) })), points: z.polygons.flat().map(loc) }
+      : z.polygon
       ? { type: 'polygon', points: z.polygon.map(loc) }
       : { type: 'circle', center: loc(z.center), radius: z.radius },
   }));

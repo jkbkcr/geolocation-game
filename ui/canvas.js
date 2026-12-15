@@ -188,8 +188,10 @@ export class MapView {
       const [x, y] = this.toScreen(shape.center);
       ctx.arc(x, y, shape.radius * this.scale, 0, Math.PI * 2);
     } else {
-      shape.points.forEach((p, i) => { const [x, y] = this.toScreen(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
-      ctx.closePath();
+      for (const part of shape.type === 'multi' ? shape.parts : [shape]) {
+        part.points.forEach((p, i) => { const [x, y] = this.toScreen(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+        ctx.closePath();
+      }
     }
   }
 
