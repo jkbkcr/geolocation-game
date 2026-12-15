@@ -147,8 +147,8 @@ export function breadPrice(state, game, t) {
   const base = !c.breadPer100m || d == null ? c.breadPrice ?? 30 : Math.max(c.breadMin ?? 10, Math.round(d / 100 * c.breadPer100m));
   return base * breadMult(state, game, t ?? state.lab?.lastTick); // Sucho: more
 }
-export function reduceSell(state, game, { t }) {
-  const items = state.lab.items ?? [], i = items.findIndex((x) => x.id === BREAD);
+export function reduceSell(state, game, { t, index }) {
+  const items = state.lab.items ?? [], i = index != null ? (items[index]?.id === BREAD ? index : -1) : items.findIndex((x) => x.id === BREAD);
   if (!on(state) || !insideType(state, game, 'market') || i < 0) return state;
   const s = { ...state, lab: { ...state.lab, items: items.filter((_, j) => j !== i) } };
   return addPoints(s, 'market', breadPrice(state, game, t), '🏪 Prodán chléb', t);

@@ -140,6 +140,15 @@ export function reduceDrop(state, game, { index, t }) {
   return addPoints({ ...state, lab: { ...state.lab, items: items.filter((_, j) => j !== index) } }, 'item', 0, `🗑 Vyhozeno: ${def.icon ?? ''} ${def.name}`.trim(), t);
 }
 
+// Move an item to another slot of the backpack (drag in the Inventář)
+export function reduceMoveItem(state, game, { from, to }) {
+  const items = [...(state.lab.items ?? [])];
+  if (!on(state) || state.lab.crafting || !items[from] || to == null || to === from) return state;
+  const [it] = items.splice(from, 1);
+  items.splice(Math.min(Math.max(0, to), items.length), 0, it);
+  return { ...state, lab: { ...state.lab, items } };
+}
+
 // Is recipe i known? (known from the start, learnt in the Knihovna, or zone types are off)
 export function recipeKnownIdx(state, game, i) {
   const r = game.lab?.forge?.recipes?.[i];

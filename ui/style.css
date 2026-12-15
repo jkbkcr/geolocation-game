@@ -195,3 +195,5 @@ body.lab.noclue #hint, body.lab.noclue #investigate { display: none; }
 #zonePanel h3 { margin: 8px 0 4px; }
 #zonePanel.min { padding-bottom: 0; }
 #zonePanel.min #zpToggle { border-bottom: 0; border-radius: 12px; }
+#zonePanel .cb { display: block; margin: 4px 0; }
+#zonePanel .f { display: flex; gap: 8px; align-items: center; }

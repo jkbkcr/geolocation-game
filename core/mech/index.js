@@ -5,7 +5,7 @@ import { tickContamination, contaminationView, contaminationPoints, suitPoints }
 import { journalEntries, reduceNote } from './journal.js';
 import { attachZoneClues, isPointHidden } from './places.js';
 import { attachPaint, paintAt, paintScore, paintView } from './paint.js';
-import { giveItem, zoneRate, inventoryView, attachForge, forgeFence, reduceCraft, tickForge, giveRandom, effect, tickBattery, reduceDrop, reducePickPart, partFence } from './inventory.js';
+import { giveItem, zoneRate, inventoryView, attachForge, forgeFence, reduceCraft, tickForge, giveRandom, effect, tickBattery, reduceDrop, reduceMoveItem, reducePickPart, partFence } from './inventory.js';
 import { inactiveZones, isZoneActive, zoneOfType } from './zonetypes.js';
 import { libraryFence, reduceBank, reduceLearn, reduceTrade, reduceBuy, reduceSell, reduceBake, tickZoneTypes, zoneTypesView } from './zonetypes.js';
 import { outageZone } from './outage.js';
@@ -23,7 +23,7 @@ export function attachMech(game, data) {
 export function attachMechAfter(game) {
   attachPaint(game); attachForge(game); attachBoundary(game);
 }
-export const MECH_ACTIONS = ['lab:note', 'lab:noteDelete', 'lab:craft', 'lab:drop', 'lab:learn', 'lab:trade', 'lab:buy', 'lab:sell', 'lab:bake', 'lab:pickPart', 'lab:bank', 'lab:remoteFix'];
+export const MECH_ACTIONS = ['lab:note', 'lab:noteDelete', 'lab:craft', 'lab:drop', 'lab:learn', 'lab:trade', 'lab:buy', 'lab:sell', 'lab:bake', 'lab:pickPart', 'lab:bank', 'lab:remoteFix', 'lab:moveItem'];
 export const initialMech = () => ({ outage: initialOutage(), contamMs: {}, notes: [], painted: {}, items: [], got: {}, inForge: false, crafting: null, outside: false, outsideCount: 0 });
 
 const on = (state, m) => !!state.lab?.enabled?.[m];
@@ -31,6 +31,7 @@ const on = (state, m) => !!state.lab?.enabled?.[m];
 export function reduceMech(state, action, game) {
   if (action.type === 'lab:craft') return reduceCraft(state, game, action);
   if (action.type === 'lab:drop') return reduceDrop(state, game, action);
+  if (action.type === 'lab:moveItem') return reduceMoveItem(state, game, action);
   if (action.type === 'lab:learn') return reduceLearn(state, game, action);
   if (action.type === 'lab:trade') return reduceTrade(state, game, action);
   if (action.type === 'lab:buy') return reduceBuy(state, game, action);
