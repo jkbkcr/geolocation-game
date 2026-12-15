@@ -40,7 +40,7 @@ const LEGEND = [
   ['?', 'Žlutý čárkovaný kruh = tady někde je indicie. Projdi ho, až najdeš přesné místo, objeví se Prozkoumat.'],
   ['📍', 'Modrý kruh = místo odemčené kódem.'],
   ['✦', 'Oranžový kruh = maják. Stůj v něm, až se přesune. 📡 čárkovaně = kam půjde příště (Detektor), 🧭 šipka na okraji = směr k němu.'],
-  ['📚', 'Ikona v zóně = typ zóny: ⚒️ Kovárna, 📚 Knihovna, ✨ Svatyně, 🏪 Tržiště, 🍞 Pekárna, 🕯️ Kaple.'],
+  ['📚', 'Ikona v zóně = typ zóny: ⚒️ Kovárna, 📚 Knihovna, ✨ Svatyně, 🏪 Tržiště, 🍞 Pekárna, 🕯️ Oltář.'],
   ['┄', 'Před začátkem: oranžová čárkovaná čára = vzdálenost Tržiště–Pekárna a cena chleba.'],
   ['⚠', 'Červená blikající zóna = kletba, dojdi ji zlomit.'],
   ['🌲', 'Tmavě zelená plocha = Les. Zvenku do něj nevidíš a zevnitř nevidíš ven. Uvnitř bývá troll 🧌 (číslo = úroveň).'],
@@ -101,8 +101,8 @@ export class LabUI {
         <li>✦ <b>Maják</b> se každé ${L.beacon?.every ?? 3} min přesune; kdo v něm stojí, dostane body a předmět.</li>
         <li>🧭 <b>Výpravy</b> ve ${(L.quests?.at ?? [30, 40, 50]).join('., ')}. minutě: dojdi na místo do ${L.quests?.windowMin ?? 4} min, jinak výpravy končí.</li>
         <li>⚠ <b>Kletba:</b> dojdi do zóny a chvíli tam vydrž, jinak −${L.outage?.penalty ?? 10} b. Za zlomení si vyber díl.</li>
-        <li>🌲 <b>Les</b> se toulá po mapě; zvenku do něj nevidíš, zevnitř ven. Trollové v něm: ${(L.forest?.spawn ?? []).map((x) => `${x.at}. min (${x.level})`).join(', ')}, každý žije ${L.forest?.lifeMin ?? 5} min. Úroveň 1 porazí Meč, 2 a 3 jen Runový meč (stůj u něj pár sekund): dostaneš trofej, body za ni až prodejem na Tržišti. Po boji je meč tupý, naostři ho Brouskem (zůstane ti; funguje i ze skrýše v Kapli, když tam stojíš). Bez meče, s tupým nebo slabým tě troll zabije a do Kaple nemůžeš nic dělat. Chrání Elfí kápě a Lovecká zbroj.</li>
-        <li>🏛 <b>Zvláštní zóny</b> (barevné s ikonou): ${esc(types)}. Kovárna kuje, Knihovna ti ukáže na mapě všechny zvláštní zóny, Svatyně láme kletbu na dálku a nabíjí krystaly, Tržiště a Pekárna = chléb a trofeje za body, Kaple = bezpečí, oživení a skrýš.</li>
+        <li>🌲 <b>Les</b> se toulá po mapě; zvenku do něj nevidíš, zevnitř ven. Trollové v něm: ${(L.forest?.spawn ?? []).map((x) => `${x.at}. min (${x.level})`).join(', ')}, každý žije ${L.forest?.lifeMin ?? 5} min. Úroveň 1 porazí Meč, 2 a 3 jen Runový meč (stůj u něj pár sekund): dostaneš trofej, body za ni až prodejem na Tržišti. Po boji je meč tupý, naostři ho Brouskem (zůstane ti; funguje i ze skrýše u Oltáře, když tam stojíš). Bez meče, s tupým nebo slabým tě troll zabije a než dojdeš k Oltáři, nemůžeš nic dělat. Elfí kápě tě skryje před úrovní 1, Lovecká zbroj před 2 a 3 (pak s nimi ale nebojuješ).</li>
+        <li>🏛 <b>Zvláštní zóny</b> (barevné s ikonou): ${esc(types)}. Kovárna kuje, Knihovna ti každých 5 min odhalí jednu zvláštní zónu (nejvýš 3×), Svatyně láme kletbu na dálku a nabíjí krystaly, Tržiště a Pekárna = chléb a trofeje za body, Oltář = bezpečí, oživení a skrýš.</li>
         ${E ? `<li class="ev">${esc(E.icon ?? '❗')} <b>Událost této hry: ${esc(E.name)}</b>${E.startMin ? ` (od ${E.startMin}. minuty)` : ''} – ${esc(E.text)}</li>` : '<li class="ev">❗ <b>Náhodná událost</b> se vylosuje při zahájení hry a uvidíš ji tady.</li>'}
       </ul>`;
     };
@@ -460,6 +460,12 @@ export class LabUI {
     const msg = unseen[unseen.length - 1];
     this.msgId = msg?.id;
     if (msg && this.buzzedMsg !== msg.id) { this.buzzedMsg = msg.id; navigator.vibrate?.([200, 100, 200]); }
+    // Game Master messages disappear by themselves after 15 s (they stay in Přehled › Události a zprávy)
+    if (msg && this.timedMsg !== msg.id) {
+      this.timedMsg = msg.id;
+      clearTimeout(this.msgTimer);
+      this.msgTimer = setTimeout(() => { for (const m of unseen) this.seen.add(m.id); this.saveSeen(); if (this.last) this.update(...this.last); }, 15000);
+    }
     // At most 2 over the map (danger first, then the message, warnings, info,
     // the zone you're in); the rest behind "+N", tap to show all.
     const bars = [];
@@ -489,7 +495,7 @@ export class LabUI {
 
 
     // Locked clue: say why
-    const LOCK = { dead: 'Jsi mrtvý – indicii prozkoumáš, až ožiješ v Kapli.', dark: 'Tahle zóna je zhasnutá – indicie je zamčená.', notStarted: 'Indicie půjde prozkoumat, až hra začne.', paused: 'Hra je pozastavená – indicie počká.', ended: 'Hra skončila – indicie už nejde prozkoumat.' };
+    const LOCK = { dead: 'Jsi mrtvý – indicii prozkoumáš, až ožiješ u Oltáře.', dark: 'Tahle zóna je zhasnutá – indicie je zamčená.', notStarted: 'Indicie půjde prozkoumat, až hra začne.', paused: 'Hra je pozastavená – indicie počká.', ended: 'Hra skončila – indicie už nejde prozkoumat.' };
     if (view.focus?.locked && view.focus.status === 'none') $('hint').textContent = LOCK[view.focus.lockReason] ?? LOCK.dark;
 
   }

@@ -9,18 +9,18 @@ const clock = (t) => new Date(t).toLocaleTimeString('cs-CZ', { hour: '2-digit', 
 
 export const MECH_LABELS = {
   outage: 'Kletba', journal: 'Deník (indicie jako zápisy)',
-  inventory: 'Inventář, předměty a kovárna', boundary: 'Hranice hry', zonetypes: 'Zvláštní zóny (Kovárna, Knihovna, Svatyně, Tržiště, Pekárna, Kaple)',
+  inventory: 'Inventář, předměty a kovárna', boundary: 'Hranice hry', zonetypes: 'Zvláštní zóny (Kovárna, Knihovna, Svatyně, Tržiště, Pekárna, Oltář)',
   quests: 'Výpravy (30., 40., 50. minuta)', events: 'Náhodná událost', zoneclues: 'Část zón jen jako indicie', forest: 'Les a příšery',
 };
 export const MECH_HELP = {
   outage: 'V některé zóně vypukne kletba (⚠ červeně na mapě). Dojdi do ní do vypršení času a chvíli v ní zůstaň, tím ji zlomíš. Když to nestihneš, přijdeš o body.',
   zoneclues: 'Každou hru se 9 obyčejných zón vynechá: na mapě nejsou a v jejich bodě může být indicie. Z indicií (místa + vynechané zóny) se pak použije jen 15. Proto hra pokaždé vypadá jinak. Rozložení uvidíš před začátkem a tlačítkem 🎲 si můžeš vylosovat jiné.',
-  forest: 'Od začátku hry se po mapě pomalu toulá Les 🌲. Zvenku do něj nevidíš a zevnitř nevidíš ven. V 5., 15. a 25. minutě se v něm objeví troll 1. úrovně, ve 35. a 45. troll 2. úrovně a v 55. Trollí král (3. úroveň); každý žije 5 minut. Trolla 1. úrovně porazí Meč, silnější jen Runový meč: stůj u něj pár sekund. Za samotné zabití body nejsou, dostaneš trofej a ta má cenu až na Tržišti. Po každém boji je meč tupý, naostříš ho Brouskem. Brousek ti zůstane, můžeš ho i nechat ve skrýši v Kapli a chodit si tam meč brousit. Když na trolla narazíš bez meče, s tupým nebo se slabým, zabije tě: dokud nedojdeš do Kaple 🕯, nemůžeš nic dělat. Elfí kápě a Lovecká zbroj tě před trolly skryjí.',
+  forest: 'Od začátku hry se po mapě pomalu toulá Les 🌲. Zvenku do něj nevidíš a zevnitř nevidíš ven. V 5., 15. a 25. minutě se v něm objeví troll 1. úrovně, ve 35. a 45. troll 2. úrovně a v 55. Trollí král (3. úroveň); každý žije 5 minut. Trolla 1. úrovně porazí Meč, silnější jen Runový meč: stůj u něj pár sekund. Za samotné zabití body nejsou, dostaneš trofej a ta má cenu až na Tržišti. Po každém boji je meč tupý, naostříš ho Brouskem. Brousek ti zůstane, můžeš ho i nechat ve skrýši u Oltáře a chodit si tam meč brousit. Když na trolla narazíš bez meče, s tupým nebo se slabým, zabije tě: dokud nedojdeš k Oltáři 🕯, nemůžeš nic dělat. Elfí kápě tě skryje před trolly 1. úrovně, Lovecká zbroj před 2. a 3. úrovní. Dokud je máš, s těmi trolly ale nemůžeš ani bojovat.',
   quests: 'Ve 30. minutě se na mapě objeví místo výpravy 🧭. Máš 4 minuty, abys tam došel. Když to stihneš, ve 40. minutě přijde další a v 50. třetí, každá za víc bodů. Když jednu nestihneš, výpravy končí.',
   events: 'Každá hra má jednu náhodnou událost, kterou vidíš už na začátku (v Přehledu a v pruhu nad mapou, když se blíží): výpadek mapy, zatmění, sucho, lovecký den nebo rozbitý batoh.',
   journal: 'Každá prozkoumaná indicie nebo místo se zapíše do Deníku (tlačítko Deník dole). Můžeš si tam psát i vlastní poznámky.',
   inventory: 'Předměty najdeš pod tlačítkem Inventář dole. Získáš je za chycený maják, za zlomenou kletbu a za prozkoumanou indicii (ta dá buď předmět, nebo nový recept, půl na půl). Do batohu se vejde 5 věcí. V Kovárně (⚒ na mapě) z nich vykuješ silnější předměty; Elfí kápi a Zářící kámen umíš hned. Všechny své recepty vidíš v Inventáři. Zářící kámen a Havran běží na krystal (20 min): nabít ho jde jen ve Svatyni (✨), z prázdného na plný za 3 min. Za zlomenou kletbu si vybereš díl nebo Krystal – hned na místě, odchodem ze zóny propadne.',
-  zonetypes: 'Šest zón dostane na začátku hry zvláštní typ (barevné, s ikonou), rozmístěné po celé mapě a pokaždé jinde: ⚒ Kovárna – z předmětů tu vykováš silnější (vidíš jen recepty, které znáš). 📚 Knihovna – najdeš tu mapu: od té chvíle vidíš všechny zvláštní zóny i přes mlhu a les. ✨ Svatyně – jednou za hru tu tlačítkem zlomíš kletbu na dálku; nabíjí krystaly v předmětech. 🏪 Tržiště – vyměň 2 základní předměty za 1, kup mouku, prodej chléb (čím dál je Pekárna, tím víc bodů). 🍞 Pekárna – z mouky upečeš chléb. 🕯 Kaple – bezpečí, tady ožiješ, když tě zabije troll, a skrýš na 1 předmět.',
+  zonetypes: 'Šest zón dostane na začátku hry zvláštní typ (barevné, s ikonou), rozmístěné po celé mapě a pokaždé jinde: ⚒ Kovárna – z předmětů tu vykováš silnější (vidíš jen recepty, které znáš). 📚 Knihovna – každých 5 minut tu najdeš kus mapy, který odhalí jednu zvláštní zónu (i přes mlhu a les), nejvýš 3× za hru. ✨ Svatyně – jednou za hru tu tlačítkem zlomíš kletbu na dálku; nabíjí krystaly v předmětech. 🏪 Tržiště – vyměň 2 základní předměty za 1, kup mouku, prodej chléb (čím dál je Pekárna, tím víc bodů). 🍞 Pekárna – z mouky upečeš chléb. 🕯 Oltář – bezpečí, tady ožiješ, když tě zabije troll, a skrýš na 1 předmět.',
   boundary: 'Červená přerušovaná čára je hranice hry. Když ji překročíš, obrazovka tě upozorní a dokud se nevrátíš, nezískáváš body za zóny ani maják. Majáky se objevují jen uvnitř.',
 };
 
@@ -51,7 +51,7 @@ export class MechUI {
     document.body.insertAdjacentHTML('beforeend', `<dialog id="inventory"><h2>Inventář</h2><div id="invList"></div>
       <div id="partWrap" hidden><h3>🔧 Díl za zlomení kletby</h3><div id="partBox"></div></div>
       <div id="powerWrap" hidden><h3>✨ Svatyně</h3><div id="powerBox"></div></div>
-      <div id="chapelWrap" hidden><h3>🕯 Kaple – skrýš</h3><div id="chapelBox"></div></div>
+      <div id="chapelWrap" hidden><h3>🕯 Oltář – skrýš</h3><div id="chapelBox"></div></div>
       <div id="bakeWrap" hidden><h3>🍞 Pekárna</h3><div id="bakeBox"></div></div>
       <div id="libWrap" hidden><h3>📚 Knihovna</h3><div id="libBox"></div></div>
       <div id="marketWrap" hidden><h3>🏪 Tržiště</h3><div id="marketBox"></div></div>
@@ -161,7 +161,7 @@ export class MechUI {
           : '<p class="small">Teď tu není kletba.</p>'}</div>
         <div class="card"><div class="ci">🔋</div><b>Nabíjení</b><small>dokud tu stojíš</small>${bats.length ? bats.map((it) => `<p class="small">${esc(it.icon ?? '')} ${esc(it.name)}: ${it.works ? `${it.chargeMin} min` : 'vybitá'}</p>`).join('') : '<p class="small">Nemáš nic s baterií.</p>'}</div></div>`;
       if ($('powerBox').dataset.html !== pw) { $('powerBox').innerHTML = pw; $('powerBox').dataset.html = pw; }
-      // Kaple: hide one item
+      // Oltář: hide one item
       const ch = Z?.chapel;
       $('chapelWrap').hidden = !ch?.inside;
       const chh = !ch?.inside ? '' : `<div class="cards"><div class="card"><div class="ci">🕯</div><b>Skrýš</b><small>1 předmět, nezabírá místo v batohu</small>
@@ -179,9 +179,9 @@ export class MechUI {
       $('libWrap').hidden = !inLib;
       const unknown = (F?.recipes ?? []).filter((r) => !r.known);
       const types = Object.values(Z?.byZone ?? {});
-      const lh = !inLib ? '' : `<p class="small">Našel jsi tu mapu města: všechny zvláštní zóny teď vidíš na mapě, i přes mlhu a les.</p>
-        <div class="tiles">${types.filter((T) => T.id !== 'library').map((T) => `<div class="tile on"><span class="ic">${esc(T.icon)}</span><span>${esc(T.name)}</span></div>`).join('')}</div>
-        <p class="small">Recepty se teď učíš za prozkoumané indicie.</p>`;
+      const found = Object.entries(Z?.byZone ?? {}).filter(([z]) => Z.revealed?.includes(z)).map(([, T]) => T);
+      const lh = !inLib ? '' : `<p class="small">Každých 5 minut tu najdeš kus mapy, který odhalí jednu zvláštní zónu (vidíš ji pak i přes mlhu a les). ${Z.libraryLeft ? `Zbývá ${Z.libraryLeft}×${Z.libraryNextMs ? `, další za ${Math.ceil(Z.libraryNextMs / 60000)} min (zůstaň tu, nebo se vrať)` : ''}.` : 'Všechny kusy mapy už máš.'}</p>
+        ${found.length ? `<div class="tiles">${found.map((T) => `<div class="tile on"><span class="ic">${esc(T.icon)}</span><span>${esc(T.name)}</span></div>`).join('')}</div>` : ''}`;
       if ($('libBox').dataset.html !== lh) { $('libBox').innerHTML = lh; $('libBox').dataset.html = lh; }
       $('marketWrap').hidden = !mk;
       const baseOwned = I.items.filter((it) => (it.kind ?? 'base') === 'base');
@@ -203,13 +203,13 @@ export class MechUI {
       if ($('marketBox').dataset.html !== mh) { $('marketBox').innerHTML = mh; $('marketBox').dataset.html = mh; }
 
       // Backpack as slots: tap an item for what you can do with it here, or
-      // drag it to another slot or onto an action (Vyhodit, Mouka, Prodat, Kaple).
+      // drag it to another slot or onto an action (Vyhodit, Mouka, Prodat, Oltář).
       const acts = (it) => [
         mk && !mk.drought && ['base', 'part'].includes(it.kind ?? 'base') ? ['flour', '🌾 Vyměnit za mouku'] : null,
         mk && it.id === 'bread' ? ['sell', `💰 Prodat (+${PB(mk.breadPrice)})`] : null,
         mk && it.sell > 0 ? ['sell', `💰 Prodat trofej (+${PB(Math.round(it.sell * (mk.trophyMult ?? 1)))})`] : null,
         it.id === 'whetstone' && M.forest?.dull ? ['sharpen', '🪨 Naostřit meč'] : null,
-        ch?.inside && !ch.bank ? ['bank', '🕯 Schovat v Kapli'] : null,
+        ch?.inside && !ch.bank ? ['bank', '🕯 Schovat u Oltáře'] : null,
         ['drop', '🗑 Vyhodit'],
       ].filter(Boolean);
       if (this.sel != null && !I.items[this.sel]) this.sel = null;
@@ -223,9 +223,9 @@ export class MechUI {
         + (S ? `<div class="itemAct"><p><b>${esc(S.icon ?? '')} ${esc(S.name)}</b> – ${esc(S.text ?? '')}</p><div class="row">${acts(S).map(([a, l]) => `<button data-act="${a}" data-i="${S.i}">${l}</button>`).join('')}</div></div>`
           : n ? '<p class="small">Klepni na předmět a uvidíš, co s ním můžeš udělat. Přetažením prstem ho přesuneš do jiného slotu, nebo na akci, která se při tažení objeví pod batohem.</p>'
           : '<p>Zatím nemáš žádný předmět. Získáš je za chycený maják, za prozkoumanou indicii a za zlomenou kletbu.</p>')
-        + (M.forest?.dull ? `<p class="rate">🪨 Meč je po boji tupý.${M.forest.canSharpen ? ' Naostři ho tlačítkem níž.' : ' Potřebuješ Brousek (u sebe, nebo ve skrýši v Kapli, když tam stojíš).'}</p>${M.forest.canSharpen ? '<button data-sharpen="1">🪨 Naostřit meč</button>' : ''}` : '')
-        + (M.forest?.dead ? '<p class="rate">💀 Jsi mrtvý: s předměty nic nezmůžeš, dokud nedojdeš do Kaple 🕯.</p>' : '')
-        + (n ? `<div class="dropRow">${[['drop', '🗑 Vyhodit'], ...(mk && !mk.drought ? [['flour', '🌾 Mouka']] : []), ...(mk ? [['sell', '💰 Prodat']] : []), ...(ch?.inside && !ch.bank ? [['bank', '🕯 Kaple']] : [])].map(([a, l]) => `<div class="dropT" data-target="${a}">${l}</div>`).join('')}</div>` : '')
+        + (M.forest?.dull ? `<p class="rate">🪨 Meč je po boji tupý.${M.forest.canSharpen ? ' Naostři ho tlačítkem níž.' : ' Potřebuješ Brousek (u sebe, nebo ve skrýši u Oltáře, když tam stojíš).'}</p>${M.forest.canSharpen ? '<button data-sharpen="1">🪨 Naostřit meč</button>' : ''}` : '')
+        + (M.forest?.dead ? '<p class="rate">💀 Jsi mrtvý: s předměty nic nezmůžeš, dokud nedojdeš k Oltáři 🕯.</p>' : '')
+        + (n ? `<div class="dropRow">${[['drop', '🗑 Vyhodit'], ...(mk && !mk.drought ? [['flour', '🌾 Mouka']] : []), ...(mk ? [['sell', '💰 Prodat']] : []), ...(ch?.inside && !ch.bank ? [['bank', '🕯 Oltář']] : [])].map(([a, l]) => `<div class="dropT" data-target="${a}">${l}</div>`).join('')}</div>` : '')
 ;
       for (const box of [$('invList'), $('zpInv')]) if (box && box.dataset.html !== shtml) { box.innerHTML = shtml; box.dataset.html = shtml; }
       this.itemKinds = I.items.map((it) => ({ id: it.id, kind: it.kind ?? 'base' }));

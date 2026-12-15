@@ -28,7 +28,7 @@ export function outageZone(state, game, k) {
   if (!m.has(key)) {
     const g0 = occurrenceStartGameMs({ at: c.at ?? 3, every: c.every }, state, game, k);
     const g1 = g0 + (c.deadline ?? 5) * 60000;
-    const avoid = new Set([...darkZonesIn(state, game, g0, g1), ...safeZones(state, game)]); // + Kaple
+    const avoid = new Set([...darkZonesIn(state, game, g0, g1), ...safeZones(state, game)]); // + Oltář
     // never in a zone that sits out this game (shown only as a clue)
     const list = (c.zones?.length ? c.zones : game.zones.map((z) => z.id)).filter((id) => isZoneActive(state, game, id));
     m.set(key, pickZones(game, list, 1, gameRng(state, game, `outage:${k}`), [...avoid])[0]);

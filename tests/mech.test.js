@@ -149,7 +149,7 @@ test('part pick only while still in the zone where the outage was fixed', async 
   assert.equal(reducePickPart(s, g, { id: 'filter', t: 1 }).lab.items.length, 1, 'inside: pick works');
 });
 
-test('review: outage never in the Kaple or a dark zone', async () => {
+test('review: outage never in the Oltář or a dark zone', async () => {
   const { readFileSync } = await import('node:fs');
   const { loadGame } = await import('../core/game.js');
   const { loadLab, darkNow, initialLab } = await import('../core/lab.js');

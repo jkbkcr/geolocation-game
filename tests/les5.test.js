@@ -26,13 +26,20 @@ const start = (g) => {
 const go = (g, s, p, t) => reduce(reduce(s, { type: 'position', fix: { ...toLatLon(g.origin, p.x, p.y), accuracy: 5 }, t }, g), { type: 'tick', t }, g);
 const at = (g, s, type) => { const z = g.zones.find((x) => x.id === zoneOfType(s, g, type)[0]); return local(g, z.point); };
 
-test('Knihovna reveals all special zones on the map', () => {
+test('Knihovna reveals one special zone every 5 min, at most 3 times', () => {
   const g = real();
   let s = start(g);
-  assert.equal(view(s, g, 1000).lab.mech.zoneTypes.revealed, false);
+  assert.deepEqual(view(s, g, 1000).lab.mech.zoneTypes.revealed, []);
   const p = at(g, s, 'library');
   for (let t = 1000; t <= 20000; t += 5000) s = go(g, s, p, t);
-  assert.equal(view(s, g, 21000).lab.mech.zoneTypes.revealed, true);
+  assert.equal(view(s, g, 21000).lab.mech.zoneTypes.revealed.length, 1, 'one piece right away');
+  for (let t = 25000; t <= 4 * 60000; t += 30000) s = go(g, s, p, t);
+  assert.equal(s.lab.mapZones.length, 1, 'not before 5 min');
+  for (let t = 5 * 60000; t <= 30 * 60000; t += 30000) s = go(g, s, p, t);
+  const z = view(s, g, 30 * 60000).lab.mech.zoneTypes;
+  assert.equal(z.revealed.length, 3, 'at most 3');
+  assert.equal(new Set(z.revealed).size, 3);
+  assert.ok(z.revealed.every((id) => z.byZone[id] && z.byZone[id].id !== 'library'));
 });
 
 test('an explored clue teaches one unknown recipe (when its roll is not an item)', () => {

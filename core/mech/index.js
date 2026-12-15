@@ -5,13 +5,13 @@ import { journalEntries, reduceNote } from './journal.js';
 import { attachZoneClues, isPointHidden } from './places.js';
 import { giveItem, inventoryView, attachForge, forgeFence, reduceCraft, tickForge, giveRandom, effect, tickBattery, reduceDrop, reduceMoveItem, reducePickPart, partFence } from './inventory.js';
 import { inactiveZones, isZoneActive, zoneOfType } from './zonetypes.js';
-import { libraryFence, reduceBank, reduceLearn, reduceTrade, reduceBuy, reduceSell, reduceBake, tickZoneTypes, zoneTypesView } from './zonetypes.js';
+import { libraryFence, libraryFind, reduceBank, reduceLearn, reduceTrade, reduceBuy, reduceSell, reduceBake, tickZoneTypes, zoneTypesView } from './zonetypes.js';
 import { outageZone } from './outage.js';
 import { attachBoundary, boundaryFence, boundaryView, insideBoundary } from './boundary.js';
 import { zoneEarns, isPlaying, addPoints } from '../lab.js';
 import { tickEvents, eventsView } from './events.js';
 import { tickQuests, questsView } from './quests.js';
-import { tickForest, forestView, forestPayPoints, reduceSharpen } from './forest.js';
+import { tickForest, forestView, reduceSharpen } from './forest.js';
 
 export { inactiveZones, isZoneActive, isPointHidden, giveItem, giveRandom, effect, insideBoundary };
 
@@ -28,7 +28,7 @@ export const initialMech = () => ({ outage: initialOutage(), notes: [], items: [
 const on = (state, m) => !!state.lab?.enabled?.[m];
 
 // Dead (killed by a troll, forest.js): no inventory, zones or trades until
-// revived in the Kaple. Only notes in the Deník still work.
+// revived in the Oltář. Only notes in the Deník still work.
 export const isDead = (state) => state.lab?.dead != null;
 
 export function reduceMech(state, action, game) {
@@ -52,7 +52,7 @@ export function reduceMech(state, action, game) {
 export function tickMech(state, game, t, dt) {
   // While dead the rest of the game goes on (curses run out, the event,
   // forging and baking stop), but the player is "nowhere": no zone, no
-  // position. Only the forest sees the real position (revival in the Kaple).
+  // position. Only the forest sees the real position (revival in the Oltář).
   const dead = isDead(state);
   let s = dead ? { ...state, zones: {}, position: null, lab: { ...state.lab, inForge: false } } : state;
   if (on(s, 'outage')) s = tickOutage(s, game, t, dt);
@@ -90,6 +90,7 @@ export function onPositionMech(state, game) {
   let s = state;
   if (on(s, 'inventory')) s = partFence(forgeFence(s, game), game, s.position.t);
   s = libraryFence(s, game, s.position.t); // Knihovna: visits and cooldown
+  s = libraryFind(s, game, s.position.t); // Knihovna: a piece of the map every 5 min
   if (!isPlaying(s, game, s.position.t)) return s;
   if (on(s, 'boundary')) s = boundaryFence(s, game);
   return s;
@@ -99,8 +100,6 @@ export function onPositionMech(state, game) {
 // Outage points are one-off entries in the points log already.
 export function mechScore(state, game, { now }) {
   const items = [];
-  const fpay = on(state, 'forest') ? forestPayPoints(state, game) : 0;
-  if (fpay) items.push({ src: 'item', pts: fpay, label: 'Lovecká zbroj v Lese' });
   return items;
 }
 
@@ -125,7 +124,7 @@ export function mechAlerts(m) {
   for (const it of m?.inventory?.items ?? []) if (it.battery && !it.works) out.push({ kind: 'warn', text: `🔋 ${it.name}: vyčerpaný krystal – nabij ji v Svatyni` });
   // Les
   const L = m?.forest;
-  if (L?.dead) out.push({ kind: 'danger', text: `💀 ${L.dead.by ? `${L.dead.by} tě zabil. ` : ''}JSI MRTVÝ – nemůžeš nic dělat, dokud nedojdeš do Kaple 🕯 (tam ožiješ).` });
+  if (L?.dead) out.push({ kind: 'danger', text: `💀 ${L.dead.by ? `${L.dead.by} tě zabil. ` : ''}JSI MRTVÝ – nemůžeš nic dělat, dokud nedojdeš k Oltáři 🕯 (tam ožiješ).` });
   else if (L?.near) out.push(L.near.canKill
     ? { kind: 'warn', text: `⚔ Bojuješ: ${L.near.icon} ${L.near.name} – ${Math.round(L.near.progress * 100)} %, zůstaň u něj` }
     : { kind: 'info', text: `🧝 ${L.near.icon} ${L.near.name} tě nevidí.` });

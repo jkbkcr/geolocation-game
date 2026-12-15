@@ -3,8 +3,9 @@
 // minutes (forest.spawn) and move with it. Stand next to one with a sharp,
 // strong enough sword for `killSec` seconds: a trophy you sell on the Tržiště
 // on the Tržiště; the sword is dull after it (a Brousek sharpens it). Meet one
-// without such a sword and you die: nothing works until you reach the Kaple.
-// Elfí kápě / Lovecká zbroj (effect `hidden`): trolls don't see you.
+// without such a sword and you die: nothing works until you reach the Oltář.
+// Elfí kápě / Lovecká zbroj (item `hideLevels`): trolls of those levels don't
+// see you, but you can't fight them either while you have it.
 //
 // lab.json "forest": { "at": 0, "count": 1, "radius": 100, "speed": 15, "lifeMin": 5, "killRadius": 15,
 //   "spawn": [{ "at": 5, "level": 1 }, …],
@@ -154,7 +155,7 @@ export function nextMonster(state, game, now) {
 const power = (state, game) => (state.lab?.forest?.dull ? 0 : effect(state, game, 'swordPower') ?? 0);
 const inChapel = (state, game) => safeZones(state, game).some((z) => state.zones?.[z]?.inside);
 
-// Lab tick: fight the troll next to you, or die. Dead = revived in the Kaple.
+// Lab tick: fight the troll next to you, or die. Dead = revived in the Oltář.
 export function tickForest(state, game, t, dt) {
   const c = cfg(game), p = state.position;
   if (!c || !p) return state;
@@ -162,16 +163,13 @@ export function tickForest(state, game, t, dt) {
   if (state.lab.dead != null) {
     if (!inChapel(state, game)) return state;
     const s = { ...state, lab: { ...state.lab, dead: null, deadBy: null } };
-    return addPoints(s, 'forest', 0, '🕯 Ožil jsi v Kapli', t);
+    return addPoints(s, 'forest', 0, '🕯 Ožil jsi u Oltáře', t);
   }
-  // Lovecká zbroj (forestPays): points for every minute inside a forest
-  if (effect(state, game, 'forestPays') && inForest(forestsAt(state, game, t).forests, p)) F = { ...F, payMs: (F.payMs ?? 0) + dt };
-  if (F !== state.lab.forest) state = { ...state, lab: { ...state.lab, forest: F } };
   const near = monstersAt(state, game, t).filter((m) => dist(m, p) <= (c.killRadius ?? 15))
     .sort((a, b) => dist(a, p) - dist(b, p))[0];
   if (!near) return F.fight ? { ...state, lab: { ...state.lab, forest: { ...F, fight: null } } } : state;
-  if (effect(state, game, 'hidden')) return state; // Elfí kápě, Lovecká zbroj: trolls don't see you
-  if (inChapel(state, game)) return state; // Kaple: safe
+  if (hiddenFrom(state, game, near.type.level)) return F.fight ? { ...state, lab: { ...state.lab, forest: { ...F, fight: null } } } : state; // Elfí kápě (1), Lovecká zbroj (2, 3): it doesn't see you, no fight
+  if (inChapel(state, game)) return state; // Oltář: safe
   if (power(state, game) >= (near.type.power ?? 1)) {
     const ms = (F.fight?.k === near.k ? F.fight.ms : 0) + dt;
     if (ms < (near.type.killSec ?? 5) * 1000) return { ...state, lab: { ...state.lab, forest: { ...F, fight: { k: near.k, ms } } } };
@@ -182,11 +180,11 @@ export function tickForest(state, game, t, dt) {
   }
   // No sword, a dull one or too weak: the troll kills you on the spot
   const s = { ...state, lab: { ...state.lab, dead: t, deadBy: `${near.type.icon ?? ''} ${near.type.name}`.trim(), crafting: null, baking: null, forest: { ...F, fight: null, deaths: (F.deaths ?? 0) + 1 } } };
-  return addPoints(s, 'forest', 0, `💀 Zabil tě ${near.type.icon ?? ''} ${near.type.name} – dojdi do Kaple`, t);
+  return addPoints(s, 'forest', 0, `💀 Zabil tě ${near.type.icon ?? ''} ${near.type.name} – dojdi k Oltáři`, t);
 }
 
 // Brousek: sharpens the dull sword and stays (Jakub). Works when you carry it,
-// or in the Kaple when it lies in the Kaple's hiding place.
+// or in the Oltář when it lies in the Oltář's hiding place.
 export function hasWhetstone(state, game) {
   return (state.lab?.items ?? []).some((x) => x.id === 'whetstone')
     || (state.lab?.bank?.id === 'whetstone' && inChapel(state, game));
@@ -197,9 +195,9 @@ export function reduceSharpen(state, game, { t }) {
   return addPoints(s, 'item', 0, '🪨 Meč naostřen', t);
 }
 
-export function forestPayPoints(state, game) {
-  const c = cfg(game);
-  return c ? Math.floor((state.lab?.forest?.payMs ?? 0) / 60000 * (c.payPerMinute ?? 8)) : 0;
+// Elfí kápě hides you from level 1 trolls, Lovecká zbroj from levels 2 and 3
+export function hiddenFrom(state, game, level) {
+  return (state.lab?.items ?? []).some((x) => (itemDef(game, x.id)?.hideLevels ?? []).includes(level));
 }
 
 export function forestView(state, game, now) {
@@ -216,7 +214,7 @@ export function forestView(state, game, now) {
     // Only from inside a forest you see what's in it
     monsters: inside ? monsters.map((m) => ({ x: m.x, y: m.y, icon: m.type.icon, name: m.type.name, level: m.type.level, k: m.k })) : [],
     near: near && { name: near.type.name, icon: near.type.icon, canKill: power(state, game) >= (near.type.power ?? 1),
-      progress: F.fight?.k === near.k ? Math.min(1, F.fight.ms / ((near.type.killSec ?? 5) * 1000)) : 0, hidden: !!effect(state, game, 'hidden') },
+      progress: F.fight?.k === near.k ? Math.min(1, F.fight.ms / ((near.type.killSec ?? 5) * 1000)) : 0, hidden: hiddenFrom(state, game, near.type.level) },
     next: nextMonster(state, game, now),
     dead: state.lab?.dead != null ? { by: state.lab.deadBy } : null,
     dull: !!F.dull && hasSword, canSharpen: !!F.dull && hasWhetstone(state, game),

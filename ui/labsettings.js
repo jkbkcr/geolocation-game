@@ -61,7 +61,7 @@ registerSection({
 });
 
 registerSection({
-  id: 'zonetypes', title: 'Typy zón (Kovárna, Knihovna, Svatyně, Tržiště, Pekárna, Kaple)',
+  id: 'zonetypes', title: 'Typy zón (Kovárna, Knihovna, Svatyně, Tržiště, Pekárna, Oltář)',
   html: ({ L }) => { const Z = L.zoneTypes ?? {}; return `
     ${field('s_ztMinDist', 'Zvláštní zóny: nejmenší rozestup (m)', Z.minDist ?? 100, 'mezi středy zvláštních zón; jinak se losují náhodně', 'number')}
     ${field('s_zoneClues', 'Kolik zón vynechat', L.zoneClues ?? 9, 'z 27; vynechané zóny jsou jen indicie (mechanika „Část zón jen jako indicie“)', 'number')}
@@ -71,8 +71,10 @@ registerSection({
     ${field('s_ztBread', 'Chléb: pevná cena', Z.breadPrice ?? 30, 'jen když je „bodů za 100 m“ 0', 'number')}
     ${field('s_ztBake', 'Pečení chleba (s)', Z.bakeSec ?? 60, '', 'number')}
     ${field('s_ztTrade', 'Tržiště: kolik předmětů za 1', Z.tradeGive ?? 2, '', 'number')}
-    ${field('s_ztPower', 'Svatyně: nabití krystalu z prázdného na plný (min)', Z.powerChargeMin ?? 3, '', 'number')}`; },
-  collect: () => ({ lab: { ...clean({ zoneClues: num(v('s_zoneClues')), clueCount: num(v('s_clueCount')) }), zoneTypes: { breadPer100m: num(v('s_ztBread100')) ?? 0, ...clean({ minDist: num(v('s_ztMinDist')), breadMin: num(v('s_ztBreadMin')), breadPrice: num(v('s_ztBread')), bakeSec: num(v('s_ztBake')), tradeGive: num(v('s_ztTrade')), powerChargeMin: num(v('s_ztPower')) }) } } }),
+    ${field('s_ztPower', 'Svatyně: nabití krystalu z prázdného na plný (min)', Z.powerChargeMin ?? 3, '', 'number')}
+    ${field('s_ztLibCd', 'Knihovna: kus mapy každých (min)', Z.libraryCooldownMin ?? 5, 'jak často odhalí další zvláštní zónu', 'number')}
+    ${field('s_ztLibN', 'Knihovna: nejvýš kusů mapy za hru', Z.libraryFinds ?? 3, '', 'number')}`; },
+  collect: () => ({ lab: { ...clean({ zoneClues: num(v('s_zoneClues')), clueCount: num(v('s_clueCount')) }), zoneTypes: { breadPer100m: num(v('s_ztBread100')) ?? 0, ...clean({ minDist: num(v('s_ztMinDist')), breadMin: num(v('s_ztBreadMin')), breadPrice: num(v('s_ztBread')), bakeSec: num(v('s_ztBake')), tradeGive: num(v('s_ztTrade')), powerChargeMin: num(v('s_ztPower')), libraryCooldownMin: num(v('s_ztLibCd')), libraryFinds: num(v('s_ztLibN')) }) } } }),
 });
 
 registerSection({

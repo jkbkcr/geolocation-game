@@ -42,7 +42,7 @@ export const trophyMult = (state, game, t) => (eventActive(state, game, t, 'hunt
 export const eclipseFog = (state, game, t) => (eventActive(state, game, t, 'eclipse') ? gameEvent(state, game).fogRadius ?? 40 : null);
 
 // Rozbitý batoh: with more items than fit, the player has dropSec seconds
-// to throw some away (or hide one in the Kaple); then the newest go.
+// to throw some away (or hide one in the Oltář); then the newest go.
 function tickBag(state, game, t) {
   const lim = bagLimit(state, game, t), items = state.lab.items ?? [];
   if (lim == null || items.length <= lim) return state.lab.bagOver != null ? { ...state, lab: { ...state.lab, bagOver: null } } : state;

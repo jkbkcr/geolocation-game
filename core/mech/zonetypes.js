@@ -12,7 +12,7 @@
 //   market    Tržiště: swap `tradeGive` base items for one base item you pick;
 //             buy Mouka for one base item or part, sell Chléb for breadPrice points.
 //   bakery    Pekárna: bake Mouka into Chléb (bakeSec, stay inside).
-//   chapel    Kaple: just a safe place: never contaminated, no outage.
+//   chapel    Oltář: just a safe place: never contaminated, no outage.
 // minCells: only zones with at least this many paint cells (8×8 m) get it.
 import { gameRng, gameSeed, addPoints } from '../lab.js';
 import { dist, toLocal } from '../geo.js';
@@ -63,7 +63,7 @@ export const inactiveZones = (state, game) => zoneLayout(state, game).inactive;
 export const isZoneActive = (state, game, id) => !zoneLayout(state, game).inactive.includes(id);
 export const zoneOfType = (state, game, typeId) => Object.entries(zoneTypeMap(state, game)).filter(([, t]) => t.id === typeId).map(([z]) => z);
 export const insideType = (state, game, typeId) => zoneOfType(state, game, typeId).some((z) => state.zones?.[z]?.inside);
-// Zones events should avoid (Kaple is safe)
+// Zones events should avoid (Oltář is safe)
 export const safeZones = (state, game) => Object.entries(zoneTypeMap(state, game)).filter(([, t]) => t.safe).map(([z]) => z);
 
 // --- Knihovna ------------------------------------------------------------
@@ -76,11 +76,21 @@ export function libraryFence(state, game, t) {
   const cd = (cfg(game).libraryCooldownMin ?? 5) * 60000;
   // Leaving after learning starts the cooldown
   const next = inside ? { ...L, inside, learned: false } : { ...L, inside, readyAt: L.learned ? t + cd : L.readyAt };
-  const s = { ...state, lab: { ...state.lab, library: next } };
-  // LES: the Knihovna shows where all the other special zones are, from then
-  // on on the map even through the fog and the forest
-  if (inside && !state.lab.mapRevealed) return addPoints({ ...s, lab: { ...s.lab, mapRevealed: true } }, 'item', 0, '📚 V Knihovně jsi našel mapu: vidíš všechny zvláštní zóny', t);
-  return s;
+  return { ...state, lab: { ...state.lab, library: next } };
+}
+// LES: while you are in the Knihovna, every libraryCooldownMin it reveals one
+// more special zone (seeded pick), at most libraryFinds times per game. A
+// revealed zone shows on the map even through the fog and the forest.
+export function libraryFind(state, game, t) {
+  if (!on(state) || !insideType(state, game, 'library')) return state;
+  const found = state.lab.mapZones ?? [], max = cfg(game).libraryFinds ?? 3;
+  if (found.length >= max || (state.lab.libraryNext ?? 0) > t) return state;
+  const left = Object.entries(zoneTypeMap(state, game)).filter(([z, T]) => T.id !== 'library' && !found.includes(z) && isZoneActive(state, game, z)).map(([z]) => z).sort();
+  if (!left.length) return state;
+  const z = left[Math.floor(gameRng(state, game, `library:${found.length}`)() * left.length)];
+  const T = zoneTypeMap(state, game)[z];
+  const s = { ...state, lab: { ...state.lab, mapZones: [...found, z], libraryNext: t + (cfg(game).libraryCooldownMin ?? 5) * 60000 } };
+  return addPoints(s, 'item', 0, `📚 Kus mapy: ${T.icon ?? ''} ${T.name} (${found.length + 1}/${max})`, t);
 }
 export function canLearn(state, game, t) {
   const L = state.lab?.library ?? {};
@@ -94,9 +104,9 @@ export function reduceLearn(state, game, { recipe, t }) {
   return addPoints(s, 'item', 0, `📚 Nový recept: ${d?.icon ?? ''} ${d?.name ?? r.makes}`, t);
 }
 
-// --- Kaple: skrýš --------------------------------------------------------
-// One item can be left in the Kaple (state.lab.bank) and taken back later,
-// only while you're inside a Kaple. It doesn't count in the backpack.
+// --- Oltář: skrýš --------------------------------------------------------
+// One item can be left in the Oltář (state.lab.bank) and taken back later,
+// only while you're inside a Oltář. It doesn't count in the backpack.
 export function reduceBank(state, game, { index, t }) {
   if (!on(state) || !insideType(state, game, 'chapel')) return state;
   const items = state.lab.items ?? [], bank = state.lab.bank ?? null;
@@ -221,7 +231,7 @@ export function zoneTypesView(state, game, now) {
   return {
     byZone: Object.fromEntries(Object.entries(map).map(([z, t]) => [z, { id: t.id, name: t.name, icon: t.icon, text: t.text, color: t.color }])),
     here,
-    library: { inside: !!L.inside, learned: !!L.learned, readyInMs: Math.max(0, (L.readyAt ?? 0) - now), canLearn: false }, revealed: !!state.lab?.mapRevealed,
+    library: { inside: !!L.inside, learned: !!L.learned, readyInMs: Math.max(0, (L.readyAt ?? 0) - now), canLearn: false }, revealed: state.lab?.mapZones ?? [], libraryLeft: Math.max(0, (cfg(game).libraryFinds ?? 3) - (state.lab?.mapZones ?? []).length), libraryNextMs: Math.max(0, (state.lab?.libraryNext ?? 0) - now),
     market: insideType(state, game, 'market') ? { give: cfg(game).tradeGive ?? 2, breadPrice: breadPrice(state, game, now), dist: Math.round(breadDistance(state, game) ?? 0), drought: droughtNow(state, game, now), trophyMult: trophyMult(state, game, now) } : null,
     breadLine: breadLine(state, game), breadBase: breadPrice(state, game, 0),
     breadPrice: breadPrice(state, game, now), // the Pekárna shows it all the time

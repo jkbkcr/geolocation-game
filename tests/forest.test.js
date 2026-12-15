@@ -63,14 +63,14 @@ test('trolls: levels 1–3 at 5…55 min; Meč kills level 1 (trophy only), dull
   assert.equal(t2.type.level, 2);
   const d = chase(s, t2.k, 36 * 60000, 3);
   assert.ok(d.lab.dead != null, 'killed by the troll');
-  // dead: no inventory actions, clues locked; the Kaple revives
+  // dead: no inventory actions, clues locked; the Oltář revives
   assert.equal(reduce(d, { type: 'lab:sharpen', t: 37 * 60000 }, g), d);
   const { zoneOfType } = zoneTypesMod;
   const kz = g.zones.find((z) => z.id === zoneOfType(d, g, 'chapel')[0]);
   const c = kz.shape.points.reduce((a2, p) => ({ x: a2.x + p.x / kz.shape.points.length, y: a2.y + p.y / kz.shape.points.length }), { x: 0, y: 0 });
   let r = d;
   for (let t = 37 * 60000; t <= 37 * 60000 + 20000; t += 5000) r = reduce(reduce(r, { type: 'position', fix: fix(c), t }, g), { type: 'tick', t }, g);
-  assert.equal(r.lab.dead, null, 'revived in the Kaple');
+  assert.equal(r.lab.dead, null, 'revived in the Oltář');
 });
 
 test('Elfí kápě: trolls do not see you', () => {
@@ -81,15 +81,33 @@ test('Elfí kápě: trolls do not see you', () => {
   assert.equal(k.lab.dead ?? null, null);
 });
 
-test('Brousek hidden in the Kaple sharpens only while you stand in the Kaple', () => {
+test('Brousek hidden in the Oltář sharpens only while you stand in the Oltář', () => {
   let s = begin();
   s = reduce(s, { type: 'lab:give', id: 'whetstone', t: 1 }, g);
   s = { ...s, lab: { ...s.lab, bank: s.lab.items[0], items: [], forest: { ...(s.lab.forest ?? {}), dull: true } } };
-  assert.equal(reduce(s, { type: 'lab:sharpen', t: 2 }, g).lab.forest.dull, true, 'not in the Kaple');
+  assert.equal(reduce(s, { type: 'lab:sharpen', t: 2 }, g).lab.forest.dull, true, 'not in the Oltář');
   const { zoneOfType } = zoneTypesMod;
   const id = zoneOfType(s, g, 'chapel')[0];
   const inK = { ...s, zones: { ...s.zones, [id]: { inside: true } } };
   const r = reduce(inK, { type: 'lab:sharpen', t: 2 }, g);
   assert.equal(r.lab.forest.dull, false);
   assert.equal(r.lab.bank.id, 'whetstone', 'stays in the hiding place');
+});
+
+test('Elfí kápě hides you from level 1 only, Lovecká zbroj from 2 and 3; hidden = no fight', async () => {
+  const { hiddenFrom } = await import('../core/mech/forest.js');
+  let s = begin();
+  s = reduce(s, { type: 'lab:give', id: 'mask', t: 1 }, g);
+  assert.ok(hiddenFrom(s, g, 1) && !hiddenFrom(s, g, 2) && !hiddenFrom(s, g, 3));
+  s = reduce(s, { type: 'lab:give', id: 'sword', t: 1 }, g);
+  const t1 = monstersAt(s, g, 6 * 60000)[0];
+  const r = chase(s, t1.k, 6 * 60000, 10);
+  assert.ok(!r.lab.forest?.killed?.includes(t1.k), 'with the kápě you do not fight');
+  assert.equal(r.lab.dead ?? null, null, 'and you do not die');
+  let z = begin();
+  z = reduce(z, { type: 'lab:give', id: 'suit', t: 1 }, g);
+  assert.ok(!hiddenFrom(z, g, 1) && hiddenFrom(z, g, 2) && hiddenFrom(z, g, 3));
+  const sr = g.lab.forge.recipes.find((x) => x.makes === 'sharpsword');
+  assert.deepEqual(sr.needs, ['sword', 'battery']);
+  assert.equal(g.lab.beacon.every, 6);
 });

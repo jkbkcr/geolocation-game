@@ -200,7 +200,7 @@ export function lockReason(state, game, pointId, now) {
     const st = labStatus(state);
     return st === 'idle' || waitingMs(state, now) > 0 ? 'notStarted' : st === 'paused' ? 'paused' : 'ended';
   }
-  if (state.lab?.dead != null) return 'dead'; // killed by a troll: revive in the Kaple first
+  if (state.lab?.dead != null) return 'dead'; // killed by a troll: revive in the Oltář first
   const z = game.lab.pointZone?.[pointId];
   return z && isZoneDark(state, game, z, now) && !effect(state, game, 'darkWorks') ? 'dark' : null;
 }
@@ -432,7 +432,7 @@ export function finalMult(state, t) {
   return f != null && g != null && g >= f ? state.lab.finalMultiplier ?? 2 : 1;
 }
 // Computed sources: (state, game, ctx) => [{ src, pts, label?, t? }]. Other
-// mechanics can push their own (e.g. Lovecká zbroj points for time in the forest).
+// mechanics can push their own (none at the moment).
 export const SCORE_SOURCES = [
   (state, game, { P, now }) => game.points.filter((p) => state.investigations?.[p.id] && now >= state.investigations[p.id].revealAt)
     .map((p) => { const t = state.investigations[p.id].revealAt, m = finalMult(state, t);

@@ -237,12 +237,12 @@ export class MapView {
   // Knihovna visited: the special zones show on top of the fog and the forest
   drawRevealed() {
     const Z = this.view?.lab?.mech?.zoneTypes;
-    if (!Z?.revealed) return;
+    if (!Z?.revealed?.length) return;
     const { ctx } = this;
     ctx.save();
     for (const z of this.game.zones) {
       const T = Z.byZone?.[z.id];
-      if (!T || this.view?.lab?.inactive?.includes(z.id)) continue;
+      if (!T || !Z.revealed.includes(z.id) || this.view?.lab?.inactive?.includes(z.id)) continue;
       const col = T.color ?? '#ffb040';
       this.shapePath(z.shape);
       ctx.globalAlpha = 0.9; ctx.setLineDash([6, 4]); ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.stroke(); ctx.setLineDash([]);

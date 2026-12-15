@@ -84,7 +84,6 @@ registerSection({
     ${field('s_fCount', 'Počet lesů', F.count ?? 1, '', 'number')}
     ${field('s_fLife', 'Troll vydrží (min)', F.lifeMin ?? 5, '', 'number')}
     ${field('s_fKill', 'Dosah boje (m)', F.killRadius ?? 15, 'jak blízko troll musí být, aby začal boj', 'number')}
-    ${field('s_fPay', 'Lovecká zbroj: bodů za minutu v Lese', F.payPerMinute ?? 8, '', 'number')}
     <h4>Trollové (jen přehled)</h4>
     <table class="pts"><tbody>${(F.spawn ?? []).map((x) => { const m = M.find((y) => y.level === x.level) ?? {}; const lo = it(m.loot);
       return `<tr><td>${x.at}. min</td><td>${escS(m.icon)} ${escS(m.name)} (${x.level})</td><td>${m.power >= 2 ? 'Runový meč' : 'Meč'}, ${m.killSec} s</td><td>${escS(lo?.icon ?? '')} ${escS(lo?.name ?? '')} ${lo?.sell ? `(${lo.sell} b)` : ''}</td></tr>`; }).join('')}</tbody></table>
@@ -119,7 +118,7 @@ registerSection({
     requestAnimationFrame(frame);
   },
   collect: ({ L, clean, num, parseAt }) => ({ lab: { forest: { ...clean({ at: parseAt($('s_fAt').value), count: num($('s_fCount').value),
-    lifeMin: num($('s_fLife').value), killRadius: num($('s_fKill').value), payPerMinute: num($('s_fPay').value),
+    lifeMin: num($('s_fLife').value), killRadius: num($('s_fKill').value),
     ...Object.fromEntries(SL.map(([k]) => [k, Number($(`s_f_${k}`).value)])) }) } } }),
 }, { after: 'outage' });
 

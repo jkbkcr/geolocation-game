@@ -10,7 +10,7 @@
     "points": 12,
     "spots": [],
     "at": 0,
-    "every": 3,
+    "every": 6,
     "areaRadius": 600,
     "itemChance": 100
   },
@@ -119,7 +119,7 @@
       "codes": [
         "kxc2u7"
       ],
-      "text": "Naostří tupý meč a zůstane ti. Můžeš ho nechat ve skrýši v Kapli a chodit si tam meč brousit. Hodí se i do kovárny."
+      "text": "Naostří tupý meč (Meč i Runový meč) a zůstane ti. Můžeš ho nechat ve skrýši u Oltáře a chodit si tam meč brousit."
     },
     {
       "id": "filter",
@@ -156,8 +156,10 @@
       "name": "Elfí kápě",
       "icon": "🧝",
       "kind": "crafted",
-      "text": "Trollové tě nevidí, nezabijí tě.",
-      "hidden": true
+      "text": "Trollové 1. úrovně tě nevidí. Dokud ji máš, nemůžeš s nimi ale ani bojovat.",
+      "hideLevels": [
+        1
+      ]
     },
     {
       "id": "flashlight",
@@ -219,9 +221,11 @@
       "name": "Lovecká zbroj",
       "icon": "🛡️",
       "kind": "crafted",
-      "text": "Trollové tě nevidí a za každou minutu v Lese dostaneš body.",
-      "hidden": true,
-      "forestPays": true
+      "text": "Trollové 2. a 3. úrovně tě nevidí. Dokud ji máš, nemůžeš s nimi ale ani bojovat.",
+      "hideLevels": [
+        2,
+        3
+      ]
     },
     {
       "id": "flour",
@@ -500,7 +504,7 @@
         "makes": "sharpsword",
         "needs": [
           "sword",
-          "whetstone"
+          "battery"
         ]
       },
       {
@@ -528,7 +532,7 @@
       }
     ]
   },
-  "defaultsVersion": 63,
+  "defaultsVersion": 64,
   "backpack": 5,
   "zoneTypes": {
     "_note": "6 zone types (incl. the Kovárna) placed by the seed at the start, spread over the map (each next one far from the others). No rotation.",
@@ -547,7 +551,7 @@
         "id": "library",
         "name": "Knihovna",
         "icon": "📚",
-        "text": "Najdeš tu mapu města: od té chvíle vidíš všechny zvláštní zóny i přes mlhu a les.",
+        "text": "Každých 5 minut tu najdeš kus mapy: odhalí jednu další zvláštní zónu (vidíš ji pak i přes mlhu a les). Nejvýš 3× za hru.",
         "color": "#5aa0ff"
       },
       {
@@ -566,7 +570,7 @@
       },
       {
         "id": "chapel",
-        "name": "Kaple",
+        "name": "Oltář",
         "icon": "🕯️",
         "text": "Bezpečné místo: kletba tu nevypukne a trollové ti tu neublíží. Když tě troll zabil, tady ožiješ. Skrýš na 1 předmět.",
         "safe": true,
@@ -585,7 +589,8 @@
     "powerChargeMin": 3,
     "breadPer100m": 10,
     "breadMin": 10,
-    "minDist": 70
+    "minDist": 70,
+    "libraryFinds": 3
   },
   "clueItemChance": 50,
   "final": {
@@ -641,7 +646,7 @@
         "icon": "🎒",
         "durationMin": 10,
         "slots": 3,
-        "text": "Do batohu se vejdou jen 3 předměty. Co máš navíc, musíš do minuty vyhodit (nebo schovat v Kapli), jinak vypadnou nejnovější.",
+        "text": "Do batohu se vejdou jen 3 předměty. Co máš navíc, musíš do minuty vyhodit (nebo schovat u Oltáře), jinak vypadnou nejnovější.",
         "dropSec": 60
       },
       {
@@ -696,7 +701,6 @@
         "loot": "trollcrown"
       }
     ],
-    "payPerMinute": 8,
     "noiseScale": 30,
     "warp": 1.1,
     "rough": 0.75,

@@ -1,4 +1,4 @@
-// Release lab-v57: first-visit points, final ×2, quests, events, Kaple bank,
+// Release lab-v57: first-visit points, final ×2, quests, events, Oltář bank,
 // optional Rozvodna repair, battery as the outage part.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -85,7 +85,7 @@ test('events: one per game, from the seed; drought blocks flour; broken bag limi
   assert.equal(s.lab.items.length, 3, 'only 3 fit during the event');
 });
 
-test('Kaple hides one item; Rozvodna repairs only on request; battery can be the part', () => {
+test('Oltář hides one item; Rozvodna repairs only on request; battery can be the part', () => {
   const g = real();
   let s = startAll(g);
   const chapel = zoneOfType(s, g, 'chapel')[0], power = zoneOfType(s, g, 'power')[0];
