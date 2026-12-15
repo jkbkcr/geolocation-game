@@ -360,7 +360,7 @@ export class MapView {
       const G = k.grid;
       if (!G) continue;
       const w = G.cell * this.scale + 0.5;
-      ctx.globalAlpha = F.inside ? 0.35 : 0.97;
+      ctx.globalAlpha = F.inside || this.view.lab.status === 'idle' ? 0.35 : 0.97; // before the start: see-through, wherever you stand
       for (let j = 0; j < G.rows; j++) for (let i = 0; i < G.cols; i++) {
         if (!G.bits[j * G.cols + i]) continue;
         const gx = G.x0 + i, gy = G.y0 + j;
