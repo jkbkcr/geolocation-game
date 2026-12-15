@@ -19,7 +19,7 @@ export const MECH_HELP = {
   quests: 'Ve 30. minutě se na mapě objeví místo výpravy 🧭. Máš 4 minuty, abys tam došel. Když to stihneš, ve 40. minutě přijde další a v 50. třetí, každá za víc bodů. Když jednu nestihneš, výpravy končí.',
   events: 'Každá hra má jednu náhodnou událost, kterou vidíš už na začátku (v Přehledu a v pruhu nad mapou, když se blíží): výpadek mapy, zatmění, sucho, lovecký den nebo rozbitý batoh.',
   journal: 'Každá prozkoumaná indicie nebo místo se zapíše do Deníku (tlačítko Deník dole). Můžeš si tam psát i vlastní poznámky.',
-  inventory: 'Předměty najdeš pod tlačítkem Inventář dole. Získáš je za chycený maják, za zlomenou kletbu a za prozkoumanou indicii (ta dá buď předmět, nebo nový recept, půl na půl). Do batohu se vejde 5 věcí. V Kovárně (⚒ na mapě) z nich vykuješ silnější předměty; Elfí kápi a Zářící kámen umíš hned. Všechny své recepty vidíš v Inventáři. Zářící kámen a Havran běží na krystal (20 min): nabít ho jde jen ve Svatyni (✨), z prázdného na plný za 3 min. Za zlomenou kletbu si vybereš díl nebo Krystal – hned na místě, odchodem ze zóny propadne.',
+  inventory: 'Předměty najdeš pod tlačítkem Inventář dole. Získáš je za chycený maják, za zlomenou kletbu a za prozkoumanou indicii (ta dá buď předmět, nebo nový recept, půl na půl). Do batohu se vejde 5 věcí. V Kovárně (⚒ na mapě) z nich vykuješ silnější předměty; Elfí kápi a Zářící kámen umíš hned. Všechny své recepty vidíš v Inventáři. Zářící kámen a Havran běží na krystal (20 min): nabít ho jde jen ve Svatyni (✨), z prázdného na plný za 3 min. Za zlomenou kletbu si vybereš Bylinu, Svíci, Stříbrnou nit nebo Krystal – hned na místě, odchodem ze zóny propadne.',
   zonetypes: 'Šest zón dostane na začátku hry zvláštní typ (barevné, s ikonou), rozmístěné po celé mapě a pokaždé jinde: ⚒ Kovárna – z předmětů tu vykováš silnější (vidíš jen recepty, které znáš). 📚 Knihovna – každých 5 minut tu najdeš kus mapy, který odhalí jednu zvláštní zónu (i přes mlhu a les), nejvýš 3× za hru. ✨ Svatyně – jednou za hru tu tlačítkem zlomíš kletbu na dálku; nabíjí krystaly v předmětech. 🏪 Tržiště – vyměň 2 základní předměty za 1, kup mouku, prodej chléb (čím dál je Pekárna, tím víc bodů). 🍞 Pekárna – z mouky upečeš chléb. 🕯 Oltář – bezpečí, tady ožiješ, když tě zabije troll, a skrýš na 1 předmět.',
   boundary: 'Červená přerušovaná čára je hranice hry. Když ji překročíš, obrazovka tě upozorní a dokud se nevrátíš, nezískáváš body za zóny ani maják. Majáky se objevují jen uvnitř.',
 };
@@ -49,7 +49,7 @@ export class MechUI {
     // the inventory is on), tap = the inventory dialog with the forge.
     $('menuBtn').insertAdjacentHTML('beforebegin', '<button id="invBtn" hidden>Inventář<span id="invCount" hidden></span></button>');
     document.body.insertAdjacentHTML('beforeend', `<dialog id="inventory"><h2>Inventář</h2><div id="invList"></div>
-      <div id="partWrap" hidden><h3>🔧 Díl za zlomení kletby</h3><div id="partBox"></div></div>
+      <div id="partWrap" hidden><h3>🔧 Předmět za zlomení kletby</h3><div id="partBox"></div></div>
       <div id="powerWrap" hidden><h3>✨ Svatyně</h3><div id="powerBox"></div></div>
       <div id="chapelWrap" hidden><h3>🕯 Oltář – skrýš</h3><div id="chapelBox"></div></div>
       <div id="bakeWrap" hidden><h3>🍞 Pekárna</h3><div id="bakeBox"></div></div>
@@ -57,7 +57,7 @@ export class MechUI {
       <div id="marketWrap" hidden><h3>🏪 Tržiště</h3><div id="marketBox"></div></div>
       <div id="forgeWrap" hidden><h3>⚒ Kovárna</h3><div id="forgeBox"></div></div>
       <h3 id="recipeHead">📜 Tvoje recepty</h3><div id="recipeBox"></div>
-      <h3>📖 Všechny základní předměty a díly</h3><div id="allBox"></div>
+      <h3>📖 Všechny základní předměty</h3><div id="allBox"></div>
       <h3>🛠 Přidat předmět (test / organizátor)</h3><div class="row"><select id="giveSel"></select><button id="giveGo">Přidat</button></div>
       <button data-close>Zavřít</button></dialog>`);
     $('giveSel').innerHTML = (game.lab?.items ?? []).map((it) => `<option value="${esc(it.id)}">${esc(it.icon ?? '')} ${esc(it.name)}</option>`).join('');
@@ -147,8 +147,8 @@ export class MechUI {
         return `<span class="need ${ok ? 'ok' : 'miss'}">${esc(x.icon ?? '')} ${esc(x.name)} ${ok ? '✓' : '✗'}</span>`; }).join('')}</div>`; };
       const tile = (it, attrs, on, extra = '') => `<button class="tile ${on ? 'on' : ''}" ${attrs}><span class="ic">${esc(it.icon ?? '◆')}</span><span>${esc(it.name)}</span>${extra}</button>`;
       const bar = (f) => `<div class="bar"><i style="width:${Math.round(f * 100)}%"></i></div>`;
-      const ph = M.partsToPick > 0 ? `<p class="small">Vyber si jeden díl${M.partsToPick > 1 ? ` (${M.partsToPick}×)` : ''} <b>hned</b> – když odejdeš ze zóny, propadne.</p>`
-        + `<div class="tiles">${I.all.filter((it) => it.kind === 'part' || it.id === 'battery').map((it) => tile(it, `data-part="${esc(it.id)}"`, false)).join('')}</div>` : '';
+      const ph = M.partsToPick > 0 ? `<p class="small">Vyber si jeden předmět za kletbu${M.partsToPick > 1 ? ` (${M.partsToPick}×)` : ''} <b>hned</b> – když odejdeš ze zóny, propadne.</p>`
+        + `<div class="tiles">${I.all.filter((it) => (this.game.lab?.outage?.parts ?? ['filter', 'bulb', 'wire', 'battery']).includes(it.id)).map((it) => tile(it, `data-part="${esc(it.id)}"`, false)).join('')}</div>` : '';
       if ($('partBox').dataset.html !== ph) { $('partBox').innerHTML = ph; $('partBox').dataset.html = ph; }
       // Svatyně: the one remote repair, when the player chooses
       const O2 = M.outage, inPower = !!Z?.here?.some((h) => h.id === 'power');
@@ -193,7 +193,7 @@ export class MechUI {
       this.marketGive = mk?.give ?? 2;
       const tradeOk = this.tradeSel.length === this.marketGive;
       const mh = !mk ? '' : `<div class="cards">
-          <div class="card"><div class="ci">🌾</div><b>Mouka</b><small>${mk.drought ? 'teď ne – sucho' : 'za 1 předmět nebo díl z batohu'}</small></div>
+          <div class="card"><div class="ci">🌾</div><b>Mouka</b><small>${mk.drought ? 'teď ne – sucho' : 'za 1 základní předmět z batohu'}</small></div>
           <div class="card"><div class="ci">🍞</div><b>Chléb</b><small>vykoupí za <b>${PB(mk.breadPrice)}</b>${mk.drought ? ' (sucho ×2)' : ''}${mk.dist ? ` · Pekárna ${mk.dist} m` : ''}</small></div></div>
         <p class="small">Mouku i chléb řešíš u předmětu v batohu (klepni nebo přetáhni na 🌾 / 💰).</p>`
         + (mk.drought ? '<p class="small">🌵 Sucho: výměna teď nejde.</p>' : `<h4>🔁 Výměna ${this.marketGive} → 1</h4><p class="small">Dáš (klepni na ${this.marketGive}):</p>

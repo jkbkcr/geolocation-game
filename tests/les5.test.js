@@ -97,3 +97,9 @@ test('LES v7: events Zatmění and Lovecký den replace Hon na čas and Zavřen�
   assert.equal(trophyMult(hunt[0], g, hunt[1].startMs + 1000), 2);
   assert.equal(eclipseFog(ecl[0], g, ecl[1].startMs + 1000), 40);
 });
+
+test('LES v15: Bylina, Svíce and Stříbrná nit are plain base items (trade, drops, curse pick)', () => {
+  const g = real();
+  for (const id of ['filter', 'bulb', 'wire']) assert.equal(g.lab.items.find((i) => i.id === id).kind, 'base');
+  assert.deepEqual(g.lab.outage.parts, ['filter', 'bulb', 'wire', 'battery']);
+});

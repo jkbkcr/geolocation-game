@@ -71,8 +71,10 @@ export function giveRandom(state, game, kind, key, t, why) {
 
 // Fixed outage: the player picks one of the parts (state.lab.partsToPick),
 // only while still in the zone where it was fixed (state.lab.partZone).
+// Which items you can pick: lab.outage.parts (all are plain base items now).
+export const curseParts = (game) => game.lab?.outage?.parts ?? ['filter', 'bulb', 'wire', 'battery'];
 export function reducePickPart(state, game, { id, t }) {
-  const pick = itemDef(game, id)?.kind === 'part' || id === 'battery'; // a part, or a Krystal instead
+  const pick = curseParts(game).includes(id) && !!itemDef(game, id);
   if (!on(state) || !(state.lab.partsToPick > 0) || !pick) return state;
   if (state.lab.partZone && !state.zones?.[state.lab.partZone]?.inside) return state;
   const s = { ...state, lab: { ...state.lab, partsToPick: state.lab.partsToPick - 1 } };

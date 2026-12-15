@@ -55,7 +55,13 @@
     "fixSec": 40,
     "penalty": 30,
     "reward": 15,
-    "zones": []
+    "zones": [],
+    "parts": [
+      "filter",
+      "bulb",
+      "wire",
+      "battery"
+    ]
   },
   "journal": {},
   "items": [
@@ -109,7 +115,7 @@
       "codes": [
         "o7nibo"
       ],
-      "text": "Do kovárny. Dá se vybrat i místo dílu za zlomenou kletbu."
+      "text": "Do kovárny. Dá se vybrat i za zlomenou kletbu."
     },
     {
       "id": "whetstone",
@@ -125,31 +131,31 @@
       "id": "filter",
       "name": "Bylina",
       "icon": "🌿",
-      "kind": "part",
+      "kind": "base",
       "codes": [
         "1d4vyq3"
       ],
-      "text": "Za zlomenou kletbu. Hodí se do kovárny."
+      "text": "Padá z majáku a z indicií, dá se vybrat za zlomenou kletbu. Hodí se do kovárny."
     },
     {
       "id": "bulb",
       "name": "Svíce",
       "icon": "🕯️",
-      "kind": "part",
+      "kind": "base",
       "codes": [
         "14ivcby"
       ],
-      "text": "Za zlomenou kletbu. Hodí se do kovárny."
+      "text": "Padá z majáku a z indicií, dá se vybrat za zlomenou kletbu. Hodí se do kovárny."
     },
     {
       "id": "wire",
       "name": "Stříbrná nit",
       "icon": "🪡",
-      "kind": "part",
+      "kind": "base",
       "codes": [
         "1ul0y4h"
       ],
-      "text": "Za zlomenou kletbu. Hodí se do kovárny."
+      "text": "Padá z majáku a z indicií, dá se vybrat za zlomenou kletbu. Hodí se do kovárny."
     },
     {
       "id": "mask",
@@ -232,7 +238,7 @@
       "name": "Mouka",
       "icon": "🌾",
       "kind": "goods",
-      "text": "Koupíš na Tržišti za 1 základní předmět nebo díl. V Pekárně z ní upečeš chléb.",
+      "text": "Koupíš na Tržišti za 1 základní předmět. V Pekárně z ní upečeš chléb.",
       "codes": [
         "154nvxt"
       ]
@@ -532,7 +538,7 @@
       }
     ]
   },
-  "defaultsVersion": 64,
+  "defaultsVersion": 65,
   "backpack": 5,
   "zoneTypes": {
     "_note": "6 zone types (incl. the Kovárna) placed by the seed at the start, spread over the map (each next one far from the others). No rotation.",
@@ -565,7 +571,7 @@
         "id": "market",
         "name": "Tržiště",
         "icon": "🏪",
-        "text": "Vyměň 2 základní předměty za 1 základní. Mouku koupíš za 1 základní předmět nebo díl. Prodáš tu chléb (cena podle vzdálenosti od Pekárny) a trollí trofeje.",
+        "text": "Vyměň 2 základní předměty za 1 základní. Mouku koupíš za 1 základní předmět. Prodáš tu chléb (cena podle vzdálenosti od Pekárny) a trollí trofeje.",
         "color": "#40d090"
       },
       {
