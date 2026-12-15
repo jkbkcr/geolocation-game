@@ -101,20 +101,6 @@ registerSection({
   collect: () => ({ lab: { journal: Object.fromEntries([...document.querySelectorAll('[data-jid]')].map((t) => [t.dataset.jid, t.value.trim()]).filter(([, x]) => x)) } }),
 }, { after: 'events' });
 
-registerSection({
-  id: 'paint', title: 'Vybarvování zón',
-  html: ({ L, field }) => { const P = L.paint ?? {}; return `
-    <p class="small">Kudy tým v zóně projde, tam se zóna vybarví. Zóna je rozdělená na čtverečky.</p>
-    ${field('s_pnBrush', 'Vybarví se kolem hráče (m)', P.brush ?? 15, 'poloměr „štětce“ kolem polohy', 'number')}
-    ${field('s_pnCell', 'Velikost čtverečku (m)', P.cell ?? 8, 'menší = jemnější vybarvování', 'number')}
-    ${field('s_pnCell1', 'Body za vybarvený čtvereček', P.perCell ?? 0.5, 'větší zóna = víc bodů (Náměstí má asi 95 čtverečků)', 'number')}
-    ${field('s_pnFull', 'Zóna je vybarvená od (%)', P.full ?? 85, 'celou zónu kvůli GPS skoro nejde projít, proto ne 100', 'number')}
-    ${field('s_pnBonus', 'Bonus za vybarvenou zónu', P.bonus ?? 10, '', 'number')}
-    ${field('s_pnAcc', 'Nebarvit při GPS horší než (m)', P.maxAccuracy ?? 25, '', 'number')}`; },
-  collect: ({ clean, num }) => ({ lab: { paint: clean({ brush: num($('s_pnBrush').value), cell: num($('s_pnCell').value), perCell: num($('s_pnCell1').value), per10: 0,
-    full: num($('s_pnFull').value), bonus: num($('s_pnBonus').value), maxAccuracy: num($('s_pnAcc').value) }) } }),
-}, { after: 'journal' });
-
 const escS = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const FX = [['compass', 'šipka k majáku'], ['detector', 'ukáže příští maják'], ['noContamination', 'chrání před zamořením'], ['hintsInFog', 'indicie vidět přes mlhu'], ['tools', 'rychlejší oprava kletby']];
 const itemCard = (it = {}) => `<div class="row-card" data-item data-id="${escS(it.id)}">
@@ -127,7 +113,7 @@ const itemCard = (it = {}) => `<div class="row-card" data-item data-id="${escS(i
 const recipeCard = (r = {}, items = []) => `<div class="row-card" data-recipe>
     <label class="f"><span>Vykove se</span><select data-k="makes">${items.map((it) => `<option value="${escS(it.id)}" ${r.makes === it.id ? 'selected' : ''}>${escS(it.icon ?? '')} ${escS(it.name)}</option>`).join('')}</select></label>
     <input data-k="needs" placeholder="Přísady: názvy oddělené čárkou (např. Filtr, Hadr)" value="${escS((r.needs ?? []).map((id) => items.find((x) => x.id === id)?.name ?? id).join(', '))}">
-    <label class="cb"><input type="checkbox" data-start ${r.start ? 'checked' : ''}> Známý od začátku (jinak se naučí v Knihovně)</label>
+    <label class="cb"><input type="checkbox" data-start ${r.start ? 'checked' : ''}> Známý od začátku (jinak se naučí za indicii)</label>
     <button type="button" class="rm">Odebrat recept</button></div>`;
 const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
@@ -163,7 +149,7 @@ registerSection({
     }).filter(Boolean);
     return { lab: { items, forge: { ...(L.forge ?? {}), shape: undefined, craftSec: num($('s_fSec').value) ?? 20, recipes } } };
   },
-}, { after: 'paint' });
+}, { after: 'journal' });
 const normName = (n) => String(n).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 registerSection({

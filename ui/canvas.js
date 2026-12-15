@@ -114,6 +114,7 @@ export class MapView {
     this.drawQuest();
     if (this.view?.lab?.enabled.fog) { this.drawFog(); if (this.view.lab.mech?.hintsInFog) this.drawHints(); } // Svítilna
     this.drawForest();
+    this.drawRevealed();
     if (!this.hideMe()) this.drawTrail();
     this.drawFound();
     this.drawEndPlace();
@@ -223,12 +224,32 @@ export class MapView {
       return;
     }
     // Ordinary zones: just the outline (painting fills them in), no names
-    const blank = !!this.view?.lab?.mech?.paint;
+    const blank = true; // faint fill: a clean, dark map (painting was removed)
     ctx.globalAlpha = blank ? (active ? 0.12 : 0.05) : active ? 0.4 : 0.18; ctx.fillStyle = z.color ?? '#446'; ctx.fill();
     ctx.globalAlpha = active ? 1 : 0.6; ctx.strokeStyle = z.color ?? '#446'; ctx.lineWidth = active ? 2.5 : 1.5; ctx.stroke();
     ctx.globalAlpha = 1;
     const sh = z.shape.type === 'multi' ? z.shape.parts[0] : z.shape;
     this.drawLooted(z, ...this.toScreen(sh.type === 'circle' ? sh.center : centroid(sh.points)));
+  }
+
+  // Knihovna visited: the special zones show on top of the fog and the forest
+  drawRevealed() {
+    const Z = this.view?.lab?.mech?.zoneTypes;
+    if (!Z?.revealed) return;
+    const { ctx } = this;
+    ctx.save();
+    for (const z of this.game.zones) {
+      const T = Z.byZone?.[z.id];
+      if (!T || this.view?.lab?.inactive?.includes(z.id)) continue;
+      const col = T.color ?? '#ffb040';
+      this.shapePath(z.shape);
+      ctx.globalAlpha = 0.9; ctx.setLineDash([6, 4]); ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.stroke(); ctx.setLineDash([]);
+      const c = z.shape.type === 'circle' ? z.shape.center : centroid(z.shape.points);
+      const [x, y] = this.toScreen(c);
+      ctx.globalAlpha = 0.85; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x, y - 6, 15, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1; ctx.font = '20px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(T.icon, x, y - 6);
+    }
+    ctx.restore();
   }
 
   // Zone already "looted" (first-visit points taken with a sword): a small 🗡️

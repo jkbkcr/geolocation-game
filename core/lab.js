@@ -7,7 +7,7 @@ import { MECH_ACTIONS, initialMech, reduceMech, tickMech, mechScore, mechView, m
 
 // 'dark' (zones going dark) is switched off for now (Jakub, 2026-12-13): the code stays,
 // lab.json has no dark config and the switch isn't offered.
-export const MECHANICS = ['fog', 'score', 'beacon', 'boundary', 'outage', 'zonetypes', 'journal', 'paint', 'inventory', 'quests', 'events', 'zoneclues', 'forest', 'messages'];
+export const MECHANICS = ['fog', 'score', 'beacon', 'boundary', 'outage', 'zonetypes', 'journal', 'inventory', 'quests', 'events', 'zoneclues', 'forest', 'messages'];
 export const TICK_MAX_MS = 30000; // longer gaps (phone asleep) don't earn zone time
 
 // --- Game clock --------------------------------------------------------
@@ -384,8 +384,23 @@ function clueDrops(state, game, t) {
   let s = { ...state, lab: { ...state.lab, clueDrops: [...done, ...fresh.map((p) => p.id)] } };
   for (const p of fresh) {
     if (gameRng(state, game, `clueDrop:${p.id}`)() * 100 < (game.lab.clueItemChance ?? 50)) s = giveRandom(s, game, 'base', `clueItem:${p.id}`, t, `indicie ${p.title}`);
+    s = clueRecipe(s, game, p, t);
   }
   return s;
+}
+
+// LES: every explored clue teaches one recipe you don't know yet
+// (lab.clueRecipeChance %, default 100), picked by the game seed.
+function clueRecipe(state, game, p, t) {
+  const R = game.lab?.forge?.recipes ?? [];
+  if (!on(state, 'zonetypes') || !R.length) return state;
+  if (gameRng(state, game, `clueRecipe:${p.id}`)() * 100 >= (game.lab.clueRecipeChance ?? 100)) return state;
+  const known = state.lab.known ?? [];
+  const left = R.map((r, i) => i).filter((i) => !R[i].start && !known.includes(i));
+  if (!left.length) return state;
+  const i = left[Math.floor(gameRng(state, game, `clueRecipePick:${p.id}`)() * left.length)];
+  const d = (game.lab.items ?? []).find((x) => x.id === R[i].makes);
+  return addPoints({ ...state, lab: { ...state.lab, known: [...known, i] } }, 'item', 0, `📜 Indicie tě naučila recept: ${d?.icon ?? ''} ${d?.name ?? R[i].makes}`, t);
 }
 
 // Does time in this zone earn points now? (Other mechanics add conditions here.)
@@ -498,7 +513,7 @@ export function labView(state, game, now) {
 
   return {
     fog: { radius: Math.max(L.fog?.radius ?? 80, effect(state, game, 'fogRadius') ?? 0), trail: L.fog?.trail ?? 40 }, // Lucerna
-    started: e != null, status, ended: !!ended, elapsedMs: e, enabled, waitingMs: waitingMs(state, now),
+    started: e != null, status, ended: !!ended, elapsedMs: e, enabled, waitingMs: waitingMs(state, now), finalMult: status === 'running' ? finalMult(state, now) : 1,
     here: waiting ? [] : here, alerts: status === 'running' && !waiting ? mechAlerts(mech) : [], points, stats, seed: game.lab.seed || game.lab.beacon?.seed || state.lab?.seed || '',
     dark: waiting ? [] : dark,
     inactive: inactiveZones(state, game), // zones that are only a clue this game

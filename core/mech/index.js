@@ -131,7 +131,6 @@ export function mechAlerts(m) {
   if (F2 && C?.startsInMs > 0 && C.startsInMs <= F2 * 60000) out.push({ kind: 'info', text: `📻 Za ${mmss(C.startsInMs)} se objeví mraky zamoření` });
   const Z = m?.zoneTypes;
   if (Z?.bakery && !Z.bakery.inside && Z.bakery.progress != null) out.push({ kind: 'warn', text: `🍞 Pečení přerušeno – vrať se do Pekárny (${Math.round(Z.bakery.progress * 100)} %)` });
-  if (Z && !Z.library.inside && Z.library.readyInMs > 0) out.push({ kind: 'info', text: `📚 Další recept v Knihovně za ${mmss(Z.library.readyInMs)}` });
   for (const it of m?.inventory?.items ?? []) if (it.battery && !it.works) out.push({ kind: 'warn', text: `🔋 ${it.name}: vyčerpaný krystal – nabij ji v Svatyni` });
   // Les
   const L = m?.forest;

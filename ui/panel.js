@@ -2,6 +2,24 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// Every dialog: a ✕ in the top right corner that stays visible while you
+// scroll, and it always opens scrolled to the top.
+if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.__xclose) {
+  const show = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.__xclose = true;
+  HTMLDialogElement.prototype.showModal = function () {
+    if (!this.querySelector(':scope > .xclose')) {
+      const b = document.createElement('button');
+      b.className = 'xclose'; b.type = 'button'; b.textContent = '✕'; b.setAttribute('aria-label', 'Zavřít');
+      b.addEventListener('click', () => this.close());
+      this.prepend(b);
+    }
+    show.call(this);
+    this.scrollTop = 0;
+    requestAnimationFrame(() => { this.scrollTop = 0; });
+  };
+}
+
 export class Panel {
   constructor(game, { onInvestigate, onReset, onClearTrail }) {
     this.game = game;

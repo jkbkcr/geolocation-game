@@ -1,0 +1,60 @@
+// LES v5 (playtest): Knihovna reveals the special zones, clues teach
+// recipes, the Pekárna bakes all flour in a row.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { loadGame } from '../core/game.js';
+import { loadLab } from '../core/lab.js';
+import { toLatLon } from '../core/geo.js';
+import { initialState, reduce } from '../core/state.js';
+import { view } from '../core/rules.js';
+import { zoneOfType } from '../core/mech/zonetypes.js';
+
+const real = () => {
+  const g = loadGame(JSON.parse(readFileSync(new URL('../data/game.json', import.meta.url))));
+  loadLab(g, JSON.parse(readFileSync(new URL('../data/lab.json', import.meta.url))));
+  return g;
+};
+const R = 6371000;
+const local = (g, [lat, lon]) => ({ x: (lon - g.origin.lon) * Math.PI / 180 * R * Math.cos(g.origin.lat * Math.PI / 180), y: (lat - g.origin.lat) * Math.PI / 180 * R });
+const start = (g) => {
+  let s = initialState(g);
+  for (const m of ['score', 'inventory', 'zonetypes']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
+  s = reduce(s, { type: 'lab:start', t: 0 }, g);
+  return { ...s, lab: { ...s.lab, seed: '1234' } };
+};
+const go = (g, s, p, t) => reduce(reduce(s, { type: 'position', fix: { ...toLatLon(g.origin, p.x, p.y), accuracy: 5 }, t }, g), { type: 'tick', t }, g);
+const at = (g, s, type) => { const z = g.zones.find((x) => x.id === zoneOfType(s, g, type)[0]); return local(g, z.point); };
+
+test('Knihovna reveals all special zones on the map', () => {
+  const g = real();
+  let s = start(g);
+  assert.equal(view(s, g, 1000).lab.mech.zoneTypes.revealed, false);
+  const p = at(g, s, 'library');
+  for (let t = 1000; t <= 20000; t += 5000) s = go(g, s, p, t);
+  assert.equal(view(s, g, 21000).lab.mech.zoneTypes.revealed, true);
+});
+
+test('an explored clue teaches one unknown recipe', () => {
+  const g = real();
+  let s = start(g);
+  const before = (s.lab.known ?? []).length;
+  const clue = g.points.find((p) => !p.zoneClue);
+  s = { ...s, investigations: { [clue.id]: { startedAt: 0, revealAt: 1000 } } };
+  s = reduce(s, { type: 'tick', t: 2000 }, g);
+  assert.equal((s.lab.known ?? []).length, before + 1);
+  assert.ok(s.lab.log.some((e) => e.label.includes('recept')));
+});
+
+test('Pekárna bakes all the flour one after another', () => {
+  const g = real();
+  let s = start(g);
+  s = { ...s, lab: { ...s.lab, items: [{ id: 'flour', t: 0 }, { id: 'flour', t: 0 }, { id: 'flour', t: 0 }] } };
+  const p = at(g, s, 'bakery');
+  s = go(g, s, p, 1000); s = go(g, s, p, 6000);
+  s = reduce(s, { type: 'lab:bake', t: 6000 }, g);
+  const sec = g.lab.zoneTypes.bakeSec ?? 60;
+  for (let t = 6000; t <= 6000 + 3 * sec * 1000 + 10000; t += 5000) s = go(g, s, p, t);
+  assert.equal(s.lab.items.filter((x) => x.id === 'bread').length, 3);
+  assert.equal(s.lab.baking, null);
+});

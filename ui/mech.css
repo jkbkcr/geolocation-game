@@ -33,9 +33,9 @@ body.contaminated::after { content: ''; position: fixed; inset: 0; pointer-event
 #inventory .recipe span { flex: 1; }
 #inventory .recipe button { width: auto; margin: 0; padding: 6px 12px; }
 #inventory .recipe.ready button:not(:disabled) { background: #6a4a18; color: #ffe0a0; border-color: #a07020; }
-#inventory .crafting { color: #f0b060; margin: 6px 0; }
-#inventory .crafting .bar { height: 6px; background: #2a1a08; border-radius: 3px; overflow: hidden; margin-top: 4px; }
-#inventory .crafting .bar i { display: block; height: 100%; background: #f0b060; }
+#inventory .crafting, #zonePanel .crafting { color: #f0b060; margin: 6px 0; }
+.crafting .bar, .card .bar { height: 6px; background: #2a1a08; border-radius: 3px; overflow: hidden; margin-top: 4px; }
+.crafting .bar i, .card .bar i { display: block; height: 100%; background: #f0b060; transition: width 0.9s linear; }
 #invCount { margin-left: 5px; font-size: 11px; background: #3a3320; color: #f0d890; border-radius: 8px; padding: 0 5px; }
 #invBtn.forge { border-color: #a07020; color: #f0b060; }
 #invBtn[hidden] { display: none; }
@@ -79,7 +79,8 @@ body.contaminated::after { content: ''; position: fixed; inset: 0; pointer-event
 .itemAct { border: 1px solid #3a3320; border-radius: 10px; padding: 6px 10px; margin: 4px 0; }
 .itemAct p { margin: 2px 0 6px; font-size: 13px; }
 .itemAct .row { flex-wrap: wrap; gap: 6px; }
-.dropRow { display: flex; gap: 6px; margin: 6px 0; }
+.dropRow { display: none; gap: 6px; margin: 6px 0; }
+.dragging .dropRow { display: flex; } /* the drop targets only while dragging: no second Vyhodit under the buttons */
 .dropT { flex: 1; text-align: center; border: 1px dashed #555; border-radius: 10px; padding: 10px 4px; font-size: 12px; color: #aaa; }
 .dragging ~ * .dropT, .dragging .dropT { border-color: #e0c070; color: #e0c070; background: #e0c07014; }
 

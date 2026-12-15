@@ -76,7 +76,11 @@ export function libraryFence(state, game, t) {
   const cd = (cfg(game).libraryCooldownMin ?? 5) * 60000;
   // Leaving after learning starts the cooldown
   const next = inside ? { ...L, inside, learned: false } : { ...L, inside, readyAt: L.learned ? t + cd : L.readyAt };
-  return { ...state, lab: { ...state.lab, library: next } };
+  const s = { ...state, lab: { ...state.lab, library: next } };
+  // LES: the Knihovna shows where all the other special zones are, from then
+  // on on the map even through the fog and the forest
+  if (inside && !state.lab.mapRevealed) return addPoints({ ...s, lab: { ...s.lab, mapRevealed: true } }, 'item', 0, '📚 V Knihovně jsi našel mapu: vidíš všechny zvláštní zóny', t);
+  return s;
 }
 export function canLearn(state, game, t) {
   const L = state.lab?.library ?? {};
@@ -174,9 +178,12 @@ export function tickZoneTypes(state, game, t, dt) {
     if (i < 0) lab = { ...lab, baking: null };
     else {
       const ms = lab.baking.ms + (insideType(state, game, 'bakery') ? dt : 0);
-      if (ms < (cfg(game).bakeSec ?? 60) * 1000) lab = { ...lab, baking: { ms } };
+      if (ms < (cfg(game).bakeSec ?? 60) * 1000) lab = { ...lab, baking: { ...lab.baking, ms } };
       else {
-        lab = { ...lab, baking: null, items: items.map((x, j) => (j === i ? { id: BREAD, t } : x)) };
+        // one button bakes all the flour: the next one starts right away (a queue)
+        const nItems = items.map((x, j) => (j === i ? { id: BREAD, t } : x));
+        const more = nItems.some((x) => x.id === FLOUR);
+        lab = { ...lab, baking: more ? { ms: 0, done: (lab.baking.done ?? 0) + 1 } : null, items: nItems };
         lab = addPoints({ ...state, lab }, 'item', 0, '🍞 Upečen chléb', t).lab;
       }
     }
@@ -207,12 +214,12 @@ export function zoneTypesView(state, game, now) {
   return {
     byZone: Object.fromEntries(Object.entries(map).map(([z, t]) => [z, { id: t.id, name: t.name, icon: t.icon, text: t.text, color: t.color }])),
     here,
-    library: { inside: !!L.inside, learned: !!L.learned, readyInMs: Math.max(0, (L.readyAt ?? 0) - now), canLearn: canLearn(state, game, now) },
+    library: { inside: !!L.inside, learned: !!L.learned, readyInMs: Math.max(0, (L.readyAt ?? 0) - now), canLearn: false }, revealed: !!state.lab?.mapRevealed,
     market: insideType(state, game, 'market') ? { give: cfg(game).tradeGive ?? 2, breadPrice: breadPrice(state, game, now), dist: Math.round(breadDistance(state, game) ?? 0), drought: droughtNow(state, game, now) } : null,
     breadPrice: breadPrice(state, game, now), // the Pekárna shows it all the time
     chapel: { inside: insideType(state, game, 'chapel'), bank: state.lab?.bank ? { ...itemDef(game, state.lab.bank.id), charge: state.lab.bank.charge } : null },
     bakery: insideType(state, game, 'bakery') || state.lab?.baking ? { inside: insideType(state, game, 'bakery'), bakeSec: cfg(game).bakeSec ?? 60,
-      progress: state.lab?.baking ? Math.min(1, state.lab.baking.ms / ((cfg(game).bakeSec ?? 60) * 1000)) : null } : null,
+      progress: state.lab?.baking ? Math.min(1, state.lab.baking.ms / ((cfg(game).bakeSec ?? 60) * 1000)) : null, done: state.lab?.baking?.done ?? 0 } : null,
     power: { used: !!state.lab?.powerUsed, charging: insideType(state, game, 'power') && (state.lab?.items ?? []).some((x) => itemDef(game, x.id)?.battery && x.charge < itemDef(game, x.id).battery * 60000) },
   };
 }

@@ -198,3 +198,10 @@ body.lab.noclue #hint, body.lab.noclue #investigate { display: none; }
 #zonePanel .cb { display: block; margin: 4px 0; }
 #zonePanel .f { display: flex; gap: 8px; align-items: center; }
 #zonePanel.one #zpBody > div > h3 { display: none; }
+#hudNext .chip { position: relative; overflow: hidden; padding-bottom: 6px; }
+#hudNext .chip .cbar { position: absolute; left: 0; bottom: 0; height: 3px; background: currentColor; opacity: 0.85; transition: width 0.9s linear; }
+#hudNext .chip.curse { color: #ff7a6a; border-color: #5a2420; background: #1e0d0c; }
+dialog > button.xclose { position: sticky; top: 0; z-index: 5; display: block; width: 40px; height: 40px; margin: 0 0 -40px auto; padding: 0; border-radius: 20px; font-size: 18px; line-height: 40px; background: #1b1b1b; border: 1px solid var(--line); color: var(--fg); }
+dialog > h2 { padding-right: 46px; }
+.x2 { color: #ffd54a; font-weight: 700; }
+#hudScore.final { color: #ffd54a; border-color: #8a6d10; box-shadow: 0 0 10px rgba(255,213,74,.35); }

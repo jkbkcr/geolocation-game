@@ -35,7 +35,7 @@ const label = (m) => LABELS[m] ?? m;
 // Map symbols (? help)
 const LEGEND = [
   ['🔵', 'Ty (modrý bod) a světlejší kruh = přesnost GPS. Tlačítko ◎ vpravo: zelené = mapa se pohybuje s tebou, oranžové = mapa stojí (klepni a vrátí se na tebe).'],
-  ['▱', 'Barevná plocha s názvem = zóna. Vybarvené čtverečky a 🎨 % = kolik jsi jí prošel.'],
+  ['▱', 'Slabě obrysovaná plocha = zóna. 🗡️ = zónu už jsi s mečem vyraboval.'],
   ['?', 'Žlutý čárkovaný kruh = tady někde je indicie. Projdi ho, až najdeš přesné místo, objeví se Prozkoumat.'],
   ['📍', 'Modrý kruh = místo odemčené kódem.'],
   ['✦', 'Oranžový kruh = maják. Stůj v něm, až se přesune. 📡 čárkovaně = kam půjde příště (Detektor), 🧭 šipka na okraji = směr k němu.'],
@@ -79,18 +79,18 @@ export class LabUI {
     const rulesHtml = () => {
       const L = this.game.lab, V = this.last?.[1].lab, E = V?.mech?.event;
       const min = (L.end?.at ?? '+60').toString().replace('+', '');
-      const P = L.points ?? {}, F = L.final ?? {};
+      const P = L.points ?? {}, F = L.final ?? {}, XM = V?.finalMult ?? 1;
+      const PB = (n) => (XM > 1 ? `<span class="x2">${Math.round(n * XM)} b</span>` : `${n} b`);
       const types = (L.zoneTypes?.types ?? []).map((t) => `${t.icon} ${t.name}`).join(', ');
       return `<ul class="rules">
         <li>🎯 <b>Cíl:</b> co nejvíc bodů za ${esc(min)} minut. Posledních ${F.minutes ?? 10} minut se body násobí ×${F.mult ?? 2}.</li>
-        <li>🗡️ <b>Zóny:</b> za každou zónu, do které poprvé přijdeš s mečem (stačí 10 s): s Mečem ${Math.round((P.perZoneVisit ?? 15) * 2)} b, s Runovým mečem ${Math.round((P.perZoneVisit ?? 15) * 2.5)} b. Bez meče za zóny nic.</li>
-        <li>❓ <b>Indicie</b> (čárkované kruhy): najdi přesné místo a prozkoumej, +${P.perClue ?? 10} b a možná předmět.</li>
+        <li>🗡️ <b>Zóny:</b> za každou zónu, do které poprvé přijdeš s mečem (stačí 10 s): s Mečem ${PB(Math.round((P.perZoneVisit ?? 15) * 2))}, s Runovým mečem ${PB(Math.round((P.perZoneVisit ?? 15) * 2.5))}. Bez meče za zóny nic.</li>
+        <li>❓ <b>Indicie</b> (čárkované kruhy): najdi přesné místo a prozkoumej: +${PB(P.perClue ?? 10)}, nový recept a možná předmět.</li>
         <li>✦ <b>Maják</b> se každé ${L.beacon?.every ?? 3} min přesune; kdo v něm stojí, dostane body a předmět.</li>
         <li>🧭 <b>Výpravy</b> ve ${(L.quests?.at ?? [30, 40, 50]).join('., ')}. minutě: dojdi na místo do ${L.quests?.windowMin ?? 4} min, jinak výpravy končí.</li>
         <li>⚠ <b>Kletba:</b> dojdi do zóny a chvíli tam vydrž, jinak −${L.outage?.penalty ?? 10} b. Za zlomení si vyber díl.</li>
         <li>🌲 <b>Les</b> se toulá po mapě. Uvnitř jsou příšery: s Mečem porazíš Vlka, s Runovým mečem i Trolla a Vlkodlaka (stůj u nich pár sekund). Dostaneš body a trofej na prodej na Tržišti. U příšery bez dost silného meče ztrácíš ${L.forest?.hurtPerMinute ?? 30} b/min. Chrání Elfí kápě.</li>
-        <li>🏛 <b>Zvláštní zóny</b> (barevné s ikonou): ${esc(types)}. Kovárna kuje, Knihovna učí recepty, Svatyně láme kletbu na dálku a nabíjí krystaly, Tržiště a Pekárna = chléb a trofeje za body, Kaple = bezpečí a skrýš.</li>
-        <li>🎨 <b>Vybarvování</b> se Štětcem: body za vybarvené části zón.</li>
+        <li>🏛 <b>Zvláštní zóny</b> (barevné s ikonou): ${esc(types)}. Kovárna kuje, Knihovna ti ukáže na mapě všechny zvláštní zóny, Svatyně láme kletbu na dálku a nabíjí krystaly, Tržiště a Pekárna = chléb a trofeje za body, Kaple = bezpečí a skrýš.</li>
         ${E ? `<li class="ev">${esc(E.icon ?? '❗')} <b>Událost této hry: ${esc(E.name)}</b>${E.startMin ? ` (od ${E.startMin}. minuty)` : ''} – ${esc(E.text)}</li>` : '<li class="ev">❗ <b>Náhodná událost</b> se vylosuje při zahájení hry a uvidíš ji tady.</li>'}
       </ul>`;
     };
@@ -337,28 +337,41 @@ export class LabUI {
     if (L.score != null) {
       if (this.lastScore != null && L.score !== this.lastScore) { sc.classList.remove('up', 'down'); void sc.offsetWidth; sc.classList.add(L.score > this.lastScore ? 'up' : 'down'); }
       sc.textContent = `${L.score} b`;
+      sc.classList.toggle('final', (L.finalMult ?? 1) > 1); // last minutes ×2: yellow
       this.lastScore = L.score;
     }
 
-    // What happens next: only the nearest thing; tap the row to see all
-    const chips = [];
+    // What happens next: only the nearest thing; tap the row to see all.
+    // Each countdown has a coloured bar under it that shrinks like an
+    // hourglass (total = known length, else the longest time seen for it).
+    const chips = [], el = L.elapsedMs ?? 0;
+    this.chipMax ??= {};
+    const chip = (key, rem, total, cls, text) => {
+      const M = this.chipMax[key];
+      if (!M || rem > M.rem + 3000) this.chipMax[key] = { tot: Math.max(total ?? 0, rem, 1), rem };
+      else M.rem = rem;
+      const f = Math.max(0, Math.min(1, rem / this.chipMax[key].tot));
+      chips.push([rem < 0 ? -1 : rem, `<span class="chip ${cls}">${text}<i class="cbar" style="width:${(f * 100).toFixed(1)}%"></i></span>`]);
+    };
     if (L.started && !L.ended) {
-      if (L.beacon?.movesInMs != null) chips.push([L.beacon.movesInMs, `<span class="chip beacon">✦ Maják se přesune za <b>${dur(L.beacon.movesInMs)}</b></span>`]);
-      const D = L.darkInfo;
-      if (D?.zone) chips.push([D.backInMs, `<span class="chip dark">🌑 <b>${esc(D.zone)}</b> je ve tmě ještě <b>${dur(D.backInMs)}</b></span>`]);
-      else if (D?.next?.inMs != null) chips.push([D.next.inMs, `<span class="chip dark">🌑 <b>${esc(D.next.zone)}</b> zhasne za <b>${dur(D.next.inMs)}</b></span>`]);
-      const FN = this.game.lab.final;
+      const Lc = this.game.lab;
+      if (L.beacon?.movesInMs != null) chip('beacon', L.beacon.movesInMs, (Lc.beacon?.every ?? 3) * 60000, 'beacon', `✦ Maják se přesune za <b>${dur(L.beacon.movesInMs)}</b>`);
+      const FN = Lc.final;
       if (L.end && L.end.inMs > 0 && FN?.minutes > 0) {
         const toFinal = L.end.inMs - FN.minutes * 60000;
-        if (toFinal > 0) chips.push([toFinal, `<span class="chip end">⏳ Závěr (body ×${FN.mult ?? 2}) za <b>${dur(toFinal)}</b></span>`]);
-        else chips.push([-1, `<span class="chip end">🔥 Body ×${FN.mult ?? 2}! Konec za <b>${dur(L.end.inMs)}</b></span>`]);
-      } else if (L.end && L.end.inMs > 0) chips.push([L.end.inMs, `<span class="chip end">🏁 Konec hry za <b>${dur(L.end.inMs)}</b></span>`]);
+        if (toFinal > 0) chip('final', toFinal, el + toFinal, 'end', `⏳ Závěr (body ×${FN.mult ?? 2}) za <b>${dur(toFinal)}</b>`);
+        else chip('finalOn', L.end.inMs, FN.minutes * 60000, 'end', `🔥 Body ×${FN.mult ?? 2}! Konec za <b>${dur(L.end.inMs)}</b>`);
+      } else if (L.end && L.end.inMs > 0) chip('end', L.end.inMs, el + L.end.inMs, 'end', `🏁 Konec hry za <b>${dur(L.end.inMs)}</b>`);
       const Q = L.mech?.quests;
-      if (Q?.open) chips.push([-2, `<span class="chip beacon">🧭 Výprava ${Q.open.k + 1}: <b>${dur(Q.open.endsInMs)}</b></span>`]);
-      else if (Q?.nextInMs != null) chips.push([Q.nextInMs, `<span class="chip beacon">🧭 Výprava za <b>${dur(Q.nextInMs)}</b></span>`]);
+      if (Q?.open) chip(`quest${Q.open.k}`, Q.open.endsInMs, (Lc.quests?.windowMin ?? 4) * 60000, 'beacon', `🧭 Výprava ${Q.open.k + 1}: <b>${dur(Q.open.endsInMs)}</b>`);
+      else if (Q?.nextInMs != null) chip('questNext', Q.nextInMs, Q.nextInMs, 'beacon', `🧭 Výprava za <b>${dur(Q.nextInMs)}</b>`);
       const E = L.mech?.event;
-      if (E?.active && E.endsInMs != null) chips.push([E.endsInMs, `<span class="chip dark">${esc(E.icon ?? '')} ${esc(E.name)} ještě <b>${dur(E.endsInMs)}</b></span>`]);
-      else if (E && E.startsInMs > 0) chips.push([E.startsInMs, `<span class="chip dark">${esc(E.icon ?? '')} ${esc(E.name)} za <b>${dur(E.startsInMs)}</b></span>`]);
+      if (E?.active && E.endsInMs != null) chip('eventOn', E.endsInMs, E.endsInMs, 'dark', `${esc(E.icon ?? '')} ${esc(E.name)} ještě <b>${dur(E.endsInMs)}</b>`);
+      else if (E && E.startsInMs > 0) chip('eventNext', E.startsInMs, el + E.startsInMs, 'dark', `${esc(E.icon ?? '')} ${esc(E.name)} za <b>${dur(E.startsInMs)}</b>`);
+      const O = L.mech?.outage;
+      if (O?.active && O.endsInMs > 0) chip(`curse${O.k ?? ''}`, O.endsInMs, (Lc.outage?.deadline ?? 6) * 60000, 'curse', `⚠ Kletba ${esc(O.zoneName ?? '')}: <b>${dur(O.endsInMs)}</b>`);
+      const F = L.mech?.forest;
+      if (F?.startsInMs > 0) chip('forest', F.startsInMs, el + F.startsInMs, 'dark', `🌲 Les vyroste za <b>${dur(F.startsInMs)}</b>`);
     }
     chips.sort((a, b) => a[0] - b[0]);
     const shown = this.allChips ? chips : chips.slice(0, 1);

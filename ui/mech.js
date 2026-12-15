@@ -21,9 +21,9 @@ export const MECH_HELP = {
   events: 'Každá hra má jednu náhodnou událost, kterou vidíš už na začátku (v Přehledu a v pruhu nad mapou, když se blíží): výpadek mapy, zavřené brány, sucho, rozbitý batoh nebo hon na čas.',
   journal: 'Každá prozkoumaná indicie nebo místo se zapíše do Deníku (tlačítko Deník dole). Můžeš si tam psát i vlastní poznámky.',
   paint: 'Na začátku jsou všechny zóny nevybarvené. Vybarvovat můžeš, jen když máš 🖌️ Štětec (nebo Barevný válec): kudy s ním v zóně projdeš, tam se vybarví. Za každý vybarvený kousek dostaneš body (velké zóny dají víc) a za skoro celou vybarvenou zónu bonus. Kolik procent máš, ukazuje 🎨 pod názvem zóny.',
-  inventory: 'Předměty najdeš pod tlačítkem Inventář dole. Získáš je za chycený maják, za prozkoumanou indicii (s 50% šancí) a za zlomenou kletbu. Do batohu se vejde 5 věcí. V Kovárně (⚒ na mapě) z nich vykuješ silnější předměty; Plynovou masku a Svítilnu umíš hned, další recepty se naučíš v Knihovně. Svítilna a Rádio běží na baterii (20 min): nabít ji jde jen v Svatyni (⚡), z prázdné na plnou za 3 min. Za zlomenou kletbu si vybereš díl nebo Baterii – hned na místě, odchodem ze zóny propadne.',
-  zonetypes: 'Šest zón dostane na začátku hry zvláštní typ (barevné, s ikonou), rozmístěné po celé mapě a pokaždé jinde: ⚒ Kovárna – z předmětů tu vykováš silnější (vidíš jen recepty, které znáš). 📚 Knihovna – při každé návštěvě se nauč jeden recept, po odchodu 5 min čekání. ✨ Svatyně – jednou za hru tu tlačítkem zlomíš kletbu na dálku; nabíjí krystaly v předmětech. 🏪 Tržiště – vyměň 2 základní předměty za 1, kup mouku, prodej chléb (čím dál je Pekárna, tím víc bodů). 🍞 Pekárna – z mouky upečeš chléb. 🕯 Kaple – bezpečí a skrýš na 1 předmět.',
-  boundary: 'Červená přerušovaná čára je hranice hry. Když ji překročíš, obrazovka tě upozorní a dokud se nevrátíš, nezískáváš body za zóny, maják ani vybarvování. Majáky se objevují jen uvnitř.',
+  inventory: 'Předměty najdeš pod tlačítkem Inventář dole. Získáš je za chycený maják, za prozkoumanou indicii (s 50% šancí) a za zlomenou kletbu. Do batohu se vejde 5 věcí. V Kovárně (⚒ na mapě) z nich vykuješ silnější předměty; Elfí kápi a Zářící kámen umíš hned, další recept se naučíš za každou prozkoumanou indicii. Všechny své recepty vidíš v Inventáři. Zářící kámen a Havran běží na krystal (20 min): nabít ho jde jen ve Svatyni (✨), z prázdného na plný za 3 min. Za zlomenou kletbu si vybereš díl nebo Krystal – hned na místě, odchodem ze zóny propadne.',
+  zonetypes: 'Šest zón dostane na začátku hry zvláštní typ (barevné, s ikonou), rozmístěné po celé mapě a pokaždé jinde: ⚒ Kovárna – z předmětů tu vykováš silnější (vidíš jen recepty, které znáš). 📚 Knihovna – najdeš tu mapu: od té chvíle vidíš všechny zvláštní zóny i přes mlhu a les. ✨ Svatyně – jednou za hru tu tlačítkem zlomíš kletbu na dálku; nabíjí krystaly v předmětech. 🏪 Tržiště – vyměň 2 základní předměty za 1, kup mouku, prodej chléb (čím dál je Pekárna, tím víc bodů). 🍞 Pekárna – z mouky upečeš chléb. 🕯 Kaple – bezpečí a skrýš na 1 předmět.',
+  boundary: 'Červená přerušovaná čára je hranice hry. Když ji překročíš, obrazovka tě upozorní a dokud se nevrátíš, nezískáváš body za zóny ani maják. Majáky se objevují jen uvnitř.',
 };
 
 export class MechUI {
@@ -58,6 +58,7 @@ export class MechUI {
       <div id="libWrap" hidden><h3>📚 Knihovna</h3><div id="libBox"></div></div>
       <div id="marketWrap" hidden><h3>🏪 Tržiště</h3><div id="marketBox"></div></div>
       <div id="forgeWrap" hidden><h3>⚒ Kovárna</h3><div id="forgeBox"></div></div>
+      <h3 id="recipeHead">📜 Tvoje recepty</h3><div id="recipeBox"></div>
       <h3>📖 Všechny základní předměty a díly</h3><div id="allBox"></div>
       <h3>🛠 Přidat předmět (test / organizátor)</h3><div class="row"><select id="giveSel"></select><button id="giveGo">Přidat</button></div>
       <button data-close>Zavřít</button></dialog>`);
@@ -93,6 +94,9 @@ export class MechUI {
   }
 
   update(state, view) {
+    // Last minutes (×2): every points value is shown already multiplied, in yellow
+    const XM = view?.lab?.finalMult ?? 1;
+    const PB = (n) => (XM > 1 ? `<span class="x2">${Math.round(n * XM)} b</span>` : `${n} b`);
     this.lastArgs = [state, view]; this.refresh = () => this.update(...this.lastArgs);
     const M = view.lab?.mech;
     if (!M) return;
@@ -118,6 +122,14 @@ export class MechUI {
       const ah = ['base', 'part'].map((k) => I.all.filter((it) => (it.kind ?? 'base') === k).map((it) => `<li><span class="ic">${esc(it.icon ?? '◆')}</span><b>${esc(it.name)}</b>${it.count ? ` <span class="have">máš ${it.count}×</span>` : ''}<br><small>${esc(it.text ?? '')}${k === 'part' ? ' Díl dostaneš za zlomenou kletbu.' : ''}</small></li>`).join('')).join('');
       const allHtml = `<ul class="allItems">${ah}</ul><p class="small">Základní předměty padají z majáku a z prozkoumaných indicií (s 50% šancí). Vykované předměty a jejich recepty uvidíš v Kovárně.</p>`;
       if ($('allBox').dataset.html !== allHtml) { $('allBox').innerHTML = allHtml; $('allBox').dataset.html = allHtml; }
+      // Recipes you know (from the start or learnt from clues): what you need for each
+      const RK = (I.forge?.recipes ?? []).filter((r) => r.known), RN = (I.forge?.recipes ?? []).length;
+      $('recipeHead').textContent = `📜 Tvoje recepty (${RK.length} z ${RN})`;
+      const haveI = (id) => I.items.filter((x) => x.id === id).length;
+      const recHtml = (RK.length ? `<div class="cards">${RK.map((r) => { const used = {}; return `<div class="card"><div class="ci">${esc(r.makes?.icon ?? '◆')}</div><b>${esc(r.makes?.name ?? '')}</b><small>${esc(r.makes?.text ?? '')}</small>
+          <div class="needs">${r.needs.map((x) => { used[x.id] = (used[x.id] ?? 0) + 1; const ok = haveI(x.id) >= used[x.id]; return `<span class="need ${ok ? 'ok' : 'miss'}">${esc(x.icon ?? '')} ${esc(x.name)} ${ok ? '✓' : '✗'}</span>`; }).join('')}</div></div>`; }).join('')}</div>` : '<p class="small">Zatím neznáš žádný recept.</p>')
+        + (RK.length < RN ? `<p class="small">Další recepty se naučíš za prozkoumané indicie (zbývá ${RN - RK.length}). Kovat je můžeš v ⚒ Kovárně.</p>` : '<p class="small">Znáš všechny recepty. Kovat je můžeš v ⚒ Kovárně.</p>');
+      if ($('recipeBox').dataset.html !== recHtml) { $('recipeBox').innerHTML = recHtml; $('recipeBox').dataset.html = recHtml; }
       // Zone types: Knihovna (learn a recipe), Tržiště (swap base items)
       const Z = M.zoneTypes, inLib = !!Z?.library.inside, mk = Z?.market;
       const bk = Z?.bakery;
@@ -159,16 +171,16 @@ export class MechUI {
       // Pekárna: bake flour into bread
       $('bakeWrap').hidden = !bk;
       const flour = I.items.filter((it) => it.id === 'flour').length;
-      const bh = !bk ? '' : `<div class="flow"><div class="card"><div class="ci">🌾</div><b>Mouka</b><small>máš ${flour}</small></div><div class="arrow">→ ${bk.bakeSec} s →</div><div class="card"><div class="ci">🍞</div><b>Chléb</b><small>na Tržišti za <b>${Z.breadPrice} b</b></small></div></div>`
-        + (bk.progress != null ? `<div class="crafting">🍞 Peču chléb… ${bar(bk.progress)}</div>${bk.inside ? '' : '<p class="small">Vrať se do Pekárny, ať chléb dopeče.</p>'}`
-          : `<button id="bakeGo" class="big" ${flour && bk.inside ? '' : 'disabled'}>Upéct chléb${flour ? '' : ' (nemáš mouku – kup ji na Tržišti)'}</button>`);
+      const bh = !bk ? '' : `<div class="flow"><div class="card"><div class="ci">🌾</div><b>Mouka</b><small>máš ${flour}</small></div><div class="arrow">→ ${bk.bakeSec} s →</div><div class="card"><div class="ci">🍞</div><b>Chléb</b><small>na Tržišti za <b>${PB(Z.breadPrice)}</b></small></div></div>`
+        + (bk.progress != null ? `<div class="crafting">🍞 Peču chléb ${(bk.done ?? 0) + 1} / ${(bk.done ?? 0) + flour} · ${Math.ceil((1 - bk.progress) * bk.bakeSec)} s ${bar(bk.progress)}</div>${bk.inside ? '' : '<p class="small">Vrať se do Pekárny, ať chléb dopeče.</p>'}`
+          : `<button id="bakeGo" class="big" ${flour && bk.inside ? '' : 'disabled'}>${flour > 1 ? `Upéct všechnu mouku (${flour}×)` : 'Upéct chléb'}${flour ? '' : ' (nemáš mouku – kup ji na Tržišti)'}</button>`);
       if ($('bakeBox').dataset.html !== bh) { $('bakeBox').innerHTML = bh; $('bakeBox').dataset.html = bh; }
       $('libWrap').hidden = !inLib;
       const unknown = (F?.recipes ?? []).filter((r) => !r.known);
-      const lh = !inLib ? '' : `<p class="small">${Z.library.canLearn ? 'Vyber si jeden recept. Další až po odchodu a ' + (this.game.lab.zoneTypes?.libraryCooldownMin ?? 5) + ' min čekání.'
-          : Z.library.learned ? 'Při téhle návštěvě už ses jeden recept naučil.' : `Další recept se můžeš naučit za ${Math.ceil(Z.library.readyInMs / 1000)} s.`}</p>`
-        + (unknown.length ? `<div class="cards">${unknown.map((r) => `<div class="card"><div class="ci">${esc(r.makes?.icon ?? '')}</div><b>${esc(r.makes?.name ?? '?')}</b><small>${esc(r.makes?.text ?? '')}</small>${needsHtml(r)}
-            <button data-learn="${r.i}" ${Z.library.canLearn ? '' : 'disabled'}>📚 Naučit se</button></div>`).join('')}</div>` : '<p>Znáš už všechny recepty.</p>');
+      const types = Object.values(Z?.byZone ?? {});
+      const lh = !inLib ? '' : `<p class="small">Našel jsi tu mapu města: všechny zvláštní zóny teď vidíš na mapě, i přes mlhu a les.</p>
+        <div class="tiles">${types.filter((T) => T.id !== 'library').map((T) => `<div class="tile on"><span class="ic">${esc(T.icon)}</span><span>${esc(T.name)}</span></div>`).join('')}</div>
+        <p class="small">Recepty se teď učíš za prozkoumané indicie.</p>`;
       if ($('libBox').dataset.html !== lh) { $('libBox').innerHTML = lh; $('libBox').dataset.html = lh; }
       $('marketWrap').hidden = !mk;
       const baseOwned = I.items.filter((it) => (it.kind ?? 'base') === 'base');
@@ -181,7 +193,7 @@ export class MechUI {
       const tradeOk = this.tradeSel.length === this.marketGive;
       const mh = !mk ? '' : `<div class="cards">
           <div class="card"><div class="ci">🌾</div><b>Mouka</b><small>${mk.drought ? 'teď ne – sucho' : 'za 1 předmět nebo díl z batohu'}</small></div>
-          <div class="card"><div class="ci">🍞</div><b>Chléb</b><small>vykoupí za <b>${mk.breadPrice} b</b>${mk.drought ? ' (sucho ×2)' : ''}${mk.dist ? ` · Pekárna ${mk.dist} m` : ''}</small></div></div>
+          <div class="card"><div class="ci">🍞</div><b>Chléb</b><small>vykoupí za <b>${PB(mk.breadPrice)}</b>${mk.drought ? ' (sucho ×2)' : ''}${mk.dist ? ` · Pekárna ${mk.dist} m` : ''}</small></div></div>
         <p class="small">Mouku i chléb řešíš u předmětu v batohu (klepni nebo přetáhni na 🌾 / 💰).</p>`
         + (mk.drought ? '<p class="small">🌵 Sucho: výměna teď nejde.</p>' : `<h4>🔁 Výměna ${this.marketGive} → 1</h4><p class="small">Dáš (klepni na ${this.marketGive}):</p>
         <div class="tiles">${baseOwned.length ? baseOwned.map((it) => tile(it, `data-give="${it.i}"`, this.tradeSel.includes(it.i))).join('') : '<p class="small">Nemáš žádný základní předmět.</p>'}</div>
@@ -193,8 +205,8 @@ export class MechUI {
       // drag it to another slot or onto an action (Vyhodit, Mouka, Prodat, Kaple).
       const acts = (it) => [
         mk && !mk.drought && ['base', 'part'].includes(it.kind ?? 'base') ? ['flour', '🌾 Vyměnit za mouku'] : null,
-        mk && it.id === 'bread' ? ['sell', `💰 Prodat (+${mk.breadPrice} b)`] : null,
-        mk && it.sell > 0 ? ['sell', `💰 Prodat trofej (+${it.sell} b)`] : null,
+        mk && it.id === 'bread' ? ['sell', `💰 Prodat (+${PB(mk.breadPrice)})`] : null,
+        mk && it.sell > 0 ? ['sell', `💰 Prodat trofej (+${PB(it.sell)})`] : null,
         ch?.inside && !ch.bank ? ['bank', '🕯 Schovat v Kapli'] : null,
         ['drop', '🗑 Vyhodit'],
       ].filter(Boolean);
@@ -207,7 +219,7 @@ export class MechUI {
           return it ? `<div class="slot has ${it.works ? '' : 'dead'} ${k === this.sel ? 'sel' : ''}" data-slot="${k}"><span class="ic">${esc(it.icon ?? '◆')}</span><b>${esc(it.name)}</b>${it.battery ? `<small class="bat">${it.works ? `🔋 ${it.chargeMin} min` : '🪫'}</small>` : ''}</div>`
             : `<div class="slot" data-slot="${k}"></div>`; }).join('')}</div>`
         + (S ? `<div class="itemAct"><p><b>${esc(S.icon ?? '')} ${esc(S.name)}</b> – ${esc(S.text ?? '')}</p><div class="row">${acts(S).map(([a, l]) => `<button data-act="${a}" data-i="${S.i}">${l}</button>`).join('')}</div></div>`
-          : n ? '<p class="small">Klepni na předmět a uvidíš, co s ním můžeš udělat. Přetažením prstem ho přesuneš do jiného slotu nebo na akci dole.</p>'
+          : n ? '<p class="small">Klepni na předmět a uvidíš, co s ním můžeš udělat. Přetažením prstem ho přesuneš do jiného slotu, nebo na akci, která se při tažení objeví pod batohem.</p>'
           : '<p>Zatím nemáš žádný předmět. Získáš je za chycený maják, za prozkoumanou indicii (s 50% šancí) a za zlomenou kletbu.</p>')
         + (n ? `<div class="dropRow">${[['drop', '🗑 Vyhodit'], ...(mk && !mk.drought ? [['flour', '🌾 Mouka']] : []), ...(mk ? [['sell', '💰 Prodat']] : []), ...(ch?.inside && !ch.bank ? [['bank', '🕯 Kaple']] : [])].map(([a, l]) => `<div class="dropT" data-target="${a}">${l}</div>`).join('')}</div>` : '')
         + (I.zoneRate !== 1 ? `<p class="rate">Za první návštěvu nové zóny teď dostaneš body <b>×${esc(+I.zoneRate.toFixed(2))}</b>.</p>` : '');
@@ -220,10 +232,10 @@ export class MechUI {
       $('forgeWrap').hidden = !showForge;
       const fh = !showForge ? ''
         : `<p class="small">${F.inside ? `Kování trvá ${F.craftSec} s, musíš zůstat uvnitř.` : 'Vrať se do kovárny, ať můžeš kování dokončit.'}</p>
-          ${F.crafting ? `<div class="crafting">⚒ Kuješ ${esc(F.crafting.makes?.icon ?? '')} ${esc(F.crafting.makes?.name ?? '')}… ${bar(F.crafting.progress)}</div>` : ''}
+          ${F.crafting ? `<div class="crafting">⚒ Kuješ ${esc(F.crafting.makes?.icon ?? '')} ${esc(F.crafting.makes?.name ?? '')} · ${Math.ceil((1 - F.crafting.progress) * (F.craftSec ?? 20))} s ${bar(F.crafting.progress)}</div>` : ''}
           <div class="cards">${F.recipes.filter((r) => r.known).sort((a, b) => b.ready - a.ready).map((r) => `<div class="card ${r.ready ? 'ready' : ''}"><div class="ci">${esc(r.makes?.icon ?? '')}</div><b>${esc(r.makes?.name ?? '?')}</b><small>${esc(r.makes?.text ?? '')}</small>${needsHtml(r)}
             <button data-recipe="${r.i}" ${r.ready && F.inside && !F.crafting ? '' : 'disabled'}>⚒ Kovat</button></div>`).join('')}</div>
-          ${F.recipes.some((r) => !r.known) ? '<p class="small">Další recepty se naučíš v 📚 Knihovně.</p>' : ''}`;
+          ${F.recipes.some((r) => !r.known) ? '<p class="small">Další recepty se naučíš za prozkoumané indicie.</p>' : ''}`;
       if ($('forgeBox').dataset.html !== fh) { $('forgeBox').innerHTML = fh; $('forgeBox').dataset.html = fh; }
     }
     this.placeZonePanel();

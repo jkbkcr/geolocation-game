@@ -58,15 +58,6 @@
     "zones": []
   },
   "journal": {},
-  "paint": {
-    "cell": 8,
-    "brush": 15,
-    "perCell": 0.5,
-    "bonus": 10,
-    "full": 90,
-    "maxAccuracy": 25,
-    "per10": 0
-  },
   "items": [
     {
       "id": "sword",
@@ -217,17 +208,6 @@
       ]
     },
     {
-      "id": "brush",
-      "name": "Štětec",
-      "icon": "🖌️",
-      "kind": "base",
-      "text": "Bez něj nevybarvuješ. Vybarvuješ v okruhu 25 m.",
-      "paintBrush": 25,
-      "codes": [
-        "1gby75g"
-      ]
-    },
-    {
       "id": "radio",
       "name": "Havran",
       "icon": "🐦‍⬛",
@@ -235,15 +215,6 @@
       "text": "Kletbu a Les ohlásí 2 min předem. Krystal vydrží 20 min.",
       "forecast": 2,
       "battery": 20
-    },
-    {
-      "id": "roller",
-      "name": "Kouzelný štětec",
-      "icon": "🪄",
-      "kind": "crafted",
-      "text": "Nově vybarvené čtverečky dávají ×2 body.",
-      "paintRate": 2,
-      "paintBrush": 25
     },
     {
       "id": "suit",
@@ -551,13 +522,6 @@
         ]
       },
       {
-        "makes": "roller",
-        "needs": [
-          "brush",
-          "rope"
-        ]
-      },
-      {
         "makes": "suit",
         "needs": [
           "mask",
@@ -566,7 +530,7 @@
       }
     ]
   },
-  "defaultsVersion": 58,
+  "defaultsVersion": 60,
   "backpack": 5,
   "zoneTypes": {
     "_note": "6 zone types (incl. the Kovárna) placed by the seed at the start, spread over the map (each next one far from the others). No rotation.",
@@ -585,7 +549,7 @@
         "id": "library",
         "name": "Knihovna",
         "icon": "📚",
-        "text": "Jednou za návštěvu se nauč nový recept. Po odchodu musíš 5 min počkat na další.",
+        "text": "Najdeš tu mapu města: od té chvíle vidíš všechny zvláštní zóny i přes mlhu a les.",
         "color": "#5aa0ff"
       },
       {
@@ -745,5 +709,6 @@
     "flow": 0.3,
     "smooth": 2
   },
-  "_les": "LES variant (fantasy). Forest replaces contamination; outage is called Kletba in the UI."
+  "_les": "LES variant (fantasy). Forest replaces contamination; outage is called Kletba in the UI.",
+  "clueRecipeChance": 100
 }
