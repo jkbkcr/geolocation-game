@@ -385,11 +385,6 @@ export class MapView {
         ctx.fillStyle = edge ? '#1d5226' : (((gx * 73856093) ^ (gy * 19349663)) >>> 0) % 7 < 3 ? '#0f3017' : '#123a1c';
         ctx.fillRect(sx, sy, w, w);
       }
-      if (!F.inside && !preview) { // 🌲 only during the game, not on the outline before the start
-        const [mx, my] = this.toScreen(k);
-        ctx.globalAlpha = 0.9; ctx.font = 'bold 22px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText('🌲', mx, my);
-      }
     }
     ctx.restore();
   }
