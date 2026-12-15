@@ -7,7 +7,6 @@
 // The zone of each outage comes from the game seed, so all phones with the
 // same seed get the same faults at the same time.
 import { occurrence, gameRng, addPoints, occurrenceStartGameMs, darkZonesIn, atGameMs, gameSeed } from '../lab.js';
-import { contaminatedNow } from './contamination.js';
 import { insideType, safeZones, zoneOfType } from './zonetypes.js';
 import { effect } from './inventory.js';
 import { pickZones, zoneName } from './pick.js';
@@ -30,12 +29,6 @@ export function outageZone(state, game, k) {
     const g0 = occurrenceStartGameMs({ at: c.at ?? 3, every: c.every }, state, game, k);
     const g1 = g0 + (c.deadline ?? 5) * 60000;
     const avoid = new Set([...darkZonesIn(state, game, g0, g1), ...safeZones(state, game)]); // + Kaple
-    if (E.contamination) {
-      for (let g = g0; g <= g1; g += 60000) {
-        const [s, now] = atGameMs(state, g);
-        for (const z of contaminatedNow(s, game, now)?.zones ?? []) avoid.add(z);
-      }
-    }
     m.set(key, pickZones(game, c.zones, 1, gameRng(state, game, `outage:${k}`), [...avoid])[0]);
   }
   return m.get(key);
@@ -69,7 +62,9 @@ export function tickOutage(state, game, t, dt) {
   let s = state;
   if (o.active && !result[o.k]) {
     // In the zone itself, or from the Rozvodna (zone types)
-    if (s.zones[o.zone]?.inside || (insideType(s, game, 'power') && !s.lab.powerUsed)) fixMs[o.k] = (fixMs[o.k] ?? 0) + dt; // Rozvodna: once per game
+    // Rozvodna: only after the player pressed "Opravit na dálku" (lab:remoteFix), once per game
+    const remote = s.lab.remoteFix === o.k && insideType(s, game, 'power') && !s.lab.powerUsed;
+    if (s.zones[o.zone]?.inside || remote) fixMs[o.k] = (fixMs[o.k] ?? 0) + dt;
     if ((fixMs[o.k] ?? 0) >= fixMsNeeded(c, s, game)) {
       result[o.k] = 'fixed'; fixedAt[o.k] = t;
       // logged even with 0 points, so it shows in the Přehled history
@@ -97,6 +92,13 @@ export function tickOutage(state, game, t, dt) {
   return { ...s, lab: { ...s.lab, outage: { checked, fixMs, result, fixedAt } } };
 }
 
+// Rozvodna: the player chooses to spend the one remote repair on this outage.
+export function reduceRemoteFix(state, game) {
+  const o = outageNow(state, game, state.lab?.lastTick ?? 0);
+  if (!o?.active || state.lab.powerUsed || !insideType(state, game, 'power') || state.lab.outage?.result?.[o.k]) return state;
+  return { ...state, lab: { ...state.lab, remoteFix: o.k } };
+}
+
 export function outageView(state, game, now) {
   const c = cfg(game);
   const o = outageNow(state, game, now);
@@ -117,5 +119,7 @@ export function outageView(state, game, now) {
     fixed: Object.values(out.result).filter((r) => r === 'fixed').length,
     failed: Object.values(out.result).filter((r) => r === 'failed').length,
     penalty: c.penalty ?? 10,
+    canRemote: o.active && !out.result[o.k] && !state.lab?.powerUsed && insideType(state, game, 'power') && state.lab?.remoteFix !== o.k,
+    remote: o.active && state.lab?.remoteFix === o.k,
   };
 }

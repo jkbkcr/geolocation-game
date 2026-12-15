@@ -28,6 +28,7 @@
 //   in the Knihovna (zonetypes.js). Without zone types every recipe is known.
 import { signedDistance, toLocal } from '../geo.js';
 import { hashCode, addPoints, gameRng } from '../lab.js';
+import { bagLimit } from './events.js';
 
 const on = (state) => !!state.lab?.enabled?.inventory;
 const catalog = (game) => game.lab?.items ?? [];
@@ -38,13 +39,14 @@ export const itemForCode = (game, code) => {
   return catalog(game).find((it) => (it.codes ?? []).includes(h)) ?? null;
 };
 
-export const backpack = (game) => game.lab?.backpack ?? Infinity;
+// Rozbitý batoh (event) makes it smaller for a while.
+export const backpack = (game, state, t) => Math.min(game.lab?.backpack ?? Infinity, (state && bagLimit(state, game, t ?? state.lab?.lastTick)) ?? Infinity);
 
 export function giveItem(state, game, id, t, why) {
   const it = itemDef(game, id);
   if (!it) return state;
   const label = `${it.icon ?? ''} ${it.name}`.trim();
-  if ((state.lab.items ?? []).length >= backpack(game)) return addPoints(state, 'item', 0, `🎒 Batoh je plný – ${label}${why ? ` (${why})` : ''} propadl`, t);
+  if ((state.lab.items ?? []).length >= backpack(game, state, t)) return addPoints(state, 'item', 0, `🎒 Batoh je plný – ${label}${why ? ` (${why})` : ''} propadl`, t);
   const got = { ...(state.lab.got ?? {}), [id]: (state.lab.got?.[id] ?? 0) + 1 }; // ever received (crafting uses items up)
   const rec = it.battery ? { id, t, charge: it.battery * 60000 } : { id, t };
   const s = { ...state, lab: { ...state.lab, items: [...(state.lab.items ?? []), rec], got } };
@@ -69,7 +71,8 @@ export function giveRandom(state, game, kind, key, t, why) {
 // Fixed outage: the player picks one of the parts (state.lab.partsToPick),
 // only while still in the zone where it was fixed (state.lab.partZone).
 export function reducePickPart(state, game, { id, t }) {
-  if (!on(state) || !(state.lab.partsToPick > 0) || itemDef(game, id)?.kind !== 'part') return state;
+  const pick = itemDef(game, id)?.kind === 'part' || id === 'battery'; // a part, or a Baterie instead
+  if (!on(state) || !(state.lab.partsToPick > 0) || !pick) return state;
   if (state.lab.partZone && !state.zones?.[state.lab.partZone]?.inside) return state;
   const s = { ...state, lab: { ...state.lab, partsToPick: state.lab.partsToPick - 1 } };
   return giveItem(s, game, id, t, 'za opravu');
@@ -175,7 +178,7 @@ export function inventoryView(state, game, now) {
   const items = owned(state, game).map((it) => ({ ...it, works: works(it), chargeMin: it.battery ? Math.ceil((it.charge ?? 0) / 60000) : null }));
   return {
     items,
-    max: Number.isFinite(backpack(game)) ? backpack(game) : null,
+    max: Number.isFinite(backpack(game, state, now)) ? backpack(game, state, now) : null,
     batteries: c.battery ?? 0,
     all: catalog(game).map((it) => ({ ...it, count: c[it.id] ?? 0 })),
     zoneRate: zoneRate(state, game),

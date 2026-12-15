@@ -43,16 +43,6 @@ test('lab: zone time scores, zone goes dark and locks its clue, beacon pays on m
   assert.equal(v.focus.locked, true);
 });
 
-test('lab: codes add points once', () => {
-  let s = all(initialState(game), 0);
-  s = reduce(s, { type: 'lab:start', t: 0 }, game);
-  s = reduce(s, { type: 'lab:code', code: 'světlo', t: 3 }, game);
-  s = reduce(s, { type: 'lab:code', code: 'SVETLO', t: 4 }, game);
-  s = reduce(s, { type: 'lab:code', code: 'nope', t: 5 }, game);
-  const v = view(s, game, 10);
-  assert.equal(v.lab.score, 15);
-});
-
 test('lab is inert without lab config', () => {
   const g2 = loadGame(JSON.parse(readFileSync(new URL('./fixture-game.json', import.meta.url))));
   const v = view(initialState(g2), g2, 0);

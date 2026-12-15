@@ -3,11 +3,11 @@
 // (game.lab is then set). Each mechanic has an on/off switch in state.lab.enabled.
 // All timing is relative to state.lab.startedAt ("Start test game").
 import { toLocal, signedDistance } from './geo.js';
-import { MECH_ACTIONS, initialMech, reduceMech, tickMech, mechScore, mechView, mechAlerts, isContaminated, attachMech, attachMechAfter, itemForCode, reduceItemCode, giveRandom, effect, insideBoundary } from './mech/index.js';
+import { MECH_ACTIONS, initialMech, reduceMech, tickMech, mechScore, mechView, mechAlerts, isContaminated, attachMech, attachMechAfter, giveRandom, giveItem, effect, insideBoundary } from './mech/index.js';
 
 // 'dark' (zones going dark) is switched off for now (Jakub, 2026-12-13): the code stays,
 // lab.json has no dark config and the switch isn't offered.
-export const MECHANICS = ['fog', 'score', 'beacon', 'boundary', 'outage', 'contamination', 'zonetypes', 'journal', 'paint', 'inventory', 'codes', 'messages'];
+export const MECHANICS = ['fog', 'score', 'beacon', 'boundary', 'outage', 'contamination', 'zonetypes', 'journal', 'paint', 'inventory', 'quests', 'events', 'messages'];
 export const TICK_MAX_MS = 30000; // longer gaps (phone asleep) don't earn zone time
 
 // --- Game clock --------------------------------------------------------
@@ -227,7 +227,7 @@ export function beaconSpot(state, game, k, i = 0) {
 }
 
 // Inside the game boundary (hranice) when there is one, else within R m of the square.
-function areaSpot(game, R, rnd) {
+export function areaSpot(game, R, rnd) {
   const hasB = !!game.lab.boundary?.shape;
   const ok = (p) => (hasB ? insideBoundary(game, p) : Math.hypot(p.x, p.y) <= R);
   const segs = (game.lab.roadSegs ?? []).filter((g) => ok({ x: g.mx, y: g.my }));
@@ -316,14 +316,9 @@ export function reduceLab(state, action, game) {
         ? { ...state, lab: { ...lab, startedAt: lab.startedAt + (t - lab.pausedAt), pausedAt: null, lastTick: t } } : state;
     case 'lab:end':
       return labStatus(state) === 'running' || labStatus(state) === 'paused' ? { ...state, lab: { ...lab, endedAt: lab.pausedAt ?? t, pausedAt: null } } : state;
-    case 'lab:code': {
-      const h = hashCode(action.code);
-      const it = on(state, 'inventory') && itemForCode(game, action.code); // item codes (core/mech/inventory.js)
-      if (it) return reduceItemCode(state, game, it, t);
-      const c = game.lab?.codes?.find((x) => x.hash === h);
-      if (!c || !on(state, 'codes') || lab.codesUsed.includes(h)) return state;
-      const s2 = { ...state, lab: { ...lab, codesUsed: [...lab.codesUsed, h] } };
-      return addPoints(s2, 'code', c.points ?? 0, `Kód: ${c.label ?? ''}`, t);
+    case 'lab:give': { // debug / organiser: add an item from the Inventář
+      if (!on(state, 'inventory')) return state;
+      return giveItem(state, game, action.id, t, 'přidáno ručně');
     }
     case 'tick': return tick(state, game, t);
     default: return MECH_ACTIONS.includes(action.type) ? reduceMech(state, action, game) : state;
@@ -358,12 +353,19 @@ function tickTo(state, game, t) {
       const p = state.position;
       const n = b.centers.length;
       const hit = Array.from({ length: n }, (_, i) => beaconSpot(state, game, beaconPeriod, i))
-        .some((c) => Math.hypot(p.x - c.x, p.y - c.y) <= b.radius + 5 + (effect(state, game, 'beaconReach') ?? 0)); // Boty
+        .some((c) => Math.hypot(p.x - c.x, p.y - c.y) <= b.radius + 5);
       if (hit && t - p.t < 20000 && !isOutside(state)) { beaconHits += 1; caught = true; }
     }
     beaconPeriod = b.period;
   }
-  let out = { ...state, lab: { ...lab, lastTick: t, zoneMs, beaconPeriod, beaconHits } };
+  // Závěr: when the end is near, remember from which game time points count more.
+  let finalGameMs = lab.finalGameMs;
+  if (finalGameMs == null && game.lab.final?.minutes > 0 && game.lab.end?.at != null) {
+    const o = occurrence({ at: game.lab.end.at }, state, game, t);
+    const g = gameMs(state, t);
+    if (o && o.k < 0 && g != null) finalGameMs = g + o.nextInMs - game.lab.final.minutes * 60000;
+  }
+  let out = { ...state, lab: { ...lab, lastTick: t, zoneMs, beaconPeriod, beaconHits, finalGameMs, finalMultiplier: game.lab.final?.mult ?? 2 } };
   if (caught) out = addPoints(out, 'beacon', game.lab.beacon.points ?? 20, 'Chycený maják', t);
   // Item from the beacon: beacon.itemChance % (default 50). Its own random
   // number per beacon, so it never shifts beacon places, zones or items.
@@ -399,22 +401,30 @@ const isOutside = (state) => on(state, 'boundary') && !!state.lab?.outside;
 // One-off points go into state.lab.log; continuous ones (time in zones) are
 // computed. Every source shows up in the points overview by its `src`.
 export const SRC_LABELS = {
-  zone: 'Čas v zónách', clue: 'Prozkoumané indicie', beacon: 'Maják',
-  code: 'Kódy', place: 'Odemčená místa', market: 'Tržiště', outage: 'Poruchy', contamination: 'Zamoření', paint: 'Vybarvené zóny', item: 'Předměty',
+  zone: 'Navštívené zóny', clue: 'Prozkoumané indicie', beacon: 'Maják', quest: 'Výpravy', event: 'Událost',
+  market: 'Tržiště', outage: 'Poruchy', contamination: 'Zamoření', paint: 'Vybarvené zóny', item: 'Předměty',
 };
 export function addPoints(state, src, pts, label, t) {
   const lab = state.lab ?? initialLab();
-  return { ...state, lab: { ...lab, log: [...(lab.log ?? []), { t, src, pts, label }] } };
+  const m = pts > 0 ? finalMult(state, t) : 1; // last minutes: gains count more
+  const e = m > 1 ? { t, src, pts: Math.round(pts * m), label: `${label} (×${m} závěr)` } : { t, src, pts, label };
+  return { ...state, lab: { ...lab, log: [...(lab.log ?? []), e] } };
+}
+// Závěr (lab.json "final": { minutes: 10, mult: 2 }): multiplier at time t.
+export function finalMult(state, t) {
+  const f = state.lab?.finalGameMs, g = t != null ? gameMs(state, t) : null;
+  return f != null && g != null && g >= f ? state.lab.finalMultiplier ?? 2 : 1;
 }
 // Computed sources: (state, game, ctx) => [{ src, pts, label?, t? }]. Other
 // mechanics can push their own (e.g. minus points for time in contamination).
 export const SCORE_SOURCES = [
-  (state, game, { enabled, P }) => !enabled.score ? [] : Object.entries(state.lab.zoneMs ?? {}).map(([id, ms]) => ({
+  (state, game, { enabled, P }) => !enabled.score || !(P.perZoneMinute > 0) ? [] : Object.entries(state.lab.zoneMs ?? {}).map(([id, ms]) => ({
     src: 'zone', pts: Math.floor(ms / 60000 * (P.perZoneMinute ?? 1)), zone: id, min: ms / 60000,
     label: game.zones.find((z) => z.id === id)?.name ?? id,
   })),
   (state, game, { P, now }) => game.points.filter((p) => !p.unlock && state.investigations?.[p.id] && now >= state.investigations[p.id].revealAt)
-    .map((p) => ({ src: 'clue', pts: P.perClue ?? 10, label: p.title, t: state.investigations[p.id].revealAt })),
+    .map((p) => { const t = state.investigations[p.id].revealAt, m = finalMult(state, t);
+      return { src: 'clue', pts: Math.round((P.perClue ?? 10) * m), label: m > 1 ? `${p.title} (×${m} závěr)` : p.title, t }; }),
   mechScore, // contamination minus points, explored places (core/mech/)
 ];
 
@@ -477,7 +487,8 @@ export function labView(state, game, now) {
   // Inside a zone: its name, points earned there, whether it pays now.
   const here = game.zones.filter((z) => state.zones?.[z.id]?.inside).map((z) => ({
     id: z.id, name: z.name, color: z.color,
-    pts: enabled.score ? Math.floor((lab.zoneMs[z.id] ?? 0) / 60000 * (P.perZoneMinute ?? 1)) : null,
+    pts: enabled.score && P.perZoneMinute > 0 ? Math.floor((lab.zoneMs[z.id] ?? 0) / 60000 * P.perZoneMinute) : null,
+    visited: enabled.score && P.perZoneVisit > 0 ? lab.visited?.[z.id] != null : null, // first-visit points taken
     earning: status === 'running' && enabled.score && zoneEarns(state, game, z.id, now),
     dark: dark.includes(z.id),
   }));

@@ -1,7 +1,8 @@
 {
   "_note": "TEST VERSION ONLY. All texts, codes and timings are placeholders. Schedules: {at, every?, duration?}. at: number or \"+45\" = minutes of game time (shifts with start/pause); \"21:30\" = fixed phone clock time (before 12:00 = after midnight). every = repeat every N minutes, duration = how long each lasts. Codes are hashed (each can unlock a new place: codes[].place): node tools/lab-code.mjs WORD.",
   "points": {
-    "perZoneMinute": 4,
+    "perZoneVisit": 15,
+    "visitSec": 10,
     "perClue": 10
   },
   "beacon": {
@@ -13,56 +14,6 @@
     "areaRadius": 600,
     "itemChance": 100
   },
-  "codes": [
-    {
-      "hash": "z6865b",
-      "label": "Světelný signál",
-      "points": 0,
-      "message": "Rozhodčí potvrdil světelný signál.",
-      "place": {
-        "title": "Stará studna (placeholder)",
-        "at": [
-          49.321184,
-          13.702063
-        ],
-        "radius": 10,
-        "points": 15,
-        "text": "Placeholder: U studny jsi našel rezavý klíč s vyrytým číslem 3."
-      }
-    },
-    {
-      "hash": "z9lhlv",
-      "label": "Tichá zóna",
-      "points": 0,
-      "message": "Vydrželi jste v tichu.",
-      "place": {
-        "title": "Lodička u řeky (placeholder)",
-        "at": [
-          49.319984,
-          13.699303
-        ],
-        "radius": 10,
-        "points": 15,
-        "text": "Placeholder: Pod převrácenou lodičkou je vzkaz: hledej světlo na věži."
-      }
-    },
-    {
-      "hash": "zt127s",
-      "label": "Svítící žeton",
-      "points": 0,
-      "message": "Žeton sebrán.",
-      "place": {
-        "title": "Rozbitá lucerna (placeholder)",
-        "at": [
-          49.319197,
-          13.700366
-        ],
-        "radius": 10,
-        "points": 15,
-        "text": "Placeholder: Lucerna ještě hřeje. Někdo tu byl před chvílí."
-      }
-    }
-  ],
   "messages": [
     {
       "at": 0.5,
@@ -108,11 +59,12 @@
   },
   "contamination": {
     "at": 8,
-    "every": 8,
-    "duration": 10,
     "count": 2,
+    "radius": 40,
+    "speed": 20,
+    "cell": 10,
     "perMinute": 60,
-    "zones": []
+    "suitPerMinute": 8
   },
   "journal": {},
   "paint": {
@@ -133,7 +85,7 @@
       "codes": [
         "2jdz8l"
       ],
-      "text": "Body za čas v zónách ×2.",
+      "text": "Body za první návštěvu zóny ×2.",
       "zoneRate": 2
     },
     {
@@ -175,7 +127,7 @@
       "codes": [
         "o7nibo"
       ],
-      "text": "Sama nic neumí. Hodí se do kovárny."
+      "text": "Do kovárny. Dá se vybrat i místo dílu za opravenou poruchu."
     },
     {
       "id": "whetstone",
@@ -222,7 +174,7 @@
       "name": "Plynová maska",
       "icon": "😷",
       "kind": "crafted",
-      "text": "Zamoření ti nebere body a zamořená zóna ti dál dává body.",
+      "text": "V mraku zamoření neztrácíš body.",
       "noContamination": true
     },
     {
@@ -248,7 +200,7 @@
       "name": "Ostrý meč",
       "icon": "⚔️",
       "kind": "crafted",
-      "text": "Body za čas v zónách ×2,5.",
+      "text": "Body za první návštěvu zóny ×2,5.",
       "zoneRate": 2.5
     },
     {
@@ -269,17 +221,6 @@
       "fogRadius": 130,
       "codes": [
         "1pdmaqk"
-      ]
-    },
-    {
-      "id": "boots",
-      "name": "Boty",
-      "icon": "👟",
-      "kind": "base",
-      "text": "Maják tě chytí i 10 m za svým okrajem.",
-      "beaconReach": 10,
-      "codes": [
-        "1a6gj7m"
       ]
     },
     {
@@ -316,7 +257,7 @@
       "name": "Ochranný oblek",
       "icon": "🥼",
       "kind": "crafted",
-      "text": "Zamoření tě neohrozí a zamořená zóna ti dává body ×2.",
+      "text": "V mraku zamoření neztrácíš body, naopak je získáváš (8 b/min).",
       "noContamination": true,
       "contamPays": 2
     },
@@ -626,7 +567,7 @@
       }
     ]
   },
-  "defaultsVersion": 53,
+  "defaultsVersion": 54,
   "backpack": 5,
   "zoneTypes": {
     "_note": "5 zones get a type from the game seed at the start (no rotation). The forge stays its own fixed polygon.",
@@ -644,7 +585,7 @@
         "id": "power",
         "name": "Rozvodna",
         "icon": "⚡",
-        "text": "Jednou za hru odtud opravíš poruchu na dálku. Dokud tu jsi, nabíjejí se předměty s baterií (Svítilna, Rádio) – z prázdné na plnou za 3 min."
+        "text": "Jednou za hru tu můžeš tlačítkem opravit poruchu na dálku (kdy, je na tobě). Dokud tu jsi, nabíjejí se předměty s baterií (z prázdné na plnou za 3 min)."
       },
       {
         "id": "market",
@@ -656,14 +597,14 @@
         "id": "chapel",
         "name": "Kaple",
         "icon": "🕯",
-        "text": "Bezpečné místo: nikdy tu není zamoření ani porucha.",
+        "text": "Bezpečné místo (mraky zamoření tu neškodí, porucha tu nevypukne) a skrýš na 1 předmět: ulož ho tu a později si ho vyzvedni.",
         "safe": true
       },
       {
         "id": "bakery",
         "name": "Pekárna",
         "icon": "🍞",
-        "text": "Z mouky tu upečeš chléb (1 min, musíš zůstat uvnitř)."
+        "text": "Z mouky tu upečeš chléb (1 min, musíš zůstat uvnitř). Cenu chleba vidíš vždy v Inventáři."
       }
     ],
     "breadPrice": 30,
@@ -672,5 +613,72 @@
     "breadPer100m": 8,
     "breadMin": 10
   },
-  "clueItemChance": 50
+  "clueItemChance": 50,
+  "final": {
+    "minutes": 10,
+    "mult": 2
+  },
+  "quests": {
+    "at": [
+      30,
+      40,
+      50
+    ],
+    "windowMin": 4,
+    "radius": 15,
+    "points": [
+      20,
+      30,
+      40
+    ]
+  },
+  "events": {
+    "startMin": [
+      15,
+      40
+    ],
+    "types": [
+      {
+        "id": "mapOutage",
+        "name": "Výpadek mapy",
+        "icon": "📡",
+        "durationMin": 5,
+        "text": "Nevidíš na mapě svou polohu, jen šipku ke Kovárně."
+      },
+      {
+        "id": "gates",
+        "name": "Zavřené brány",
+        "icon": "🚧",
+        "durationMin": 10,
+        "count": 2,
+        "radius": 15,
+        "penalty": 10,
+        "text": "Dvě místa na mapě jsou zavřená. Každý vstup do nich stojí 10 b."
+      },
+      {
+        "id": "drought",
+        "name": "Sucho",
+        "icon": "🌵",
+        "durationMin": 10,
+        "breadMult": 2,
+        "text": "Tržiště neprodává mouku a nevyměňuje. Chléb se ale prodává za dvojnásobek."
+      },
+      {
+        "id": "brokenBag",
+        "name": "Rozbitý batoh",
+        "icon": "🎒",
+        "durationMin": 10,
+        "slots": 3,
+        "text": "Do batohu se vejdou jen 3 předměty. Co je navíc, zůstane, ale nic nového nepřibude."
+      },
+      {
+        "id": "timeHunt",
+        "name": "Hon na čas",
+        "icon": "⏱",
+        "untilMin": 10,
+        "after": 0.5,
+        "text": "Body za první návštěvu zóny jsou plné jen prvních 10 minut, potom poloviční."
+      }
+    ]
+  }
 }

@@ -76,9 +76,14 @@ registerSection({
 registerSection({
   id: 'score', title: 'Body',
   html: ({ L }) => { const P = L.points ?? {}; return `
-    ${field('s_pZone', 'Za minutu v zóně', P.perZoneMinute ?? 1, '', 'number')}
-    ${field('s_pClue', 'Za prozkoumanou indicii', P.perClue ?? 10, 'místa odemčená kódem mají body nastavené u kódu', 'number')}`; },
-  collect: () => ({ lab: { points: clean({ perZoneMinute: num(v('s_pZone')), perClue: num(v('s_pClue')) }) } }),
+    ${field('s_pVisit', 'Za první návštěvu zóny', P.perZoneVisit ?? 15, 'jednorázově; Meč ×2, Ostrý meč ×2,5', 'number')}
+    ${field('s_pVisitSec', 'Návštěva se počítá po (s)', P.visitSec ?? 10, 'jak dlouho musíš být v zóně', 'number')}
+    ${field('s_pZone', 'Za minutu v zóně (stará pravidla)', P.perZoneMinute ?? 0, '0 = vypnuto', 'number')}
+    ${field('s_pClue', 'Za prozkoumanou indicii', P.perClue ?? 10, '', 'number')}
+    ${field('s_fMin', 'Závěr: posledních (min)', L.final?.minutes ?? 10, 'v té době se získané body násobí', 'number')}
+    ${field('s_fMult', 'Závěr: násobek bodů', L.final?.mult ?? 2, '', 'number')}`; },
+  collect: () => ({ lab: { points: clean({ perZoneVisit: num(v('s_pVisit')), visitSec: num(v('s_pVisitSec')), perZoneMinute: num(v('s_pZone')), perClue: num(v('s_pClue')) }),
+    final: clean({ minutes: num(v('s_fMin')), mult: num(v('s_fMult')) }) } }),
 });
 
 // (Zhasínání zón: settings section removed while the mechanic is off, 2026-12-13)
@@ -105,31 +110,6 @@ registerSection({
   collect: () => ({ lab: { beacon: { ...clean({ areaRadius: num(v('s_bArea')), count: num(v('s_bCount')), at: parseAt(v('s_bAt')), every: num(v('s_bEvery')), radius: num(v('s_bRadius')), points: num(v('s_bPoints')), itemChance: num(v('s_bItem')) }), seed: null } } }),
 });
 
-const codeCard = (c = {}) => `<div class="row-card" data-code data-hash="${esc(c.hash)}">
-    <input data-k="label" placeholder="Název (např. Světelný signál)" value="${esc(c.label)}">
-    <input data-k="code" placeholder="${c.hash ? 'Kód je nastavený – napiš nový pro změnu' : 'Kód (např. SVETLO)'}">
-    <input data-k="points" type="number" step="any" placeholder="Body" value="${esc(c.points)}">
-    <input data-k="message" placeholder="Zpráva po zadání" value="${esc(c.message)}">
-    <span class="small">Místo, které kód odemkne (nepovinné):</span>
-    <input data-k="pTitle" placeholder="Název místa" value="${esc(c.place?.title)}">
-    <input data-k="pAt" placeholder="Souřadnice: 49.3205, 13.7004 (z QGIS / mapy)" value="${esc(c.place?.at?.join(', '))}">
-    <input data-k="pRadius" type="number" step="any" placeholder="Poloměr odemčení (m), výchozí 10" value="${esc(c.place?.radius)}">
-    <input data-k="pPoints" type="number" step="any" placeholder="Body za prozkoumání" value="${esc(c.place?.points)}">
-    <input data-k="pText" placeholder="Zápis do deníku po prozkoumání" value="${esc(c.place?.text)}">
-    <button type="button" class="rm">Odebrat kód</button></div>`;
-registerSection({
-  id: 'codes', title: 'Kódy',
-  html: ({ L }) => `<div id="s_codes">${(L.codes ?? []).map(codeCard).join('')}</div><button type="button" data-add="s_codes">+ Přidat kód</button>`,
-  add: { s_codes: codeCard },
-  collect: () => ({ lab: { codes: [...document.querySelectorAll('[data-code]')].map((r) => {
-    const x = rowValues(r);
-    const hash = x.code ? hashCode(x.code) : r.dataset.hash;
-    const at = (x.pAt ?? '').split(/[,;\s]+/).filter(Boolean).map(Number);
-    const place = at.length === 2 && at.every(Number.isFinite)
-      ? clean({ title: x.pTitle, at, radius: num(x.pRadius ?? ''), points: num(x.pPoints ?? ''), text: x.pText }) : undefined;
-    return hash ? clean({ hash, label: x.label, points: num(x.points ?? ''), message: x.message, place }) : null;
-  }).filter(Boolean) } }),
-});
 
 const msgCard = (m = {}) => `<div class="row-card" data-msg>
     <input data-k="at" placeholder="Kdy (5, +5 nebo 21:30)" value="${esc(m.at)}">

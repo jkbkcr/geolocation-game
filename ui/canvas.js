@@ -86,9 +86,12 @@ export class MapView {
 
   update(state, view) {
     this.state = state; this.view = view;
-    if (this.follow && state.position) this.center = { x: state.position.x, y: state.position.y };
+    if (this.follow && state.position && !this.hideMe()) this.center = { x: state.position.x, y: state.position.y };
     this.draw();
   }
+
+  // Event "Výpadek mapy": your own position isn't shown.
+  hideMe() { return !!this.view?.lab?.mech?.event?.hideMe; }
 
   draw() {
     const { ctx, w, h } = this;
@@ -106,11 +109,12 @@ export class MapView {
     if (!this.state) return;
     this.drawHints();
     this.drawBeacon();
+    this.drawQuest();
     if (this.view?.lab?.enabled.fog) { this.drawFog(); if (this.view.lab.mech?.hintsInFog) this.drawHints(); } // Svítilna
-    this.drawTrail();
+    if (!this.hideMe()) this.drawTrail();
     this.drawFound();
     this.drawEndPlace();
-    this.drawPosition();
+    if (this.hideMe()) this.drawForgeArrow(); else this.drawPosition();
     this.drawCompass();
     this.drawScale();
   }
@@ -229,15 +233,21 @@ export class MapView {
       ctx.fillText(sym, x, y); ctx.textBaseline = 'alphabetic';
     };
     ctx.save();
-    for (const id of M.contamination?.zones ?? []) {
-      const z = zone(id); if (!z) continue;
-      this.shapePath(z.shape);
-      ctx.save(); ctx.clip();
-      ctx.strokeStyle = 'rgba(200,210,40,.45)'; ctx.lineWidth = 3; ctx.beginPath();
-      for (let d = -this.w - this.h; d < this.w + this.h; d += 14) { ctx.moveTo(d, 0); ctx.lineTo(d + this.h, this.h); }
-      ctx.stroke(); ctx.restore();
-      this.shapePath(z.shape); ctx.globalAlpha = 1; ctx.strokeStyle = '#d0d830'; ctx.lineWidth = 3; ctx.stroke();
-      mark(z, '☢', '#e0e840');
+    // Contamination clouds: grid cells within the radius (yellow-green ☢)
+    const cell = M.contamination?.cell ?? 10;
+    for (const k of M.contamination?.clouds ?? []) {
+      ctx.fillStyle = '#c8d228';
+      const r = k.r, x0 = Math.floor((k.x - r) / cell), x1 = Math.ceil((k.x + r) / cell), y0 = Math.floor((k.y - r) / cell), y1 = Math.ceil((k.y + r) / cell);
+      for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) {
+        const cx = (i + 0.5) * cell, cy = (j + 0.5) * cell, d = Math.hypot(cx - k.x, cy - k.y);
+        if (d > r) continue;
+        const [sx, sy] = this.toScreen({ x: i * cell, y: (j + 1) * cell });
+        ctx.globalAlpha = 0.22 + 0.25 * (1 - d / r);
+        ctx.fillRect(sx, sy, cell * this.scale + 0.5, cell * this.scale + 0.5);
+      }
+      const [mx, my] = this.toScreen(k);
+      ctx.globalAlpha = 0.9; ctx.fillStyle = '#e0e840'; ctx.font = 'bold 22px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('☢', mx, my); ctx.textBaseline = 'alphabetic';
     }
     const O = M.outage;
     if (O?.active) {
@@ -339,6 +349,44 @@ export class MapView {
     ctx.restore();
   }
 
+  // Lab: quest place (🧭 pulsing) and closed gates (🚧, event).
+  drawQuest() {
+    const M = this.view?.lab?.mech;
+    const { ctx } = this;
+    ctx.save();
+    const q = M?.quests?.open;
+    if (q) {
+      const [x, y] = this.toScreen(q.spot), pulse = 0.5 + 0.5 * Math.sin(Date.now() / 300);
+      ctx.beginPath(); ctx.arc(x, y, q.r * this.scale, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(90,200,220,${0.12 + 0.12 * pulse})`; ctx.fill();
+      ctx.strokeStyle = '#5ac8dc'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.font = '20px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🧭', x, y);
+      ctx.font = 'bold 12px system-ui'; ctx.fillStyle = '#8ae0f0'; ctx.fillText(`Výprava ${q.k + 1}`, x, y - q.r * this.scale - 10);
+    }
+    for (const g of M?.event?.gates ?? []) {
+      const [x, y] = this.toScreen(g);
+      ctx.beginPath(); ctx.arc(x, y, g.r * this.scale, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(220,60,40,.25)'; ctx.fill(); ctx.strokeStyle = '#e05040'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.font = '18px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🚧', x, y);
+    }
+    ctx.restore();
+  }
+
+  // Event "Výpadek mapy": an arrow in the middle of the screen pointing from
+  // you to the Kovárna (your position itself stays hidden).
+  drawForgeArrow() {
+    const f = this.view?.lab?.mech?.forgeAt, p = this.state?.position;
+    if (!f || !p) return;
+    const ang = Math.atan2(-(f.y - p.y), f.x - p.x); // screen y goes down
+    const cx = this.w / 2, cy = this.h / 2, { ctx } = this;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
+    ctx.beginPath(); ctx.moveTo(34, 0); ctx.lineTo(-14, -18); ctx.lineTo(-6, 0); ctx.lineTo(-14, 18); ctx.closePath();
+    ctx.fillStyle = '#e08a30'; ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = '#f0b060'; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText(`📡 Výpadek mapy – ⚒ Kovárna ${Math.round(Math.hypot(f.x - p.x, f.y - p.y))} m`, cx, cy + 50);
+  }
+
   // Lab: game boundary (red dashed line) and the forge (⚒ zone).
   drawLabAreas() {
     const L = this.game.lab;
@@ -430,7 +478,7 @@ export class MapView {
     const t = this.state.trail;
     const step = Math.max(1, Math.floor(t.length / 400));
     for (let i = 0; i < t.length; i += step) hole({ x: t[i][0], y: t[i][1] }, this.view.lab.fog?.trail ?? 40);
-    if (this.state.position) hole(this.state.position, this.view.lab.fog?.radius ?? 80);
+    if (this.state.position && !this.hideMe()) hole(this.state.position, this.view.lab.fog?.radius ?? 80);
     this.ctx.save(); this.ctx.setTransform(1, 0, 0, 1, 0, 0); this.ctx.drawImage(f, 0, 0); this.ctx.restore();
   }
 

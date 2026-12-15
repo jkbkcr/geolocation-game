@@ -16,7 +16,8 @@
 // minCells: only zones with at least this many paint cells (8×8 m) get it.
 import { gameRng, gameSeed, addPoints } from '../lab.js';
 import { dist } from '../geo.js';
-import { itemDef, giveItem, recipeKnownIdx } from './inventory.js';
+import { itemDef, giveItem, recipeKnownIdx, backpack } from './inventory.js';
+import { droughtNow, breadMult } from './events.js';
 
 const cfg = (game) => game.lab?.zoneTypes;
 const on = (state) => !!state.lab?.enabled?.zonetypes;
@@ -74,6 +75,25 @@ export function reduceLearn(state, game, { recipe, t }) {
   return addPoints(s, 'item', 0, `📚 Nový recept: ${d?.icon ?? ''} ${d?.name ?? r.makes}`, t);
 }
 
+// --- Kaple: skrýš --------------------------------------------------------
+// One item can be left in the Kaple (state.lab.bank) and taken back later,
+// only while you're inside a Kaple. It doesn't count in the backpack.
+export function reduceBank(state, game, { index, t }) {
+  if (!on(state) || !insideType(state, game, 'chapel')) return state;
+  const items = state.lab.items ?? [], bank = state.lab.bank ?? null;
+  if (index == null) { // take it back
+    if (!bank || items.length >= backpack(game, state, t)) return state; // full backpack: keep it hidden
+    const d = itemDef(game, bank.id);
+    const s = { ...state, lab: { ...state.lab, bank: null, items: [...items, bank] } }; // same piece, same charge
+    return addPoints(s, 'item', 0, `🕯 Vzato ze skrýše: ${d?.icon ?? ''} ${d?.name ?? bank.id}`, t);
+  }
+  const it = items[index];
+  if (!it || bank || state.lab.crafting) return state;
+  const d = itemDef(game, it.id);
+  const s = { ...state, lab: { ...state.lab, items: items.filter((_, j) => j !== index), bank: it } };
+  return addPoints(s, 'item', 0, `🕯 Uloženo do skrýše: ${d?.icon ?? ''} ${d?.name ?? it.id}`, t);
+}
+
 // --- Tržiště -------------------------------------------------------------
 // Give `tradeGive` base items (indexes into state.lab.items), get one base item.
 export function reduceTrade(state, game, { give = [], get, t }) {
@@ -81,7 +101,7 @@ export function reduceTrade(state, game, { give = [], get, t }) {
   const items = state.lab.items ?? [];
   const base = (id) => (itemDef(game, id)?.kind ?? 'base') === 'base' && !!itemDef(game, id);
   const idx = [...new Set(give)];
-  if (!on(state) || !insideType(state, game, 'market') || idx.length !== n || !base(get)) return state;
+  if (!on(state) || !insideType(state, game, 'market') || idx.length !== n || !base(get) || droughtNow(state, game, t)) return state;
   if (!idx.every((i) => items[i] && base(items[i].id))) return state;
   const s = { ...state, lab: { ...state.lab, items: items.filter((_, i) => !idx.includes(i)) } };
   return giveItem(s, game, get, t, 'tržiště');
@@ -92,7 +112,7 @@ const FLOUR = 'flour', BREAD = 'bread';
 // Mouka costs one base item (index into state.lab.items).
 export function reduceBuy(state, game, { give, t }) {
   const items = state.lab.items ?? [], pay = items[give];
-  if (!on(state) || !insideType(state, game, 'market') || !itemDef(game, FLOUR)) return state;
+  if (!on(state) || !insideType(state, game, 'market') || !itemDef(game, FLOUR) || droughtNow(state, game, t)) return state;
   if (!pay || !['base', 'part'].includes(itemDef(game, pay.id)?.kind ?? 'base')) return state; // a base item or a part
   const s = { ...state, lab: { ...state.lab, items: items.filter((_, j) => j !== give) } };
   return giveItem(s, game, FLOUR, t, `za ${itemDef(game, pay.id).name}`);
@@ -107,16 +127,16 @@ export function breadDistance(state, game) {
   const zm = game.zones.find((z) => z.id === m), zb = game.zones.find((z) => z.id === b);
   return zm && zb ? dist(centre(zm.shape), centre(zb.shape)) : null;
 }
-export function breadPrice(state, game) {
+export function breadPrice(state, game, t) {
   const c = cfg(game) ?? {}, d = breadDistance(state, game);
-  if (!c.breadPer100m || d == null) return c.breadPrice ?? 30;
-  return Math.max(c.breadMin ?? 10, Math.round(d / 100 * c.breadPer100m));
+  const base = !c.breadPer100m || d == null ? c.breadPrice ?? 30 : Math.max(c.breadMin ?? 10, Math.round(d / 100 * c.breadPer100m));
+  return base * breadMult(state, game, t ?? state.lab?.lastTick); // Sucho: more
 }
 export function reduceSell(state, game, { t }) {
   const items = state.lab.items ?? [], i = items.findIndex((x) => x.id === BREAD);
   if (!on(state) || !insideType(state, game, 'market') || i < 0) return state;
   const s = { ...state, lab: { ...state.lab, items: items.filter((_, j) => j !== i) } };
-  return addPoints(s, 'market', breadPrice(state, game), '🏪 Prodán chléb', t);
+  return addPoints(s, 'market', breadPrice(state, game, t), '🏪 Prodán chléb', t);
 }
 export function reduceBake(state, game) {
   if (!on(state) || !insideType(state, game, 'bakery') || state.lab.baking || !(state.lab.items ?? []).some((x) => x.id === FLOUR)) return state;
@@ -167,7 +187,9 @@ export function zoneTypesView(state, game, now) {
     byZone: Object.fromEntries(Object.entries(map).map(([z, t]) => [z, { id: t.id, name: t.name, icon: t.icon, text: t.text }])),
     here,
     library: { inside: !!L.inside, learned: !!L.learned, readyInMs: Math.max(0, (L.readyAt ?? 0) - now), canLearn: canLearn(state, game, now) },
-    market: insideType(state, game, 'market') ? { give: cfg(game).tradeGive ?? 2, breadPrice: breadPrice(state, game), dist: Math.round(breadDistance(state, game) ?? 0) } : null,
+    market: insideType(state, game, 'market') ? { give: cfg(game).tradeGive ?? 2, breadPrice: breadPrice(state, game, now), dist: Math.round(breadDistance(state, game) ?? 0), drought: droughtNow(state, game, now) } : null,
+    breadPrice: breadPrice(state, game, now), // the Pekárna shows it all the time
+    chapel: { inside: insideType(state, game, 'chapel'), bank: state.lab?.bank ? { ...itemDef(game, state.lab.bank.id), charge: state.lab.bank.charge } : null },
     bakery: insideType(state, game, 'bakery') || state.lab?.baking ? { inside: insideType(state, game, 'bakery'), bakeSec: cfg(game).bakeSec ?? 60,
       progress: state.lab?.baking ? Math.min(1, state.lab.baking.ms / ((cfg(game).bakeSec ?? 60) * 1000)) : null } : null,
     power: { used: !!state.lab?.powerUsed, charging: insideType(state, game, 'power') && (state.lab?.items ?? []).some((x) => itemDef(game, x.id)?.battery && x.charge < itemDef(game, x.id).battery * 60000) },

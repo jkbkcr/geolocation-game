@@ -24,25 +24,50 @@ registerSection({
 }, { after: 'beacon' });
 
 registerSection({
-  id: 'contamination', title: 'Zamoření',
-  html: ({ L, game, field, esc, AT }) => { const C = L.contamination ?? {}; return `
-    <p class="small">Zamořené zóny se losují podle herního klíče (seedu). Zamořená zóna nedává body za čas.</p>
-    ${field('s_cAt', 'První zamoření', C.at ?? 8, AT)}
-    ${field('s_cEvery', 'Nové zamoření každých (min)', C.every ?? 20, 'i desetinné pro testování; prázdné = jen jednou', 'number')}
-    ${field('s_cDur', 'Zamoření trvá (min)', C.duration ?? 8, '', 'number')}
-    ${field('s_cCount', 'Kolik zón najednou', C.count ?? 1, '', 'number')}
-    ${field('s_cPer', 'Ztráta bodů za minutu v zóně', C.perMinute ?? 2, '', 'number')}
-    ${zonePicker('data-czone', game, C.zones, esc)}`; },
-  collect: ({ clean, num, parseAt }) => ({ lab: { contamination: { ...clean({ at: parseAt($('s_cAt').value), every: num($('s_cEvery').value), duration: num($('s_cDur').value),
-    count: num($('s_cCount').value), perMinute: num($('s_cPer').value) }), zones: picked('data-czone') } } }),
+  id: 'contamination', title: 'Zamoření (mraky)',
+  html: ({ L, field, AT }) => { const C = L.contamination ?? {}; return `
+    <p class="small">Mraky se pomalu přesouvají mezi body zón a indicií, trasa podle herního klíče. V mraku se ztrácí body a mrak maže vybarvení.</p>
+    ${field('s_cAt', 'Mraky se objeví', C.at ?? 8, AT)}
+    ${field('s_cCount', 'Počet mraků', C.count ?? 2, '', 'number')}
+    ${field('s_cRad', 'Poloměr mraku (m)', C.radius ?? 40, '', 'number')}
+    ${field('s_cSpeed', 'Rychlost (m za minutu)', C.speed ?? 20, 'chůze je asi 80 m/min', 'number')}
+    ${field('s_cCell', 'Velikost čtverečku (m)', C.cell ?? 10, 'jen vzhled', 'number')}
+    ${field('s_cPer', 'Ztráta bodů za minutu v mraku', C.perMinute ?? 60, '', 'number')}
+    ${field('s_cSuit', 'Ochranný oblek: bodů za minutu v mraku', C.suitPerMinute ?? 8, '', 'number')}`; },
+  collect: ({ clean, num, parseAt }) => ({ lab: { contamination: clean({ at: parseAt($('s_cAt').value), count: num($('s_cCount').value), radius: num($('s_cRad').value),
+    speed: num($('s_cSpeed').value), cell: num($('s_cCell').value), perMinute: num($('s_cPer').value), suitPerMinute: num($('s_cSuit').value) }) } }),
 }, { after: 'outage' });
+
+registerSection({
+  id: 'quests', title: 'Výpravy',
+  html: ({ L, field }) => { const Q = L.quests ?? {}; return `
+    <p class="small">V daných minutách se na mapě objeví místo (náhodně kdekoli v území). Když ho stihneš, přijde další. Když ne, řetěz končí.</p>
+    <label class="f"><span>Minuty hry (oddělené čárkou)</span><input id="s_qAt" value="${(Q.at ?? [30, 40, 50]).join(', ')}"></label>
+    <label class="f"><span>Body za každou (oddělené čárkou)</span><input id="s_qPts" value="${(Q.points ?? [20, 30, 40]).join(', ')}"></label>
+    ${field('s_qWin', 'Čas na dojití (min)', Q.windowMin ?? 4, '', 'number')}
+    ${field('s_qRad', 'Poloměr místa (m)', Q.radius ?? 15, '', 'number')}`; },
+  collect: ({ clean, num }) => { const list = (id) => $(id).value.split(/[,;\s]+/).filter(Boolean).map(Number).filter(Number.isFinite);
+    return { lab: { quests: clean({ at: list('s_qAt'), points: list('s_qPts'), windowMin: num($('s_qWin').value), radius: num($('s_qRad').value) }) } }; },
+}, { after: 'contamination' });
+
+registerSection({
+  id: 'events', title: 'Náhodná událost',
+  html: ({ L, field, esc }) => { const E = L.events ?? {}; return `
+    <p class="small">Jedna událost za hru, losuje se podle herního klíče a hráč ji vidí od začátku. Odškrtni ty, které se losovat nemají.</p>
+    <label class="f"><span>Začne mezi minutami (od, do)</span><input id="s_eStart" value="${(E.startMin ?? [15, 40]).join(', ')}"></label>
+    ${(E.types ?? []).map((t) => `<div class="row-card"><label class="cb"><input type="checkbox" data-ev="${t.id}" ${t.on === false ? '' : 'checked'}> ${esc(t.icon ?? '')} <b>${esc(t.name)}</b></label>
+      <span class="small">${esc(t.text)}</span>
+      ${t.durationMin != null ? field(`s_ev_${t.id}`, 'Trvá (min)', t.durationMin, '', 'number') : ''}</div>`).join('')}`; },
+  collect: ({ L, num }) => ({ lab: { events: { ...(L.events ?? {}), startMin: $('s_eStart').value.split(/[,;\s]+/).filter(Boolean).map(Number).filter(Number.isFinite),
+    types: (L.events?.types ?? []).map((t) => ({ ...t, on: !!document.querySelector(`[data-ev="${t.id}"]`)?.checked, ...($(`s_ev_${t.id}`) ? { durationMin: num($(`s_ev_${t.id}`).value) ?? t.durationMin } : {}) })) } } }),
+}, { after: 'quests' });
 
 registerSection({
   id: 'journal', title: 'Deník (texty indicií)',
   html: ({ L, game, esc }) => `<p class="small">Co se zapíše do deníku po prozkoumání indicie. Prázdné = text z mapy (název indicie).</p>
     ${game.points.filter((p) => !p.unlock).map((p) => `<label class="f"><span>${esc(p.title)}</span><textarea data-jid="${p.id}" rows="2">${esc(L.journal?.[p.id] ?? '')}</textarea></label>`).join('')}`,
   collect: () => ({ lab: { journal: Object.fromEntries([...document.querySelectorAll('[data-jid]')].map((t) => [t.dataset.jid, t.value.trim()]).filter(([, x]) => x)) } }),
-}, { after: 'contamination' });
+}, { after: 'events' });
 
 registerSection({
   id: 'paint', title: 'Vybarvování zón',
@@ -116,20 +141,3 @@ registerSection({
   collect: ({ num }) => ({ lab: { boundary: { warnMargin: num($('s_bWarn').value) ?? 5 } } }),
 }, { after: 'beacon' });
 
-// Help: every code you can type in (for testing crafting etc.)
-registerSection({
-  id: 'codeshelp', title: 'Nápověda: všechny kódy',
-  html: ({ L }) => {
-    const items = (L.items ?? []).filter((it) => it.kind !== 'crafted' && it.codes?.length);
-    return `<p class="small">Kódy se píšou tlačítkem <b>Kód</b> dole. Na velikosti písmen ani diakritice nezáleží. Kód předmětu jde zadat opakovaně, pokaždé přidá další kus. Kód místa platí jednou.</p>
-      <h4>Předměty (kód = název)</h4>
-      <ul class="codes">${items.map((it) => `<li>${escS(it.icon ?? '')} <b>${escS(it.name.toUpperCase())}</b> – ${escS(it.kind === 'part' ? 'díl' : it.kind === 'goods' ? 'zboží' : 'základní')}</li>`).join('')}</ul>
-      <p class="small">Předměty z kovárny kódem získat nejdou. Pro test kovárny: ${(L.forge?.recipes ?? []).map((r) => {
-        const nm = (id) => (L.items ?? []).find((x) => x.id === id)?.name ?? id;
-        return `${escS(nm(r.makes))} = ${r.needs.map((id) => `<b>${escS(nm(id).toUpperCase())}</b>`).join(' + ')}`;
-      }).join('; ')}.</p>
-      <h4>Kódy míst (odemknou nové místo na mapě)</h4>
-      <p class="small">Výchozí: <b>SVETLO</b>, <b>TICHO</b>, <b>ZETON</b>. Kódy přidané v sekci Kódy tu nejsou vidět, protože se ukládají zašifrovaně.</p>`;
-  },
-  collect: () => ({}),
-}, { after: 'game' });
