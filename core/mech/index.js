@@ -129,20 +129,20 @@ export function mechAlerts(m) {
   for (const h of Z?.here ?? []) {
     if (h.id === 'library') {
       const L = Z.library;
-      out.push({ kind: 'info', text: L.canLearn ? '📚 Jsi v Knihovně – otevři Inventář a nauč se jeden recept'
+      out.push({ kind: 'info', text: L.canLearn ? '📚 Jsi v Knihovně – v panelu dole se nauč jeden recept'
         : L.learned ? '📚 Recept naučen. Další můžeš až za chvíli po odchodu z Knihovny.'
         : `📚 Knihovna: další recept se můžeš naučit za ${mmss(L.readyInMs)}` });
-    } else if (h.id === 'market') out.push({ kind: 'info', text: `🏪 Tržiště – v Inventáři vyměníš ${Z.market?.give ?? 2} základní předměty za 1` });
+    } else if (h.id === 'market') out.push({ kind: 'info', text: `🏪 Tržiště – v panelu dole vyměníš ${Z.market?.give ?? 2} základní předměty za 1` });
     else if (h.id === 'power') {
       const P = Z.power;
-      const fix = P.used ? 'opravu na dálku už jsi využil' : O?.remote ? 'opravuješ poruchu na dálku – zůstaň tu' : O?.canRemote ? 'můžeš opravit poruchu na dálku (tlačítko v Inventáři, jen jednou za hru)' : 'jednou za hru tu můžeš opravit poruchu na dálku';
+      const fix = P.used ? 'opravu na dálku už jsi využil' : O?.remote ? 'opravuješ poruchu na dálku – zůstaň tu' : O?.canRemote ? 'můžeš opravit poruchu na dálku (tlačítko v panelu dole, jen jednou za hru)' : 'jednou za hru tu můžeš opravit poruchu na dálku';
       out.push({ kind: 'info', text: `⚡ Rozvodna – ${fix}${P.charging ? ' · nabíjíš předměty s baterií' : ''}` });
     }
-    else if (h.id === 'bakery') out.push({ kind: 'info', text: Z.bakery?.progress != null ? `🍞 Pečeš chléb: ${Math.round(Z.bakery.progress * 100)} % – zůstaň v Pekárně` : `🍞 Pekárna – z mouky tu v Inventáři upečeš chléb (prodáš za ${Z.breadPrice} b)` });
+    else if (h.id === 'bakery') out.push({ kind: 'info', text: Z.bakery?.progress != null ? `🍞 Pečeš chléb: ${Math.round(Z.bakery.progress * 100)} % – zůstaň v Pekárně` : `🍞 Pekárna – z mouky tu v panelu dole upečeš chléb (prodáš za ${Z.breadPrice} b)` });
     else if (h.id === 'chapel') out.push({ kind: 'info', text: `🕯 Kaple – bezpečí a skrýš na 1 předmět (${Z.chapel?.bank ? `ukryto: ${Z.chapel.bank.name}` : 'prázdná'})` });
   }
   if (Z?.bakery && !Z.bakery.inside && Z.bakery.progress != null) out.push({ kind: 'warn', text: `🍞 Pečení přerušeno – vrať se do Pekárny (${Math.round(Z.bakery.progress * 100)} %)` });
-  if ((m?.partsToPick ?? 0) > 0) out.push({ kind: 'warn', text: '🔧 Vyber si díl v Inventáři hned – když odejdeš ze zóny, propadne' });
+  if ((m?.partsToPick ?? 0) > 0) out.push({ kind: 'warn', text: '🔧 Vyber si díl v panelu dole hned – když odejdeš ze zóny, propadne' });
   if (Z && !Z.library.inside && Z.library.readyInMs > 0) out.push({ kind: 'info', text: `📚 Další recept v Knihovně za ${mmss(Z.library.readyInMs)}` });
   for (const it of m?.inventory?.items ?? []) if (it.battery && !it.works) out.push({ kind: 'warn', text: `🔋 ${it.name}: vybitá baterie – nabij ji v Rozvodně` });
   // Výprava

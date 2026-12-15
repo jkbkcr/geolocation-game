@@ -78,7 +78,8 @@ export class MechUI {
       const give = [...$('marketBox').querySelectorAll('[data-give]:checked')].map((c) => Number(c.dataset.give));
       send({ type: 'lab:trade', give, get: $('tradeGet').value });
     });
-    $('invBtn').addEventListener('click', () => $('inventory').showModal());
+    $('invBtn').addEventListener('click', () => { $('inventory').showModal(); this.placeZonePanel(); });
+    $('inventory').addEventListener('close', () => this.placeZonePanel());
     $('forgeBox').addEventListener('click', (e) => { const b = e.target.closest('[data-recipe]'); if (b) send({ type: 'lab:craft', recipe: Number(b.dataset.recipe) }); });
     // Item buttons: new battery, throw away (two taps)
     $('invList').addEventListener('click', (e) => {
@@ -139,9 +140,6 @@ export class MechUI {
       const bag = M.event?.bag;
       if (bag && bag.have > bag.slots && !this.bagShown && !$('inventory').open) { this.bagShown = true; $('inventory').showModal(); }
       if (!bag) this.bagShown = false;
-      // A new part to pick: open the Inventář at once (pick before leaving the zone)
-      if ((M.partsToPick ?? 0) > (this.lastParts ?? 0) && !$('inventory').open) $('inventory').showModal();
-      this.lastParts = M.partsToPick ?? 0;
       const ph = M.partsToPick > 0 ? `<p class="small">Za opravenou poruchu si vyber jeden díl${M.partsToPick > 1 ? ` (${M.partsToPick}×)` : ''} <b>hned</b> – když odejdeš ze zóny, díl propadne.</p>`
         + I.all.filter((it) => it.kind === 'part' || it.id === 'battery').map((it) => `<button data-part="${esc(it.id)}">${esc(it.icon ?? '')} ${esc(it.name)}</button>`).join('') : '';
       if ($('partBox').dataset.html !== ph) { $('partBox').innerHTML = ph; $('partBox').dataset.html = ph; }
@@ -196,6 +194,7 @@ export class MechUI {
           ${F.recipes.some((r) => !r.known) ? '<p class="small">Další recepty se naučíš v 📚 Knihovně.</p>' : ''}`;
       if ($('forgeBox').dataset.html !== fh) { $('forgeBox').innerHTML = fh; $('forgeBox').dataset.html = fh; }
     }
+    this.placeZonePanel();
 
     // Journal
     if (M.journal) {
@@ -204,6 +203,27 @@ export class MechUI {
         : `<li><div class="meta"><span>${clock(e.t)} · ${e.kind === 'place' ? 'místo' : 'indicie'}</span></div><b>${esc(e.title)}</b><br>${esc(e.text)}</li>`).join('') || '<li>Zatím prázdný. Prozkoumej první místo.</li>';
       if ($('journalList').dataset.html !== items) { $('journalList').innerHTML = items; $('journalList').dataset.html = items; }
     }
+  }
+
+  // Special zone (and the part pick after a repair): its section shows in a
+  // small panel right on the map while you stand there, and goes away when
+  // you leave. With the Inventář open, the sections are back in it.
+  placeZonePanel() {
+    const ids = ['partWrap', 'powerWrap', 'chapelWrap', 'bakeWrap', 'libWrap', 'marketWrap', 'forgeWrap'];
+    let panel = $('zonePanel');
+    if (!panel) {
+      $('zonebar').parentElement.insertAdjacentHTML('beforeend', '<div id="zonePanel" hidden></div>');
+      panel = $('zonePanel');
+    }
+    const inv = $('inventory'), toPanel = !inv.open, anchor = $('allBox').previousElementSibling;
+    for (const id of ids) {
+      const el = $(id), want = toPanel ? panel : inv;
+      if (el.parentElement !== want) (toPanel ? panel.appendChild(el) : inv.insertBefore(el, anchor));
+    }
+    panel.hidden = !toPanel || ids.every((id) => $(id).hidden);
+    // Virtual walking (test): keep the joystick free
+    const joy = $('joy');
+    panel.style.bottom = joy && joy.offsetParent ? '170px' : '';
   }
 
   marketReady() {

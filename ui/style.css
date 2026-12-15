@@ -186,3 +186,8 @@ body.lab.noclue #hint, body.lab.noclue #investigate { display: none; }
 /* ◎ follow: green = map moves with you; orange = map stays put, tap to centre on you */
 #mapctl #follow:not(.on) { color: #f0b060; border-color: #c07828; background: #1c1208; }
 #mapctl #follow.on { background: #142014; }
+
+/* Special zone panel over the map (Kovárna, Tržiště, …) while you stand there */
+#zonePanel { position: absolute; left: 8px; right: 8px; bottom: 8px; max-height: 45%; overflow-y: auto; z-index: 5;
+  background: rgba(12,12,12,.95); border: 1px solid #3a3a3a; border-radius: 12px; padding: 4px 12px 10px; }
+#zonePanel h3 { margin: 8px 0 4px; }
