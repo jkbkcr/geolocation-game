@@ -10,7 +10,10 @@ import { view } from '../core/rules.js';
 import { forestsAt, monstersAt } from '../core/mech/forest.js';
 
 const g = loadGame(JSON.parse(readFileSync(new URL('../data/game.json', import.meta.url))));
-loadLab(g, JSON.parse(readFileSync(new URL('../data/lab.json', import.meta.url))));
+const labData = JSON.parse(readFileSync(new URL('../data/lab.json', import.meta.url)));
+// Pin the forest timing these tests were written for (defaults may change)
+Object.assign(labData.forest, { at: 5, radius: 70, speed: 10, spawnEvery: 2, lifeMin: 12 });
+loadLab(g, labData);
 const fix = (p) => ({ ...toLatLon(g.origin, p.x, p.y), accuracy: 3 });
 const begin = () => {
   let s = initialState(g);

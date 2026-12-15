@@ -49,11 +49,11 @@
     "trail": 40
   },
   "outage": {
-    "at": 6,
-    "every": 6,
+    "at": 15,
+    "every": 15,
     "deadline": 6,
     "fixSec": 40,
-    "penalty": 10,
+    "penalty": 30,
     "reward": 15,
     "zones": []
   },
@@ -530,7 +530,7 @@
       }
     ]
   },
-  "defaultsVersion": 60,
+  "defaultsVersion": 61,
   "backpack": 5,
   "zoneTypes": {
     "_note": "6 zone types (incl. the Kovárna) placed by the seed at the start, spread over the map (each next one far from the others). No rotation.",
@@ -583,11 +583,11 @@
       }
     ],
     "breadPrice": 30,
-    "bakeSec": 60,
+    "bakeSec": 40,
     "powerChargeMin": 3,
-    "breadPer100m": 8,
+    "breadPer100m": 10,
     "breadMin": 10,
-    "minDist": 100
+    "minDist": 70
   },
   "clueItemChance": 50,
   "final": {
@@ -610,7 +610,7 @@
   },
   "events": {
     "startMin": [
-      15,
+      25,
       40
     ],
     "types": [
@@ -661,13 +661,13 @@
   "zoneClues": 9,
   "clueCount": 15,
   "forest": {
-    "at": 5,
+    "at": 0,
     "count": 1,
-    "radius": 70,
-    "speed": 10,
+    "radius": 100,
+    "speed": 15,
     "cell": 8,
-    "spawnEvery": 2,
-    "lifeMin": 12,
+    "spawnEvery": 10,
+    "lifeMin": 5,
     "killRadius": 15,
     "hurtPerMinute": 30,
     "monsters": [
