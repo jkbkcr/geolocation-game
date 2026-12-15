@@ -217,6 +217,7 @@ export class MapView {
       ctx.font = '24px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(T.icon, x, y - 6);
       ctx.font = 'bold 12px system-ui'; ctx.fillStyle = col; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
       ctx.strokeText(T.name, x, y + 16); ctx.fillText(T.name, x, y + 16); ctx.textBaseline = 'alphabetic';
+      this.drawLooted(z, x + 20, y - 14);
       return;
     }
     // Ordinary zones: just the outline (painting fills them in), no names
@@ -224,6 +225,16 @@ export class MapView {
     ctx.globalAlpha = blank ? (active ? 0.12 : 0.05) : active ? 0.4 : 0.18; ctx.fillStyle = z.color ?? '#446'; ctx.fill();
     ctx.globalAlpha = active ? 1 : 0.6; ctx.strokeStyle = z.color ?? '#446'; ctx.lineWidth = active ? 2.5 : 1.5; ctx.stroke();
     ctx.globalAlpha = 1;
+    const sh = z.shape.type === 'multi' ? z.shape.parts[0] : z.shape;
+    this.drawLooted(z, ...this.toScreen(sh.type === 'circle' ? sh.center : centroid(sh.points)));
+  }
+
+  // Zone already "looted" (first-visit points taken with a sword): a small 🗡️
+  drawLooted(z, x, y) {
+    if (this.state?.lab?.visited?.[z.id] == null) return;
+    const { ctx } = this;
+    ctx.globalAlpha = 0.9; ctx.font = '15px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('🗡️', x, y); ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
   }
 
   // Lab: contaminated zones (yellow-green hatching ☢) and the zone with an
