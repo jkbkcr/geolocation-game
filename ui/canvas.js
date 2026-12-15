@@ -1,3 +1,4 @@
+import { inForestOne } from '../core/mech/forest.js';
 // Canvas map in local metres. North up. No basemap.
 // Draws: 50 m grid, zones (brighter when you're inside), trail, revealed
 // points, accuracy circle and position dot. Investigation points stay hidden
@@ -358,10 +359,10 @@ export class MapView {
     const { ctx } = this, cell = F.cell ?? 10;
     ctx.save();
     for (const k of F.forests) {
-      const r = k.r, x0 = Math.floor((k.x - r) / cell), x1 = Math.ceil((k.x + r) / cell), y0 = Math.floor((k.y - r) / cell), y1 = Math.ceil((k.y + r) / cell);
+      const r = k.r * 1.35, x0 = Math.floor((k.x - r) / cell), x1 = Math.ceil((k.x + r) / cell), y0 = Math.floor((k.y - r) / cell), y1 = Math.ceil((k.y + r) / cell);
       for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) {
-        const cx = (i + 0.5) * cell, cy = (j + 0.5) * cell, d = Math.hypot(cx - k.x, cy - k.y);
-        if (d > r) continue;
+        const cx = (i + 0.5) * cell, cy = (j + 0.5) * cell;
+        if (!inForestOne(k, { x: cx, y: cy })) continue;
         const [sx, sy] = this.toScreen({ x: i * cell, y: (j + 1) * cell });
         ctx.fillStyle = (i + j) % 3 ? '#123a1c' : '#0f3017';
         ctx.globalAlpha = F.inside ? 0.35 : 0.97;

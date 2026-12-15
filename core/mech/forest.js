@@ -28,9 +28,22 @@ export function forestsAt(state, game, now) {
   if (g < start) return { forests: [], inMs: start - g };
   const walked = (g - start) / 60000 * (c.speed ?? 10);
   const n = Math.max(1, Math.round(c.count ?? 1));
-  return { forests: Array.from({ length: n }, (_, i) => ({ ...along(route(state, game, 100 + i), walked), r: c.radius ?? 70, i })), inMs: 0 };
+  return { forests: Array.from({ length: n }, (_, i) => ({ ...along(route(state, game, 100 + i), walked), r: c.radius ?? 70, i, lobes: lobes(state, game, i), w: walked / 40 })), inMs: 0 };
 }
-export const inForest = (forests, p) => !!p && forests.some((f) => dist(f, p) <= f.r);
+// Irregular outline: a few seeded waves around the circle that slowly
+// shift as the forest walks, so the edge looks ragged and keeps changing.
+function lobes(state, game, i) {
+  const rnd = gameRng(state, game, `forestShape:${i}`), irr = cfg(game).irregular ?? 0.3;
+  return [2, 3, 5, 7].map((k, j) => ({ k, a: irr * (0.5 + rnd() * 0.5) / (j + 1), ph: rnd() * 2 * Math.PI, sp: (rnd() - 0.5) * 2 }));
+}
+// Edge distance of forest f in direction `ang` (radians), between 0.6 and 1.35 × r.
+export function forestEdge(f, ang) {
+  let m = 1;
+  for (const L of f.lobes ?? []) m += L.a * Math.sin(L.k * ang + L.ph + L.sp * (f.w ?? 0));
+  return f.r * Math.min(1.35, Math.max(0.6, m));
+}
+export const inForestOne = (f, p) => dist(f, p) <= forestEdge(f, Math.atan2(p.y - f.y, p.x - f.x));
+export const inForest = (forests, p) => !!p && forests.some((f) => inForestOne(f, p));
 
 // Monster k: born at start + k*spawnEvery in forest k % count, at a seeded
 // offset; alive until killed or lifeMin is over.
@@ -40,7 +53,7 @@ function monster(state, game, k) {
   const total = list.reduce((a, m) => a + (m.weight ?? 1), 0);
   let r = rnd() * total, type = list[0];
   for (const m of list) { if ((r -= m.weight ?? 1) <= 0) { type = m; break; } }
-  const a = rnd() * 2 * Math.PI, d = Math.sqrt(rnd()) * (c.radius ?? 70) * 0.75;
+  const a = rnd() * 2 * Math.PI, d = Math.sqrt(rnd()) * (c.radius ?? 70) * 0.5; // always inside the ragged edge (≥ 0.6 r)
   const born = ((c.at ?? 5) + k * (c.spawnEvery ?? 2)) * 60000;
   return { k, type, dx: Math.cos(a) * d, dy: Math.sin(a) * d, born, dies: born + (c.lifeMin ?? 12) * 60000, f: k % Math.max(1, Math.round(c.count ?? 1)) };
 }
