@@ -231,7 +231,7 @@ export class LabUI {
       this.seen.add(this.msgId); this.saveSeen(); this.update(...this.last);
     });
     $('hudNext').addEventListener('click', (e) => {
-      if (e.target.closest('#labReroll')) { this.send({ type: 'lab:reroll' }); return; } this.allChips = !this.allChips; this.update(...this.last); });
+      this.allChips = !this.allChips; this.update(...this.last); });
   }
 
   mechanics() { return MECHANICS; }
@@ -419,15 +419,13 @@ export class LabUI {
     let nextHtml = shown.map((c) => c[1]).join('') + (more > 0 ? `<span class="chip more">+${more}</span>` : '');
     if (L.ended && L.endPlace) nextHtml += `<span class="chip end">🚩 Sraz: <b>${esc(L.endPlace.name)}</b></span>`;
     // Before the start: preview of this layout (zones, clues and the event on
-    // the map) and 🎲 for another one. The seed stays the same at the start.
+    // the map) (🎲 for another one is in the 🎛 panel).
     if (!L.started) {
       const E = L.mech?.event;
       if (E) nextHtml += `<span class="chip dark">${esc(E.icon ?? '')} ${esc(E.name)} v ${E.startMin}. min</span>`;
       const Z = L.mech?.zoneTypes;
       if (Z?.breadLine) nextHtml += `<span class="chip">🍞 chléb ${Z.breadBase} b (Tržiště–Pekárna ${Math.round(Math.hypot(Z.breadLine.a.x - Z.breadLine.b.x, Z.breadLine.a.y - Z.breadLine.b.y))} m)</span>`;
-      nextHtml += this.game.lab?.seed ? `<span class="chip">klíč ${esc(String(this.game.lab.seed))} (pevný v Nastavení)</span>`
-        : `<button class="chip" id="labReroll">🎲 Jiné rozložení · klíč ${esc(L.seed ?? '')}</button>`;
-      nextHtml += '<span class="chip">hru zahájíš v 🎛</span>';
+      // the game key and 🎲 live in the 🎛 panel
     }
     if (this.fastTimer) nextHtml = `<span class="chip end">⏩ Hra běží ×${this.speed} (vypneš v 🎛)</span>` + nextHtml;
     if ($('hudNext').dataset.html !== nextHtml) { $('hudNext').innerHTML = nextHtml; $('hudNext').dataset.html = nextHtml; }
