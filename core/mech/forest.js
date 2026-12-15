@@ -20,7 +20,13 @@ import { safeZones } from './zonetypes.js';
 const cfg = (game) => game.lab?.forest;
 const on = (state) => !!state.lab?.enabled?.forest;
 
-// Forest circles at a moment (they use routes 100+i, so they don't follow the clouds).
+// Forests at a moment (they use routes 100+i, so they don't follow the clouds).
+// Each forest is a "living" bitmap on a fixed world grid (cell m): a noise
+// field that slowly changes with game time (domain-warped value noise), held
+// together around the wandering centre, then smoothed by a few steps of a
+// cellular automaton so the edge looks like growing woods (outcrops, small
+// clearings) rather than a blur. Same seed + same time = same shape on every
+// phone. Grids are cached per 2 s of game time.
 export function forestsAt(state, game, now) {
   const c = cfg(game), g = gameMs(state, now);
   if (!c || g == null) return { forests: [], inMs: null };
@@ -28,21 +34,75 @@ export function forestsAt(state, game, now) {
   if (g < start) return { forests: [], inMs: start - g };
   const walked = (g - start) / 60000 * (c.speed ?? 10);
   const n = Math.max(1, Math.round(c.count ?? 1));
-  return { forests: Array.from({ length: n }, (_, i) => ({ ...along(route(state, game, 100 + i), walked), r: c.radius ?? 70, i, lobes: lobes(state, game, i), w: walked / 40 })), inMs: 0 };
+  const tq = Math.floor(g / 2000) * 2000; // shape changes in 2 s steps
+  return { forests: Array.from({ length: n }, (_, i) => {
+    const at = along(route(state, game, 100 + i), walked);
+    return { ...at, r: c.radius ?? 70, i, grid: forestGrid(state, game, i, at, tq) };
+  }), inMs: 0 };
 }
-// Irregular outline: a few seeded waves around the circle that slowly
-// shift as the forest walks, so the edge looks ragged and keeps changing.
-function lobes(state, game, i) {
-  const rnd = gameRng(state, game, `forestShape:${i}`), irr = cfg(game).irregular ?? 0.3;
-  return [2, 3, 5, 7].map((k, j) => ({ k, a: irr * (0.5 + rnd() * 0.5) / (j + 1), ph: rnd() * 2 * Math.PI, sp: (rnd() - 0.5) * 2 }));
+
+// --- living shape -----------------------------------------------------------
+function hash3(x, y, z, s) {
+  let h = (x * 374761393 + y * 668265263 + z * 2147483647 + s * 1274126177) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
-// Edge distance of forest f in direction `ang` (radians), between 0.6 and 1.35 × r.
-export function forestEdge(f, ang) {
-  let m = 1;
-  for (const L of f.lobes ?? []) m += L.a * Math.sin(L.k * ang + L.ph + L.sp * (f.w ?? 0));
-  return f.r * Math.min(1.35, Math.max(0.6, m));
+const fade = (t) => t * t * (3 - 2 * t);
+function vnoise(x, y, z, s) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const u = fade(x - xi), v = fade(y - yi), w = fade(z - zi);
+  const L = (a, b, t) => a + (b - a) * t;
+  const c = (dx, dy, dz) => hash3(xi + dx, yi + dy, zi + dz, s);
+  return L(L(L(c(0, 0, 0), c(1, 0, 0), u), L(c(0, 1, 0), c(1, 1, 0), u), v),
+    L(L(c(0, 0, 1), c(1, 0, 1), u), L(c(0, 1, 1), c(1, 1, 1), u), v), w);
 }
-export const inForestOne = (f, p) => dist(f, p) <= forestEdge(f, Math.atan2(p.y - f.y, p.x - f.x));
+function fbm(x, y, z, s) { // 3 octaves, 0..1
+  return (vnoise(x, y, z, s) * 4 + vnoise(x * 2.03, y * 2.03, z * 1.7, s + 11) * 2 + vnoise(x * 4.1, y * 4.1, z * 2.9, s + 23)) / 7;
+}
+// Forest "density" at world point (x, y): high in the middle, noisy outward.
+export function forestValue(c, seed, f, x, y, tMin) {
+  const sc = c.noiseScale ?? 40, warp = c.warp ?? 0.8, rough = c.rough ?? 0.5;
+  const u = x / sc, v = y / sc, t = tMin * (c.flow ?? 0.3);
+  const qx = fbm(u + 5.2, v + 1.3, t, seed), qy = fbm(u + 1.7, v + 9.2, t, seed + 7);
+  const n = fbm(u + warp * 2 * qx, v + warp * 2 * qy, t * 0.7, seed + 31);
+  const d = Math.hypot(x - f.x, y - f.y) / f.r;
+  return 1 - 0.5 * d * d + rough * (n - 0.5) * 2.4 * Math.pow(d, 1.2);
+}
+const cache = new Map();
+function forestGrid(state, game, i, at, g) {
+  const c = cfg(game), cell = c.cell ?? 8, r = c.radius ?? 70;
+  const seed = Math.floor(gameRng(state, game, `forestNoise:${i}`)() * 1e6);
+  const key = `${seed}|${i}|${g}|${cell}|${r}|${c.noiseScale}|${c.warp}|${c.rough}|${c.flow}|${c.smooth}|${c.speed}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const R = r * 1.6, x0 = Math.floor((at.x - R) / cell), y0 = Math.floor((at.y - R) / cell);
+  const cols = Math.ceil(2 * R / cell) + 1, rows = cols, f = { x: at.x, y: at.y, r };
+  let bits = new Uint8Array(cols * rows);
+  for (let j = 0; j < rows; j++) for (let k = 0; k < cols; k++)
+    bits[j * cols + k] = forestValue(c, seed, f, (x0 + k + 0.5) * cell, (y0 + j + 0.5) * cell, g / 60000) > 0.5 ? 1 : 0;
+  for (let it = 0; it < (c.smooth ?? 2); it++) { // cellular automaton: majority of the 3×3 block
+    const nb = new Uint8Array(bits.length);
+    for (let j = 0; j < rows; j++) for (let k = 0; k < cols; k++) {
+      let sum = 0;
+      for (let dj = -1; dj <= 1; dj++) for (let dk = -1; dk <= 1; dk++) {
+        const jj = j + dj, kk = k + dk;
+        if (jj >= 0 && jj < rows && kk >= 0 && kk < cols) sum += bits[jj * cols + kk];
+      }
+      nb[j * cols + k] = sum >= 5 ? 1 : 0;
+    }
+    bits = nb;
+  }
+  const grid = { x0, y0, cols, rows, cell, bits: Array.from(bits) };
+  if (cache.size > 40) cache.clear();
+  cache.set(key, grid);
+  return grid;
+}
+export function inForestOne(f, p) {
+  const G = f.grid;
+  if (!G) return dist(f, p) <= f.r;
+  const k = Math.floor(p.x / G.cell) - G.x0, j = Math.floor(p.y / G.cell) - G.y0;
+  return k >= 0 && j >= 0 && k < G.cols && j < G.rows && G.bits[j * G.cols + k] === 1;
+}
 export const inForest = (forests, p) => !!p && forests.some((f) => inForestOne(f, p));
 
 // Monster k: born at start + k*spawnEvery in forest k % count, at a seeded
@@ -53,7 +113,7 @@ function monster(state, game, k) {
   const total = list.reduce((a, m) => a + (m.weight ?? 1), 0);
   let r = rnd() * total, type = list[0];
   for (const m of list) { if ((r -= m.weight ?? 1) <= 0) { type = m; break; } }
-  const a = rnd() * 2 * Math.PI, d = Math.sqrt(rnd()) * (c.radius ?? 70) * 0.5; // always inside the ragged edge (≥ 0.6 r)
+  const a = rnd() * 2 * Math.PI, d = Math.sqrt(rnd()) * (c.radius ?? 70) * 0.45; // in the solid middle of the forest
   const born = ((c.at ?? 5) + k * (c.spawnEvery ?? 2)) * 60000;
   return { k, type, dx: Math.cos(a) * d, dy: Math.sin(a) * d, born, dies: born + (c.lifeMin ?? 12) * 60000, f: k % Math.max(1, Math.round(c.count ?? 1)) };
 }
@@ -121,7 +181,7 @@ export function forestView(state, game, now) {
   const F = state.lab?.forest ?? {};
   const near = p ? monsters.filter((m) => dist(m, p) <= (c.killRadius ?? 15)).sort((a, b) => dist(a, p) - dist(b, p))[0] : null;
   return {
-    forests, startsInMs: inMs, inside, cell: c.cell ?? 10,
+    forests, startsInMs: inMs, inside, cell: c.cell ?? 8,
     // Only from inside a forest you see what's in it
     monsters: inside ? monsters.map((m) => ({ x: m.x, y: m.y, icon: m.type.icon, name: m.type.name, k: m.k })) : [],
     near: near && { name: near.type.name, icon: near.type.icon, canKill: power(state, game) >= (near.type.power ?? 1),

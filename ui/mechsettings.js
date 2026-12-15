@@ -46,6 +46,13 @@ registerSection({
     ${field('s_fCount', 'Počet lesů', F.count ?? 1, '', 'number')}
     ${field('s_fRad', 'Poloměr lesa (m)', F.radius ?? 70, '', 'number')}
     ${field('s_fSpeed', 'Rychlost (m za minutu)', F.speed ?? 10, '', 'number')}
+    <p class="small"><b>Tvar lesa</b> (živý les: šum, který se mění s časem, vyhlazený buněčným automatem)</p>
+    ${field('s_fCell', 'Velikost čtverečku (m)', F.cell ?? 8, '', 'number')}
+    ${field('s_fScale', 'Velikost skvrn šumu (m, víc = hladší okraj)', F.noiseScale ?? 40, '', 'number')}
+    ${field('s_fWarp', 'Zkroucení (0 = oblé, 1,5 = hodně rozvětvené)', F.warp ?? 0.8, '', 'number')}
+    ${field('s_fRough', 'Hrubost okraje (0 = kruh, 1 = divoký)', F.rough ?? 0.5, '', 'number')}
+    ${field('s_fFlow', 'Rychlost proměny (za minutu)', F.flow ?? 0.3, '', 'number')}
+    ${field('s_fSmooth', 'Vyhlazení automatem (kroky, 0–4)', F.smooth ?? 2, '', 'number')}
     ${field('s_fSpawn', 'Nová příšera každých (min)', F.spawnEvery ?? 2, '', 'number')}
     ${field('s_fLife', 'Příšera vydrží (min)', F.lifeMin ?? 12, '', 'number')}
     ${field('s_fKill', 'Dosah boje (m)', F.killRadius ?? 15, '', 'number')}
@@ -56,7 +63,8 @@ registerSection({
       ${field(`s_m_${m.id}_pow`, 'Potřebný meč (1 = Meč, 2 = Runový)', m.power, '', 'number')}${field(`s_m_${m.id}_w`, 'Četnost (váha)', m.weight, '', 'number')}</div>`).join('')}`; },
   collect: ({ L, clean, num, parseAt }) => ({ lab: { forest: { ...(L.forest ?? {}), ...clean({ at: parseAt($('s_fAt').value), count: num($('s_fCount').value), radius: num($('s_fRad').value),
     speed: num($('s_fSpeed').value), spawnEvery: num($('s_fSpawn').value), lifeMin: num($('s_fLife').value), killRadius: num($('s_fKill').value),
-    hurtPerMinute: num($('s_fHurt').value), payPerMinute: num($('s_fPay').value) }),
+    hurtPerMinute: num($('s_fHurt').value), payPerMinute: num($('s_fPay').value),
+    cell: num($('s_fCell').value), noiseScale: num($('s_fScale').value), warp: num($('s_fWarp').value), rough: num($('s_fRough').value), flow: num($('s_fFlow').value), smooth: num($('s_fSmooth').value) }),
     monsters: (L.forest?.monsters ?? []).map((m) => ({ ...m, ...clean({ points: num($(`s_m_${m.id}_pts`).value), killSec: num($(`s_m_${m.id}_sec`).value), power: num($(`s_m_${m.id}_pow`).value), weight: num($(`s_m_${m.id}_w`).value) }) })) } } }),
 }, { after: 'outage' });
 

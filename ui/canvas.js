@@ -359,14 +359,18 @@ export class MapView {
     const { ctx } = this, cell = F.cell ?? 10;
     ctx.save();
     for (const k of F.forests) {
-      const r = k.r * 1.35, x0 = Math.floor((k.x - r) / cell), x1 = Math.ceil((k.x + r) / cell), y0 = Math.floor((k.y - r) / cell), y1 = Math.ceil((k.y + r) / cell);
-      for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) {
-        const cx = (i + 0.5) * cell, cy = (j + 0.5) * cell;
-        if (!inForestOne(k, { x: cx, y: cy })) continue;
-        const [sx, sy] = this.toScreen({ x: i * cell, y: (j + 1) * cell });
-        ctx.fillStyle = (i + j) % 3 ? '#123a1c' : '#0f3017';
-        ctx.globalAlpha = F.inside ? 0.35 : 0.97;
-        ctx.fillRect(sx, sy, cell * this.scale + 0.5, cell * this.scale + 0.5);
+      const G = k.grid;
+      if (!G) continue;
+      const w = G.cell * this.scale + 0.5;
+      ctx.globalAlpha = F.inside ? 0.35 : 0.97;
+      for (let j = 0; j < G.rows; j++) for (let i = 0; i < G.cols; i++) {
+        if (!G.bits[j * G.cols + i]) continue;
+        const gx = G.x0 + i, gy = G.y0 + j;
+        // edge cells lighter: the forest looks like it has a canopy edge
+        const edge = !G.bits[j * G.cols + i - 1] || !G.bits[j * G.cols + i + 1] || !G.bits[(j - 1) * G.cols + i] || !G.bits[(j + 1) * G.cols + i];
+        const [sx, sy] = this.toScreen({ x: gx * G.cell, y: (gy + 1) * G.cell });
+        ctx.fillStyle = edge ? '#1d5226' : (((gx * 73856093) ^ (gy * 19349663)) >>> 0) % 7 < 3 ? '#0f3017' : '#123a1c';
+        ctx.fillRect(sx, sy, w, w);
       }
       if (!F.inside) {
         const [mx, my] = this.toScreen(k);

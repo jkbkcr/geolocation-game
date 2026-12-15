@@ -584,7 +584,7 @@
       }
     ]
   },
-  "defaultsVersion": 55,
+  "defaultsVersion": 56,
   "backpack": 5,
   "zoneTypes": {
     "_note": "5 zones get a type from the game seed at the start (no rotation). The forge stays its own fixed polygon.",
@@ -703,7 +703,7 @@
     "count": 1,
     "radius": 70,
     "speed": 10,
-    "cell": 10,
+    "cell": 8,
     "spawnEvery": 2,
     "lifeMin": 12,
     "killRadius": 15,
@@ -741,7 +741,11 @@
       }
     ],
     "payPerMinute": 8,
-    "irregular": 0.3
+    "noiseScale": 30,
+    "warp": 1.1,
+    "rough": 0.75,
+    "flow": 0.3,
+    "smooth": 2
   },
   "_les": "LES variant (fantasy). Forest replaces contamination; outage is called Kletba in the UI."
 }
