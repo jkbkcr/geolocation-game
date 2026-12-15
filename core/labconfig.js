@@ -18,7 +18,17 @@ export function applyOverrides(gameData, labData, overrides = {}) {
   const { clues, journal, items: _i, contamination: _c, paint: _p, ...rest } = overrides.lab ?? {};
   if (rest.forge) rest.forge = { ...rest.forge, recipes: undefined };
   if (rest.forest) rest.forest = { ...rest.forest, monsters: undefined, spawn: undefined };
+  // Event types: the list comes from lab.json (removed events never come back
+  // from a saved copy); from the phone only on/off and length per event.
+  const savedEv = rest.events?.types;
+  if (rest.events) rest.events = { ...rest.events, types: undefined };
   const lab = merge(labData, rest);
+  if (Array.isArray(savedEv) && Array.isArray(lab.events?.types)) {
+    lab.events = { ...lab.events, types: lab.events.types.map((t) => {
+      const o = savedEv.find((x) => x?.id === t.id);
+      return o ? { ...t, ...(o.on != null ? { on: o.on } : {}), ...(o.durationMin != null ? { durationMin: o.durationMin } : {}) } : t;
+    }) };
+  }
   if (clues) lab.clues = clues;
   if (journal) lab.journal = journal;
   // Messages: settings saved on a phone keep their own list, but default

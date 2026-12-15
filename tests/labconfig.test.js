@@ -44,3 +44,18 @@ test('saving keeps only values that differ from the defaults', async () => {
     lab: { savedWith: 38, seed: '', startAt: '', beacon: { every: 5, radius: 20 }, messages: [{ text: 'a', at: 1 }], items: [{ name: 'Meč', id: 's', codes: ['x'] }] } }, gameData, labData);
   assert.deepEqual(d, { game: { revealDelaySec: 5 }, lab: { savedWith: 38, beacon: { radius: 20 } } });
 });
+
+test('event types come from lab.json; saved copies keep only on/off and length', async () => {
+  const fs = await import('node:fs');
+  const defs = JSON.parse(fs.readFileSync(new URL('../data/lab.json', import.meta.url)));
+  const saved = { events: { startMin: [20, 30], types: [
+    { id: 'timeHunt', name: 'Hon na čas', durationMin: 10 }, { id: 'gates', name: 'Zavřené brány' },
+    { id: 'drought', name: 'Sucho', durationMin: 7, on: false }] } };
+  const r = applyOverrides({ settings: {}, points: [] }, defs, { lab: saved });
+  const ids = r.lab.events.types.map((t) => t.id);
+  assert.deepEqual(ids, defs.events.types.map((t) => t.id));
+  assert.ok(!ids.includes('timeHunt') && !ids.includes('gates'));
+  const d = r.lab.events.types.find((t) => t.id === 'drought');
+  assert.equal(d.durationMin, 7); assert.equal(d.on, false);
+  assert.deepEqual(r.lab.events.startMin, [20, 30]);
+});
