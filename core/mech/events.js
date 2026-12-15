@@ -60,8 +60,23 @@ export function gates(state, game) {
   return out.map((p) => ({ ...p, r: e.radius ?? 15 }));
 }
 
-// Lab tick: entering a closed gate costs points.
+// Rozbitý batoh: with more items than fit, the player has dropSec seconds
+// to throw some away (or hide one in the Kaple); then the newest go.
+function tickBag(state, game, t) {
+  const lim = bagLimit(state, game, t), items = state.lab.items ?? [];
+  if (lim == null || items.length <= lim) return state.lab.bagOver != null ? { ...state, lab: { ...state.lab, bagOver: null } } : state;
+  const since = state.lab.bagOver ?? t;
+  if (t - since < (gameEvent(state, game).dropSec ?? 60) * 1000) return state.lab.bagOver == null ? { ...state, lab: { ...state.lab, bagOver: t } } : state;
+  const gone = items.slice(lim);
+  let s = { ...state, lab: { ...state.lab, items: items.slice(0, lim), bagOver: null } };
+  for (const x of gone) s = addPoints(s, 'item', 0, `🎒 Rozbitý batoh: vypadl předmět (${x.id})`, t);
+  return s;
+}
+export const bagDropInMs = (state, game, t) => (state.lab?.bagOver != null ? Math.max(0, (gameEvent(state, game).dropSec ?? 60) * 1000 - (t - state.lab.bagOver)) : null);
+
+// Lab tick: entering a closed gate costs points; the broken backpack.
 export function tickEvents(state, game, t) {
+  state = tickBag(state, game, t);
   if (!eventActive(state, game, t, 'gates') || !state.position) {
     return state.lab.gateIn ? { ...state, lab: { ...state.lab, gateIn: null } } : state;
   }
@@ -85,6 +100,7 @@ export function eventsView(state, game, now) {
     gates: e.id === 'gates' && g >= e.startMs && g < e.endMs ? gates(state, game) : [],
     hideMe: e.id === 'mapOutage' && g >= e.startMs && g < e.endMs,
     announce: g < 90000, // first 1.5 min: tell the player what's coming
+    bag: e.id === 'brokenBag' && g >= e.startMs && g < e.endMs ? { slots: e.slots ?? 3, have: (state.lab?.items ?? []).length, dropInMs: bagDropInMs(state, game, now) } : null,
     startMin: Math.round(e.startMs / 60000),
   };
 }

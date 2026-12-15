@@ -19,7 +19,7 @@ loadLab(game, {
 const fix = (x, y) => ({ ...toLatLon(game.origin, x, y), accuracy: 5 });
 const all = (s, t) => ['dark', 'score', 'beacon', 'codes'].reduce((s, m) => reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t }, game), s);
 
-test('lab: zone time scores, zone goes dark and locks its clue, beacon pays on move', () => {
+test('lab: zone goes dark and locks its clue, beacon pays on move', () => {
   let s = all(initialState(game), 0);
   s = reduce(s, { type: 'lab:start', t: 0 }, game);
   // Stand at p1 (-25, 5), inside 'square'
@@ -28,7 +28,6 @@ test('lab: zone time scores, zone goes dark and locks its clue, beacon pays on m
     s = reduce(s, { type: 'tick', t }, game);
   }
   let v = view(s, game, 90000);
-  assert.ok(v.lab.zoneMin >= 1.4 && v.lab.zoneMin <= 1.6, `zone minutes ${v.lab.zoneMin}`);
   assert.equal(v.lab.beaconHits, 1, 'inside the origin beacon when it moved at 1 min');
   assert.equal(v.focus.canInvestigate, true);
   // After 2 min the square is dark: no more zone time, clue locked
@@ -38,7 +37,6 @@ test('lab: zone time scores, zone goes dark and locks its clue, beacon pays on m
   }
   v = view(s, game, 180000);
   assert.deepEqual(v.lab.dark, ['namesti']);
-  assert.ok(v.lab.zoneMin < 2.1);
   assert.equal(v.focus.canInvestigate, false);
   assert.equal(v.focus.locked, true);
 });
@@ -146,12 +144,13 @@ test('points overview: log + zones + clues; fixed start waits; one seed for all'
   loadLab(g, { seed: 'abc', points: { perZoneMinute: 2 }, beacon: { mode: 'area', count: 3, every: 0.5, radius: 25, spots: [] } });
   let s = reduce(initialState(g), { type: 'lab:toggle', mechanic: 'score', on: true, t: 0 }, g);
   s = reduce(s, { type: 'lab:start', t: 0 }, g);
-  s = { ...s, lab: { ...s.lab, zoneMs: { namesti: 150000 } } };
+  s = addPoints(s, 'zone', 5, 'Nová zóna', 500);
   s = addPoints(s, 'outage', -10, 'Porucha', 1000);
   const o = pointsOverview(s, g, 5000);
   assert.equal(o.total, -5);  // 2.5 min * 2 b = 5, porucha -10
   assert.deepEqual(o.bySrc.map((b) => b.src).sort(), ['outage', 'zone']);
   assert.equal(o.log[0].label, 'Porucha');
+  assert.equal(o.log.length, 2, 'zone visits are in the history too');
   // same seed -> same numbers, whatever the start time
   const a = gameRng(s, g, 'x')(), b = gameRng({ lab: { startedAt: 99 } }, g, 'x')();
   assert.equal(a, b);
@@ -171,7 +170,7 @@ const game2 = loadGame(JSON.parse(readFileSync(new URL('./fixture-game.json', im
 loadLab(game2, { points: { perZoneMinute: 1 }, end: { at: 2 }, dark: { at: 1, every: 1, duration: 1 } });
 const on2 = (s) => ['score', 'dark'].reduce((s, m) => reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, game2), s);
 
-test('review: the scheduled end really ends the game (no more zone points)', () => {
+test('review: the scheduled end really ends the game', () => {
   let s = on2(initialState(game2));
   s = reduce(s, { type: 'lab:start', t: 0 }, game2);
   for (let t = 0; t <= 300000; t += 5000) {
@@ -181,7 +180,6 @@ test('review: the scheduled end really ends the game (no more zone points)', () 
   const v = view(s, game2, 300000);
   assert.equal(v.lab.status, 'ended');
   assert.equal(s.lab.endedAt, 120000, 'ends exactly at +2 min');
-  assert.ok(v.lab.zoneMin <= 2.01, `zone minutes ${v.lab.zoneMin}`);
   assert.equal(v.lab.elapsedMs, 120000, 'clock stops at the end');
 });
 

@@ -33,30 +33,29 @@ const startAll = (g, seed = '1234', mechs = ['score', 'inventory', 'zonetypes', 
 const go = (g, s, p, t) => reduce(reduce(s, { type: 'position', fix: fix(g, p), t }, g), { type: 'tick', t }, g);
 const stay = (g, s, p, t0, t1) => { for (let t = t0; t <= t1; t += 5000) s = go(g, s, p, t); return s; };
 
-test('first visit of a zone pays once (after visitSec), sword multiplies it', () => {
+test('first visit of a zone pays once (after visitSec), only with a sword', () => {
   const g = real({ events: undefined });
   const z = g.zones[0], p = zoneAt(g, z.id);
   let s = startAll(g, '1234', ['score', 'inventory']);
-  s = stay(g, s, p, 0, 5000);
-  assert.equal(s.lab.log.filter((e) => e.src === 'zone').length, 0, 'not yet after 5 s');
-  s = stay(g, s, p, 10000, 60000);
-  const z1 = s.lab.log.filter((e) => e.src === 'zone');
-  assert.equal(z1.length, 1); assert.equal(z1[0].pts, 15);
-  // with a sword the next new zone pays ×2
+  s = stay(g, s, p, 0, 60000);
+  assert.equal(s.lab.log.filter((e) => e.src === 'zone').length, 0, 'no sword: nothing');
   s = reduce(s, { type: 'lab:give', id: 'sword', t: 61000 }, g);
-  const z2 = g.zones[5];
-  s = stay(g, s, zoneAt(g, z2.id), 65000, 90000);
-  assert.equal(s.lab.log.filter((e) => e.src === 'zone').at(-1).pts, 30);
+  s = stay(g, s, p, 65000, 65000);
+  assert.equal(s.lab.log.filter((e) => e.src === 'zone').length, 0, 'not yet after 5 s');
+  s = stay(g, s, p, 75000, 120000);
+  const z1 = s.lab.log.filter((e) => e.src === 'zone');
+  assert.equal(z1.length, 1); assert.equal(z1[0].pts, 30);
 });
 
 test('last 10 minutes: gains count ×2', () => {
   const g = real();
   let s = startAll(g, '1234', ['score', 'inventory']);
+  s = reduce(s, { type: 'lab:give', id: 'sword', t: 0 }, g);
   s = stay(g, s, { x: 9999, y: 9999 }, 0, 51 * 60000);
   assert.ok(s.lab.finalGameMs === 50 * 60000, `final from ${s.lab.finalGameMs}`);
   s = stay(g, s, zoneAt(g, g.zones[0].id), 51 * 60000, 52 * 60000);
   const e = s.lab.log.filter((x) => x.src === 'zone').at(-1);
-  assert.equal(e.pts, 30); assert.match(e.label, /×2 závěr/);
+  assert.equal(e.pts, 60); assert.match(e.label, /×2 závěr/);
 });
 
 test('quests: open at 30 min, reach it = points and the next; miss = chain over', () => {
@@ -118,4 +117,35 @@ test('Kaple hides one item; Rozvodna repairs only on request; battery can be the
     s = reduce(s, { type: 'lab:pickPart', id: 'battery', t: k0 + 200000 }, g);
     assert.ok(s.lab.items.some((x) => x.id === 'battery'), 'battery as the part');
   }
+});
+
+test('v58: 6 special zones spread over the map, some zones only clues, broken bag forces a drop', async () => {
+  const { zoneLayout } = await import('../core/mech/zonetypes.js');
+  const { isPointHidden } = await import('../core/mech/places.js');
+  const g = real();
+  for (const seed of ['11', '22', '33']) {
+    const s = startAll(g, seed, ['zonetypes', 'zoneclues', 'inventory']);
+    const L = zoneLayout(s, g);
+    const ids = Object.keys(L.types);
+    assert.equal(ids.length, 6, 'incl. Kovárna');
+    assert.ok(Object.values(L.types).some((t) => t.id === 'forge'));
+    const P = ids.map((id) => require0(g, g.zones.find((z) => z.id === id).point));
+    let mn = Infinity;
+    for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) mn = Math.min(mn, Math.hypot(P[i].x - P[j].x, P[i].y - P[j].y));
+    assert.ok(mn > 60, `special zones at least 60 m apart (${Math.round(mn)})`);
+    assert.equal(L.inactive.length, g.lab.zoneClues);
+    assert.ok(L.inactive.every((id) => !L.types[id]));
+    const zc = g.points.filter((p) => p.zoneClue);
+    assert.equal(zc.filter((p) => !isPointHidden(s, g, p)).length, g.lab.zoneClues, 'their clues show');
+  }
+  // broken bag
+  let seed = null;
+  for (let i = 0; i < 200 && !seed; i++) if (gameEvent(startAll(g, String(2000 + i)), g).id === 'brokenBag') seed = String(2000 + i);
+  let s = startAll(g, seed);
+  for (let i = 0; i < 5; i++) s = reduce(s, { type: 'lab:give', id: 'rag', t: 1000 }, g);
+  const e = gameEvent(s, g);
+  for (let t = e.startMs; t <= e.startMs + 30000; t += 5000) s = reduce(s, { type: 'tick', t }, g);
+  assert.equal(s.lab.items.length, 5, 'a minute to choose');
+  for (let t = e.startMs + 35000; t <= e.startMs + 70000; t += 5000) s = reduce(s, { type: 'tick', t }, g);
+  assert.equal(s.lab.items.length, 3, 'then the newest fall out');
 });

@@ -485,24 +485,6 @@
   },
   "forge": {
     "name": "Kovárna",
-    "polygon": [
-      [
-        49.321031,
-        13.701314
-      ],
-      [
-        49.32103,
-        13.701582
-      ],
-      [
-        49.320745,
-        13.701478
-      ],
-      [
-        49.320811,
-        13.70123
-      ]
-    ],
     "craftSec": 20,
     "recipes": [
       {
@@ -567,44 +549,56 @@
       }
     ]
   },
-  "defaultsVersion": 54,
+  "defaultsVersion": 55,
   "backpack": 5,
   "zoneTypes": {
-    "_note": "5 zones get a type from the game seed at the start (no rotation). The forge stays its own fixed polygon.",
+    "_note": "6 zone types (incl. the Kovárna) placed by the seed at the start, spread over the map (each next one far from the others). No rotation.",
     "libraryCooldownMin": 5,
     "tradeGive": 2,
     "zones": [],
     "types": [
       {
+        "id": "forge",
+        "name": "Kovárna",
+        "icon": "⚒",
+        "text": "Tady z předmětů vykováš silnější (20 s, musíš zůstat uvnitř). Vidíš jen recepty, které znáš.",
+        "color": "#ff8c2a"
+      },
+      {
         "id": "library",
         "name": "Knihovna",
         "icon": "📚",
-        "text": "Jednou za návštěvu se nauč nový recept. Po odchodu musíš 5 min počkat na další."
+        "text": "Jednou za návštěvu se nauč nový recept. Po odchodu musíš 5 min počkat na další.",
+        "color": "#5aa0ff"
       },
       {
         "id": "power",
         "name": "Rozvodna",
         "icon": "⚡",
-        "text": "Jednou za hru tu můžeš tlačítkem opravit poruchu na dálku (kdy, je na tobě). Dokud tu jsi, nabíjejí se předměty s baterií (z prázdné na plnou za 3 min)."
+        "text": "Jednou za hru tu můžeš tlačítkem opravit poruchu na dálku (kdy, je na tobě). Dokud tu jsi, nabíjejí se předměty s baterií (z prázdné na plnou za 3 min).",
+        "color": "#ffe040"
       },
       {
         "id": "market",
         "name": "Tržiště",
         "icon": "🏪",
-        "text": "Vyměň 2 základní předměty za 1 základní. Mouku koupíš za 1 základní předmět nebo díl, chléb prodáš za 30 b."
+        "text": "Vyměň 2 základní předměty za 1 základní. Mouku koupíš za 1 základní předmět nebo díl, chléb prodáš za 30 b.",
+        "color": "#40d090"
       },
       {
         "id": "chapel",
         "name": "Kaple",
         "icon": "🕯",
         "text": "Bezpečné místo (mraky zamoření tu neškodí, porucha tu nevypukne) a skrýš na 1 předmět: ulož ho tu a později si ho vyzvedni.",
-        "safe": true
+        "safe": true,
+        "color": "#d080ff"
       },
       {
         "id": "bakery",
         "name": "Pekárna",
         "icon": "🍞",
-        "text": "Z mouky tu upečeš chléb (1 min, musíš zůstat uvnitř). Cenu chleba vidíš vždy v Inventáři."
+        "text": "Z mouky tu upečeš chléb (1 min, musíš zůstat uvnitř). Cenu chleba vidíš vždy v Inventáři.",
+        "color": "#e0a860"
       }
     ],
     "breadPrice": 30,
@@ -669,7 +663,8 @@
         "icon": "🎒",
         "durationMin": 10,
         "slots": 3,
-        "text": "Do batohu se vejdou jen 3 předměty. Co je navíc, zůstane, ale nic nového nepřibude."
+        "text": "Do batohu se vejdou jen 3 předměty. Co máš navíc, musíš do minuty vyhodit (nebo schovat v Kapli), jinak vypadnou nejnovější.",
+        "dropSec": 60
       },
       {
         "id": "timeHunt",
@@ -680,5 +675,6 @@
         "text": "Body za první návštěvu zóny jsou plné jen prvních 10 minut, potom poloviční."
       }
     ]
-  }
+  },
+  "zoneClues": 7
 }

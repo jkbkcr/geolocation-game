@@ -1,11 +1,12 @@
 // One entry point for the mechanics in this folder, so core/lab.js only
 // needs a few one-line hooks: actions, tick, score sources, view.
 import { tickOutage, outageView, initialOutage, reduceRemoteFix } from './outage.js';
-import { tickContamination, contaminationView, contaminationPoints, suitPoints, isContaminated } from './contamination.js';
+import { tickContamination, contaminationView, contaminationPoints, suitPoints } from './contamination.js';
 import { journalEntries, reduceNote } from './journal.js';
-import { attachPlaces, isPointHidden } from './places.js';
+import { attachZoneClues, isPointHidden } from './places.js';
 import { attachPaint, paintAt, paintScore, paintView } from './paint.js';
 import { giveItem, zoneRate, inventoryView, attachForge, forgeFence, reduceCraft, tickForge, giveRandom, effect, tickBattery, reduceDrop, reducePickPart, partFence } from './inventory.js';
+import { inactiveZones, isZoneActive, zoneOfType } from './zonetypes.js';
 import { libraryFence, reduceBank, reduceLearn, reduceTrade, reduceBuy, reduceSell, reduceBake, tickZoneTypes, zoneTypesView } from './zonetypes.js';
 import { outageZone } from './outage.js';
 import { attachBoundary, boundaryFence, boundaryView, insideBoundary } from './boundary.js';
@@ -13,17 +14,17 @@ import { zoneEarns, isPlaying, addPoints } from '../lab.js';
 import { tickEvents, eventsView, visitFactor } from './events.js';
 import { tickQuests, questsView } from './quests.js';
 
-export { isContaminated, isPointHidden, giveItem, giveRandom, effect, insideBoundary };
+export { inactiveZones, isZoneActive, isPointHidden, giveItem, giveRandom, effect, insideBoundary };
 
 // Called once from loadLab: precompute shapes for the mechanics here.
 export function attachMech(game, data) {
-  attachPlaces(game, data.codes ?? []);
+  attachZoneClues(game);
 }
 export function attachMechAfter(game) {
   attachPaint(game); attachForge(game); attachBoundary(game);
 }
 export const MECH_ACTIONS = ['lab:note', 'lab:noteDelete', 'lab:craft', 'lab:drop', 'lab:learn', 'lab:trade', 'lab:buy', 'lab:sell', 'lab:bake', 'lab:pickPart', 'lab:bank', 'lab:remoteFix'];
-export const initialMech = () => ({ outage: initialOutage(), contamMs: {}, notes: [], painted: {}, items: [], got: {}, zoneBonusMs: {}, inForge: false, crafting: null, outside: false, outsideCount: 0 });
+export const initialMech = () => ({ outage: initialOutage(), contamMs: {}, notes: [], painted: {}, items: [], got: {}, inForge: false, crafting: null, outside: false, outsideCount: 0 });
 
 const on = (state, m) => !!state.lab?.enabled?.[m];
 
@@ -49,31 +50,25 @@ export function tickMech(state, game, t, dt) {
   if (on(s, 'events')) s = tickEvents(s, game, t);
   if (on(s, 'quests')) s = tickQuests(s, game, t);
   if (on(s, 'inventory')) s = tickZoneTypes(tickBattery(tickForge(s, game, t, dt), game, dt), game, t, dt); // Pekárna, Rozvodna
-  // Items (e.g. the sword): zones pay faster; Ochranný oblek: contaminated
-  // zones pay more. The extra is kept apart so the overview shows it as its own line.
   if (!on(s, 'score')) return s;
-  s = zoneVisits(s, game, t);
-  if (!(game.lab?.points?.perZoneMinute > 0)) return s; // old rule: points for time in zones
-  const contam = on(s, 'contamination') ? effect(s, game, 'contamPays') : null;
-  const bonus = { ...(s.lab.zoneBonusMs ?? {}) };
-  let changed = false;
-  for (const z of game.zones) {
-    if (!s.zones[z.id]?.inside || !zoneEarns(s, game, z.id, t)) continue;
-    const rate = zoneRate(s, game) * (contam && isContaminated(s, game, z.id, t) ? contam : 1);
-    if (rate !== 1) { bonus[z.id] = (bonus[z.id] ?? 0) + dt * (rate - 1); changed = true; }
-  }
-  return changed ? { ...s, lab: { ...s.lab, zoneBonusMs: bonus } } : s;
+  s = zoneVisits(s, game, t, dt);
+  return s;
 }
 
-// First visit of a zone: a one-off reward once you've been inside visitSec
-// (so walking past the edge doesn't count). Meč / Ostrý meč multiply it;
-// event "Hon na čas" halves it after its time limit.
-function zoneVisits(state, game, t) {
+// First visit of a zone WITH A SWORD: a one-off reward once you've been
+// inside visitSec (walking past the edge doesn't count). Without a sword
+// nothing happens and the zone stays new. Meč ×2, Ostrý meč ×2.5 of
+// perZoneVisit; event "Hon na čas" halves it after its time limit.
+function zoneVisits(state, game, t, dt) {
   const P = game.lab?.points ?? {};
   if (!(P.perZoneVisit > 0)) return state;
-  let s = state;
+  // Time of the current stay in each zone (starts again after leaving)
+  const vm = {}, sword = zoneRate(state, game) > 1; // only time with a sword counts
+  for (const z of game.zones) if (sword && state.zones[z.id]?.inside) vm[z.id] = (state.lab.visitMs?.[z.id] ?? 0) + dt;
+  let s = { ...state, lab: { ...state.lab, visitMs: vm } };
   for (const z of game.zones) {
-    if (s.lab.visited?.[z.id] != null || (s.lab.zoneMs?.[z.id] ?? 0) < (P.visitSec ?? 10) * 1000) continue;
+    if (s.lab.visited?.[z.id] != null || !isZoneActive(s, game, z.id) || !(zoneRate(s, game) > 1)) continue;
+    if (!s.zones[z.id]?.inside || (s.lab.visitMs?.[z.id] ?? 0) < (P.visitSec ?? 10) * 1000) continue;
     const pts = Math.round(P.perZoneVisit * zoneRate(s, game) * visitFactor(s, game, t));
     s = { ...s, lab: { ...s.lab, visited: { ...(s.lab.visited ?? {}), [z.id]: t } } };
     s = addPoints(s, 'zone', pts, `Nová zóna: ${z.name}`, t);
@@ -100,9 +95,6 @@ export function mechScore(state, game, { now }) {
   if (on(state, 'paint')) items.push(...paintScore(state, game));
   const pb = Math.floor((state.lab?.paintBonus ?? 0) * (game.lab?.paint?.perCell ?? 0.5));
   if (on(state, 'paint') && pb) items.push({ src: 'item', pts: pb, label: 'Barevný válec' });
-  const bonusMin = Object.values(state.lab?.zoneBonusMs ?? {}).reduce((a, b) => a + b, 0) / 60000;
-  const bonus = Math.floor(bonusMin * (game.lab?.points?.perZoneMinute ?? 1));
-  if (bonus) items.push({ src: 'item', pts: bonus, label: 'Rychlejší body v zónách' });
   const c = contaminationPoints(state, game);
   if (c) items.push({ src: 'contamination', pts: c, label: 'Čas v zamoření' });
   const sp = suitPoints(state, game);
@@ -159,6 +151,7 @@ export function mechAlerts(m) {
   else if (Q?.nextInMs != null && Q.nextInMs <= 60000) out.push({ kind: 'info', text: `🧭 Další výprava za ${mmss(Q.nextInMs)}` });
   // Náhodná událost
   const E = m?.event;
+  if (E?.bag && E.bag.have > E.bag.slots) out.push({ kind: 'danger', text: `🎒 ROZBITÝ BATOH: vejdou se jen ${E.bag.slots} předměty, máš ${E.bag.have}. Vyhoď je v Inventáři${E.bag.dropInMs != null ? `, jinak za ${mmss(E.bag.dropInMs)} vypadnou nejnovější` : ''}.` });
   if (E?.active) out.push({ kind: 'warn', text: `${E.icon ?? '❗'} ${E.name}${E.endsInMs != null ? ` – ještě ${mmss(E.endsInMs)}` : ''}: ${E.text}` });
   else if (E?.announce) out.push({ kind: 'info', text: `${E.icon ?? '❗'} Událost této hry: ${E.name}${E.startMin ? ` (od ${E.startMin}. minuty)` : ''} – ${E.text}` });
   else if (E && E.startsInMs > 0 && E.startsInMs <= 60000) out.push({ kind: 'info', text: `${E.icon ?? '❗'} Za ${mmss(E.startsInMs)} začne událost: ${E.name}` });
@@ -183,9 +176,11 @@ export function mechView(state, game, now) {
     inventory: on(state, 'inventory') ? inventoryView(state, game, now) : null,
     boundary: on(state, 'boundary') ? boundaryView(state, game) : null,
     compass: !!effect(state, game, 'compass'),
-    places: game.points.filter((p) => p.unlock && !isPointHidden(state, game, p)).map((p) => ({ id: p.id, title: p.title })),
     quests: on(state, 'quests') ? questsView(state, game, now) : null,
     event: on(state, 'events') ? eventsView(state, game, now) : null,
-    forgeAt: (() => { const q = game.lab?.forge?.shape?.points; return q?.length ? { x: q.reduce((a, b) => a + b.x, 0) / q.length, y: q.reduce((a, b) => a + b.y, 0) / q.length } : null; })(),
+    forgeAt: (() => { // Kovárna: its zone (zone types) or the fixed polygon
+      const z = game.zones.find((x) => x.id === zoneOfType(state, game, 'forge')[0]);
+      const q = z ? z.shape.points : game.lab?.forge?.shape?.points;
+      return q?.length ? { x: q.reduce((a, b) => a + b.x, 0) / q.length, y: q.reduce((a, b) => a + b.y, 0) / q.length } : null; })(),
   };
 }

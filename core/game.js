@@ -41,7 +41,7 @@ export function loadGame(data) {
 // the spot. The shift is derived from the point id, so it's the same on
 // every phone. Set "hint": false on a point to hide its outline, or
 // "hint": { "radius": 80, "center": [lat, lon] } to set it by hand.
-function hintArea(p, center, settings, loc) {
+export function hintArea(p, center, settings, loc) {
   if (p.hint === false) return null;
   const radius = p.hint?.radius ?? settings.hintRadius;
   if (p.hint?.center) return { type: 'circle', center: loc(p.hint.center), radius };

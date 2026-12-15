@@ -23,28 +23,48 @@ export function waypoints(game) {
   if (game.lab._cloudPts) return game.lab._cloudPts;
   const pts = [];
   for (const z of game.zones) if (z.point) pts.push(toLocal(game.origin, z.point[0], z.point[1]));
-  for (const p of game.points) if (!p.unlock) pts.push(p.shape.center);
+  for (const p of game.points) if (!p.zoneClue) pts.push(p.shape.center);
   game.lab._cloudPts = pts.length ? pts : [{ x: 0, y: 0 }];
   return game.lab._cloudPts;
 }
 
-// The route of cloud i: a list of waypoints, each at least 60 m from the last.
+// Routes of all clouds of a group, built together so they keep apart: the
+// cloud that reaches its waypoint first picks the next one, out of 20 random
+// waypoints at least 60 m away, the one farthest from where the other clouds
+// are heading. Group 0 = contamination clouds, group 100 = LES forests.
 const memo = new WeakMap();
-function route(state, game, i) {
+function routes(state, game, base) {
   const m = memo.get(game) ?? new Map(); memo.set(game, m);
-  const key = `${gameSeed(state, game)}|${i}`;
+  const n = Math.max(1, Math.round((base >= 100 ? game.lab?.forest?.count : cfg(game)?.count) ?? 1));
+  const key = `${gameSeed(state, game)}|${base}|${n}`;
   if (!m.has(key)) {
-    const pts = waypoints(game), rnd = gameRng(state, game, `cloud:${i}`);
-    const r = [pts[Math.floor(rnd() * pts.length)]];
-    while (r.length < 400) {
-      let p;
-      for (let k = 0; k < 20; k++) { p = pts[Math.floor(rnd() * pts.length)]; if (dist(p, r[r.length - 1]) >= 60) break; }
-      r.push(p);
+    const pts = waypoints(game), rnd = gameRng(state, game, `clouds:${base}`), R0 = [];
+    const R = Array.from({ length: n }, (_, i) => {
+      // start points spread out too
+      let best = null, bd = -1;
+      for (let k = 0; k < 20; k++) { const p = pts[Math.floor(rnd() * pts.length)]; const d = i ? Math.min(...Array.from({ length: i }, (_, j) => dist(p, R0[j]))) : 0; if (d > bd) { bd = d; best = p; } }
+      R0[i] = best; return [best];
+    });
+    const len = new Array(n).fill(0);
+    while (R.some((r) => r.length < 400)) {
+      let i = 0; for (let j = 1; j < n; j++) if (len[j] < len[i]) i = j; // reaches its waypoint first
+      const cur = R[i][R[i].length - 1];
+      let best = null, bd = -1;
+      for (let k = 0; k < 20; k++) {
+        const p = pts[Math.floor(rnd() * pts.length)];
+        if (dist(p, cur) < 60) continue;
+        const d = n > 1 ? Math.min(...R.filter((_, j) => j !== i).map((r) => dist(p, r[r.length - 1]))) : 0;
+        if (d > bd) { bd = d; best = p; }
+      }
+      best ??= pts[Math.floor(rnd() * pts.length)];
+      len[i] += dist(cur, best); R[i].push(best);
+      if (R[i].length >= 400) len[i] = Infinity;
     }
-    m.set(key, r);
+    m.set(key, R);
   }
   return m.get(key);
 }
+export const route = (state, game, i) => routes(state, game, i >= 100 ? 100 : 0)[i % 100];
 
 // Where cloud i is after `walked` metres along its route.
 function along(r, walked) {
@@ -70,9 +90,6 @@ export function cloudsAt(state, game, now) {
 export const inCloud = (clouds, p) => !!p && clouds.some((c) => dist(c, p) <= c.r);
 const inSafeZone = (state, game) => safeZones(state, game).some((z) => state.zones?.[z]?.inside);
 
-// Old zone-based API: no zone is "contaminated" any more.
-export const isContaminated = () => false;
-export const contaminatedNow = () => null;
 
 // Lab tick: time inside a cloud (loss or, with the suit, gain) and wiping
 // painted squares under the clouds.

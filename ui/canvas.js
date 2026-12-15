@@ -201,22 +201,28 @@ export class MapView {
 
   drawZone(z, active, dark) {
     const { ctx } = this;
-    if (dark) z = { ...z, color: '#2a2a2a', name: `${z.name} (tma)` };
-    this.shapePath(z.shape);
-    // Painting on: zones start blank (faint), painted cells are drawn by drawPaint
-    const blank = !!this.view?.lab?.mech?.paint;
-    ctx.globalAlpha = blank ? (active ? 0.12 : 0.06) : active ? 0.45 : 0.22; ctx.fillStyle = z.color ?? '#446'; ctx.fill();
-    ctx.globalAlpha = 1; ctx.strokeStyle = z.color ?? '#446'; ctx.lineWidth = active ? 3 : 2; ctx.stroke();
-    if (active) { ctx.globalAlpha = 0.5; ctx.strokeStyle = '#aaa'; ctx.lineWidth = 1; ctx.stroke(); }
-    ctx.globalAlpha = 1;
-    // Label just inside the top edge, so it doesn't sit under the position dot
-    const c = z.shape.type === 'circle' ? z.shape.center : centroid(z.shape.points);
-    const top = z.shape.type === 'circle' ? c.y + z.shape.radius : Math.max(...z.shape.points.map((p) => p.y));
-    const [x] = this.toScreen(c), [, y] = this.toScreen({ x: 0, y: top });
-    ctx.fillStyle = active ? '#d0d0d0' : '#9a9a9a'; ctx.font = (active ? 'bold ' : '') + '13px system-ui'; ctx.textAlign = 'center';
-    // Zone type (lab): icon + type in front, the place name stays
+    if (this.view?.lab?.inactive?.includes(z.id)) return; // sits out this game (only a clue)
+    if (dark) z = { ...z, color: '#2a2a2a' };
     const T = this.view?.lab?.mech?.zoneTypes?.byZone?.[z.id];
-    ctx.fillText(T ? `${T.icon} ${T.name} · ${z.name}` : z.name, x, y + 16);
+    this.shapePath(z.shape);
+    if (T) {
+      // Special zones (Kovárna, Knihovna…): their own colour, thick double edge, big icon + name
+      const col = T.color ?? '#ffb040';
+      ctx.globalAlpha = active ? 0.4 : 0.25; ctx.fillStyle = col; ctx.fill();
+      ctx.globalAlpha = 1; ctx.strokeStyle = '#000'; ctx.lineWidth = 7; ctx.stroke();
+      ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.stroke();
+      const c = z.shape.type === 'circle' ? z.shape.center : centroid(z.shape.points);
+      const [x, y] = this.toScreen(c);
+      ctx.font = '24px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(T.icon, x, y - 6);
+      ctx.font = 'bold 12px system-ui'; ctx.fillStyle = col; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+      ctx.strokeText(T.name, x, y + 16); ctx.fillText(T.name, x, y + 16); ctx.textBaseline = 'alphabetic';
+      return;
+    }
+    // Ordinary zones: just the outline (painting fills them in), no names
+    const blank = !!this.view?.lab?.mech?.paint;
+    ctx.globalAlpha = blank ? (active ? 0.12 : 0.05) : active ? 0.4 : 0.18; ctx.fillStyle = z.color ?? '#446'; ctx.fill();
+    ctx.globalAlpha = active ? 1 : 0.6; ctx.strokeStyle = z.color ?? '#446'; ctx.lineWidth = active ? 2.5 : 1.5; ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
   // Lab: contaminated zones (yellow-green hatching ☢) and the zone with an
@@ -279,13 +285,15 @@ export class MapView {
         for (const i of idx) { const c = cells[i]; if (!c) continue; const [x, y] = this.toScreen({ x: c.x - half, y: c.y + half }); ctx.fillRect(x, y, px, px); }
       }
       ctx.restore();
+      // Paint share only for the zone you stand in
+      if (!(this.view?.activeZones ?? []).includes(z.id) || this.view?.lab?.inactive?.includes(z.id)) continue;
       const share = P.shares[z.id] ?? 0;
       const c = z.shape.type === 'circle' ? z.shape.center : centroid(z.shape.points);
       const top = z.shape.type === 'circle' ? c.y + z.shape.radius : Math.max(...z.shape.points.map((p) => p.y));
       const [x] = this.toScreen(c), [, y] = this.toScreen({ x: 0, y: top });
       ctx.globalAlpha = 1; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center';
       ctx.fillStyle = share * 100 >= P.full ? '#9fe08a' : '#b0b0b0';
-      ctx.fillText(share * 100 >= P.full ? `✓ vybarveno ${Math.round(share * 100)} %` : `🎨 ${Math.round(share * 100)} %`, x, y + 31);
+      ctx.fillText(share * 100 >= P.full ? `✓ vybarveno ${Math.round(share * 100)} %` : `🎨 ${Math.round(share * 100)} %`, x, y + 16);
     }
   }
 
@@ -308,15 +316,14 @@ export class MapView {
     ctx.setLineDash([6, 6]); ctx.lineWidth = 1.5; ctx.strokeStyle = '#8a7a4a'; ctx.fillStyle = '#8a7a4a';
     for (const p of this.game.points) {
       if (!p.hintArea || found.has(p.id) || hidden.has(p.id)) continue;
-      // Places unlocked by a code: blue, with a pin
-      const col = p.unlock ? '#4ab0c0' : '#8a7a4a';
+      const col = '#8a7a4a';
       ctx.strokeStyle = col; ctx.fillStyle = col;
       this.shapePath(p.hintArea);
       ctx.globalAlpha = 0.06; ctx.fill();
       ctx.globalAlpha = 0.55; ctx.stroke();
       const [x, y] = this.toScreen(p.hintArea.center);
       ctx.globalAlpha = 0.6; ctx.font = '16px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(p.unlock ? '📍' : '?', x, y);
+      ctx.fillText('?', x, y);
     }
     ctx.restore();
   }
@@ -488,8 +495,7 @@ export class MapView {
     for (const p of this.game.points) {
       if (!found.has(p.id)) continue;
       const [x, y] = this.toScreen(p.shape.center);
-      ctx.fillStyle = '#6f8f6f'; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#7f957f'; ctx.font = '12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(p.title, x, y - 8);
+      ctx.fillStyle = '#6f8f6f'; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill(); // explored: just a dot
     }
   }
 

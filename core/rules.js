@@ -22,7 +22,7 @@ export function investigationStatus(state, pointId, now) {
 
 // What the UI needs, computed from state at time `now`.
 export function view(state, game, now) {
-  // Places unlocked by codes stay out of everything until their code is entered.
+  // Zone clues of zones that take part this game stay out of everything.
   const points = game.points.filter((p) => !isPointHidden(state, game, p));
   const activeZones = game.zones.filter((z) => state.zones[z.id]?.inside).map((z) => z.id);
 

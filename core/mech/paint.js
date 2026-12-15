@@ -8,6 +8,7 @@
 //   perCell: points per painted square; bonus: extra points at `full` %.
 import { signedDistance } from '../geo.js';
 import { effect } from './inventory.js';
+import { isZoneActive } from './zonetypes.js';
 
 const cfg = (game) => game.lab?.paint ?? {};
 // paint.needsBrush (default true): with the inventory on, painting needs a tool
@@ -51,7 +52,7 @@ export function paintAt(state, game, pos, accuracy) {
   const rate = effect(state, game, 'paintRate') ?? 1; // Barevný válec: new squares count more
   let painted = state.lab.painted ?? {}, changed = false, fresh = 0;
   for (const z of game.zones) {
-    if (signedDistance(pos, z.shape) > r) continue;
+    if (signedDistance(pos, z.shape) > r || !isZoneActive(state, game, z.id)) continue;
     const have = new Set(painted[z.id] ?? []);
     const before = have.size;
     cells[z.id].forEach((cell, i) => { if (Math.hypot(cell.x - pos.x, cell.y - pos.y) <= r) have.add(i); });

@@ -9,18 +9,19 @@ const clock = (t) => new Date(t).toLocaleTimeString('cs-CZ', { hour: '2-digit', 
 
 export const MECH_LABELS = {
   outage: 'Porucha', contamination: 'Zamoření', journal: 'Deník (indicie jako zápisy)',
-  paint: 'Vybarvování zón', inventory: 'Inventář, předměty a kovárna', boundary: 'Hranice hry', zonetypes: 'Typy zón (Knihovna, Rozvodna, Tržiště, Pekárna, Kaple)',
-  quests: 'Výpravy (30., 40., 50. minuta)', events: 'Náhodná událost',
+  paint: 'Vybarvování zón', inventory: 'Inventář, předměty a kovárna', boundary: 'Hranice hry', zonetypes: 'Zvláštní zóny (Kovárna, Knihovna, Rozvodna, Tržiště, Pekárna, Kaple)',
+  quests: 'Výpravy (30., 40., 50. minuta)', events: 'Náhodná událost', zoneclues: 'Část zón jen jako indicie',
 };
 export const MECH_HELP = {
   outage: 'V některé zóně vypukne porucha (⚠ červeně na mapě). Dojdi do ní do vypršení času a chvíli v ní zůstaň, tím ji opravíš. Když to nestihneš, přijdeš o body.',
   contamination: 'Od 8. minuty se po mapě pomalu posouvají mraky zamoření (☢ žlutozelené čtverečky). Dokud stojíš v mraku, ztrácíš body každou minutu a obrazovka bliká žlutě. Mrak taky maže vybarvené čtverečky zón (když je vybarvíš znovu, body se vrátí). Plynová maska tě ochrání před ztrátou, s Ochranným oblekem v mraku body naopak získáváš. V Kaplí ti mrak neublíží.',
+  zoneclues: 'Každou hru se 7 obyčejných zón vynechá: na mapě nejsou a v jejich bodě je místo nich indicie. Proto hra pokaždé vypadá trochu jinak.',
   quests: 'Ve 30. minutě se na mapě objeví místo výpravy 🧭. Máš 4 minuty, abys tam došel. Když to stihneš, ve 40. minutě přijde další a v 50. třetí, každá za víc bodů. Když jednu nestihneš, výpravy končí.',
   events: 'Každá hra má jednu náhodnou událost, kterou vidíš už na začátku (v Přehledu a v pruhu nad mapou, když se blíží): výpadek mapy, zavřené brány, sucho, rozbitý batoh nebo hon na čas.',
   journal: 'Každá prozkoumaná indicie nebo místo se zapíše do Deníku (tlačítko Deník dole). Můžeš si tam psát i vlastní poznámky.',
   paint: 'Na začátku jsou všechny zóny nevybarvené. Vybarvovat můžeš, jen když máš 🖌️ Štětec (nebo Barevný válec): kudy s ním v zóně projdeš, tam se vybarví. Za každý vybarvený kousek dostaneš body (velké zóny dají víc) a za skoro celou vybarvenou zónu bonus. Kolik procent máš, ukazuje 🎨 pod názvem zóny.',
   inventory: 'Předměty najdeš pod tlačítkem Inventář dole. Získáš je za chycený maják, za prozkoumanou indicii (s 50% šancí) a za opravenou poruchu. Do batohu se vejde 5 věcí. V Kovárně (⚒ na mapě) z nich vykuješ silnější předměty; Plynovou masku a Svítilnu umíš hned, další recepty se naučíš v Knihovně. Svítilna a Rádio běží na baterii (20 min): nabít ji jde jen v Rozvodně (⚡), z prázdné na plnou za 3 min. Za opravenou poruchu si vybereš díl nebo Baterii – hned na místě, odchodem ze zóny propadne.',
-  zonetypes: 'Pět zón má na začátku hry zvláštní typ (ikona u názvu na mapě): 📚 Knihovna – při každé návštěvě se nauč jeden nový recept, po odchodu musíš 5 min počkat na další. ⚡ Rozvodna – jednou za hru tu tlačítkem opravíš poruchu na dálku (kdy, je na tobě); dokud tu jsi, nabíjejí se předměty s baterií (Svítilna, Rádio), z prázdné na plnou za 3 min. 🏪 Tržiště – vyměň 2 základní předměty za 1, kup mouku za 1 základní předmět, prodej chléb za body (čím dál je Pekárna od Tržiště, tím víc). 🍞 Pekárna – z mouky upečeš chléb. 🕯 Kaple – bezpečné místo (mrak tu neškodí, porucha tu nevypukne) a skrýš na 1 předmět. Kovárna ⚒ je pořád na svém místě.',
+  zonetypes: 'Šest zón dostane na začátku hry zvláštní typ (barevné, s ikonou), rozmístěné po celé mapě a pokaždé jinde: ⚒ Kovárna – z předmětů tu vykováš silnější (vidíš jen recepty, které znáš). 📚 Knihovna – při každé návštěvě se nauč jeden recept, po odchodu 5 min čekání. ⚡ Rozvodna – jednou za hru tu tlačítkem opravíš poruchu na dálku; nabíjí předměty s baterií. 🏪 Tržiště – vyměň 2 základní předměty za 1, kup mouku, prodej chléb (čím dál je Pekárna, tím víc bodů). 🍞 Pekárna – z mouky upečeš chléb. 🕯 Kaple – bezpečí a skrýš na 1 předmět.',
   boundary: 'Červená přerušovaná čára je hranice hry. Když ji překročíš, obrazovka tě upozorní a dokud se nevrátíš, nezískáváš body za zóny, maják ani vybarvování. Majáky se objevují jen uvnitř.',
 };
 
@@ -134,6 +135,10 @@ export class MechUI {
       $('invBtn').classList.toggle('forge', !!F?.inside || inLib || !!mk || !!bk?.inside || (M.partsToPick ?? 0) > 0 || !!Z?.chapel?.inside || !!Z?.here?.some((h) => h.id === 'power'));
       // Díl za opravu: pick one of the parts
       $('partWrap').hidden = !(M.partsToPick > 0);
+      // Rozbitý batoh: open the Inventář once so the player throws things away
+      const bag = M.event?.bag;
+      if (bag && bag.have > bag.slots && !this.bagShown && !$('inventory').open) { this.bagShown = true; $('inventory').showModal(); }
+      if (!bag) this.bagShown = false;
       // A new part to pick: open the Inventář at once (pick before leaving the zone)
       if ((M.partsToPick ?? 0) > (this.lastParts ?? 0) && !$('inventory').open) $('inventory').showModal();
       this.lastParts = M.partsToPick ?? 0;

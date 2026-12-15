@@ -29,6 +29,7 @@
 import { signedDistance, toLocal } from '../geo.js';
 import { hashCode, addPoints, gameRng } from '../lab.js';
 import { bagLimit } from './events.js';
+import { insideType, zoneOfType } from './zonetypes.js';
 
 const on = (state) => !!state.lab?.enabled?.inventory;
 const catalog = (game) => game.lab?.items ?? [];
@@ -111,13 +112,17 @@ export function attachForge(game) {
   return game;
 }
 
-// After each fix: am I in the forge? (5 m slack on the way out against GPS wobble)
+// After each fix: am I in the forge? Since lab-v58 the Kovárna is a zone
+// type (placed by the seed like the others); a fixed polygon (forge.polygon)
+// is only used when zone types are off. 5 m slack on the way out.
 export function forgeFence(state, game) {
   const f = game.lab?.forge;
-  if (!f?.shape || !state.position) return state;
-  const d = signedDistance(state.position, f.shape);
+  if (!f || !state.position) return state;
   const was = !!state.lab.inForge;
-  const now = was ? d <= 5 : d <= 0;
+  let now;
+  if (state.lab.enabled?.zonetypes && zoneOfType(state, game, 'forge').length) now = insideType(state, game, 'forge');
+  else if (f.shape) { const d = signedDistance(state.position, f.shape); now = was ? d <= 5 : d <= 0; }
+  else return state;
   return now === was ? state : { ...state, lab: { ...state.lab, inForge: now } };
 }
 
