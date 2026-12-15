@@ -151,8 +151,7 @@ export function mechAlerts(m) {
   // Náhodná událost
   const E = m?.event;
   if (E?.bag && E.bag.have > E.bag.slots) out.push({ kind: 'danger', text: `🎒 ROZBITÝ BATOH: vejdou se jen ${E.bag.slots} předměty, máš ${E.bag.have}. Vyhoď je v Inventáři${E.bag.dropInMs != null ? `, jinak za ${mmss(E.bag.dropInMs)} vypadnou nejnovější` : ''}.` });
-  if (E?.active) out.push({ kind: 'warn', text: `${E.icon ?? '❗'} ${E.name}${E.endsInMs != null ? ` – ještě ${mmss(E.endsInMs)}` : ''}: ${E.text}` });
-  else if (E?.announce) out.push({ kind: 'info', text: `${E.icon ?? '❗'} Událost této hry: ${E.name}${E.startMin ? ` (od ${E.startMin}. minuty)` : ''} – ${E.text}` });
+  if (E?.active && E.id !== 'timeHunt') out.push({ kind: 'warn', text: `${E.icon ?? '❗'} ${E.name}${E.endsInMs != null ? ` – ještě ${mmss(E.endsInMs)}` : ''}: ${E.text}` });
   else if (E && E.startsInMs > 0 && E.startsInMs <= 60000) out.push({ kind: 'info', text: `${E.icon ?? '❗'} Za ${mmss(E.startsInMs)} začne událost: ${E.name}` });
   return out;
 }

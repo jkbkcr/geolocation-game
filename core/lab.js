@@ -471,6 +471,10 @@ export function labView(state, game, now) {
       }
     }
   });
+  // This game's random event: told at the start as a message (closable with ✕,
+  // stays in Přehled › Události a zprávy)
+  const E = mech.event;
+  if (E && lab.startedAt != null && !waiting) messages.push({ id: `event-${lab.startedAt}`, text: `${E.icon ?? '❗'} Událost této hry: ${E.name}${E.id === 'timeHunt' ? ' (celou hru)' : ` (od ${E.startMin}. minuty)`} – ${E.text}`, at: lab.startedAt });
   if (ended) messages.push({ id: `end-${lab.startedAt}`, text: L.end?.text ?? 'Hra skončila. Vraťte se na místo srazu.', at: lab.endedAt ?? now });
   messages.sort((a, b) => a.at - b.at);
 
