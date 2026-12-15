@@ -1,6 +1,4 @@
 import { inBlob } from '../core/mech/blob.js';
-import { cloudsAt } from '../core/mech/contamination.js';
-import { gameMs } from '../core/lab.js';
 // Canvas map in local metres. North up. No basemap.
 // Draws: 50 m grid, zones (brighter when you're inside), trail, revealed
 // points, accuracy circle and position dot. Investigation points stay hidden
@@ -84,9 +82,6 @@ export class MapView {
     };
     this.c.addEventListener('pointerup', up);
     this.c.addEventListener('pointercancel', up);
-    // Test (lab menu): clouds run 20× faster, only on this map, to watch how they move
-    this.cloudFast = null;
-    document.addEventListener('labcloudfast', () => this.toggleCloudFast());
     this.c.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
   }
 
@@ -94,22 +89,6 @@ export class MapView {
     this.state = state; this.view = view;
     if (this.follow && state.position && !this.hideMe()) this.center = { x: state.position.x, y: state.position.y };
     this.draw();
-  }
-
-  toggleCloudFast() {
-    if (this.cloudFast) { this.cloudFast = null; this.draw(); return; }
-    const at = (this.game.lab?.contamination?.at ?? 8) * 60000;
-    this.cloudFast = { r0: Date.now(), g0: Math.max(at, (this.state && gameMs(this.state, Date.now())) ?? 0) };
-    const loop = () => { if (!this.cloudFast) return; this.draw(); requestAnimationFrame(loop); };
-    requestAnimationFrame(loop);
-  }
-  // Clouds 20× faster: the same routes, at a game time that runs 20× faster
-  fastClouds() {
-    const F = this.cloudFast;
-    if (!F || !this.state || !this.game.lab?.contamination) return null;
-    F.g = F.g0 + (Date.now() - F.r0) * 20;
-    const s = { ...this.state, lab: { ...this.state.lab, startedAt: 0, pausedAt: null, endedAt: null } };
-    return cloudsAt(s, this.game, F.g).clouds;
   }
 
   // Event "Výpadek mapy": your own position isn't shown.
@@ -263,8 +242,7 @@ export class MapView {
     ctx.save();
     // Contamination clouds: grid cells within the radius (yellow-green ☢)
     const cell = M.contamination?.cell ?? 10;
-    const fast = this.fastClouds();
-    for (const k of fast ?? M.contamination?.clouds ?? []) {
+    for (const k of M.contamination?.clouds ?? []) {
       ctx.fillStyle = '#c8d228';
       const r = k.r * 1.35, x0 = Math.floor((k.x - r) / cell), x1 = Math.ceil((k.x + r) / cell), y0 = Math.floor((k.y - r) / cell), y1 = Math.ceil((k.y + r) / cell);
       for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) {
@@ -277,11 +255,6 @@ export class MapView {
       const [mx, my] = this.toScreen(k);
       ctx.globalAlpha = 0.9; ctx.fillStyle = '#e0e840'; ctx.font = 'bold 22px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('☢', mx, my); ctx.textBaseline = 'alphabetic';
-    }
-    if (fast) {
-      const m = Math.floor(this.cloudFast.g / 60000), sec = Math.floor(this.cloudFast.g / 1000) % 60;
-      ctx.globalAlpha = 1; ctx.fillStyle = '#e0e840'; ctx.font = 'bold 15px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText(`☢ mraky ×20 · herní čas ${m}:${String(sec).padStart(2, '0')}`, this.w / 2, this.h - 14);
     }
     const O = M.outage;
     if (O?.active) {

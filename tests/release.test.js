@@ -168,3 +168,14 @@ test('v59: preview before the start – reroll changes the layout, start keeps i
   s = reduce(s, { type: 'lab:reset', t: 30 }, g);
   assert.ok(s.lab.seed && s.lab.startedAt == null, 'reset gives a fresh preview');
 });
+
+test('v65: ⏩ test speed – lab:timeShift moves game time ahead', () => {
+  const g = real();
+  let s = startAll(g, '1234');
+  const before = gameMs(s, 1000);
+  s = reduce(s, { type: 'lab:timeShift', ms: 60000, t: 1000 }, g);
+  assert.equal(gameMs(s, 1000) - before, 60000);
+  s = reduce(s, { type: 'lab:timeShift', ms: 3600000, t: 1000 }, g);
+  assert.ok(s.lab.endedAt != null, 'the game ends when time runs past the end');
+  assert.equal(reduce(s, { type: 'lab:timeShift', ms: 1000, t: 1000 }, g), s, 'nothing after the end');
+});

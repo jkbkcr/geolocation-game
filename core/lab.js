@@ -311,6 +311,8 @@ export function reduceLab(state, action, game) {
     }
     case 'lab:reroll': // before the start: new random layout (zones, clues, event) to preview
       return lab.startedAt == null ? { ...state, lab: { ...lab, seed: newSeed(t, lab.seed) } } : state;
+    case 'lab:timeShift': // test: game time jumps ahead by ms (the ⏩ ×20 button), then a normal tick
+      return labStatus(state) === 'running' ? tick({ ...state, lab: { ...lab, startedAt: lab.startedAt - action.ms } }, game, t) : state;
     case 'lab:beaconMove': // debug: jump the beacon to a new place right now
       return { ...state, lab: { ...state.lab, beaconShift: (state.lab.beaconShift ?? 0) + 1 } };
     case 'lab:pause':

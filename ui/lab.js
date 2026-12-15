@@ -162,7 +162,7 @@ export class LabUI {
         <h3>Mechaniky <span class="small">zapnout · ⚙ nastavit</span></h3>
         <div id="labMechs"></div>
         <h3>Testování</h3>
-        <div class="row"><button id="labCloudFast">☢ Mraky ×20</button><span class="small">jen zobrazení mraků na mapě, hra běží normálně</span></div>
+        <div class="row"><button id="labFast">⏩ Hra ×20</button><span class="small">celý herní čas běží 20× rychleji (mraky, majáky, poruchy, výpravy, událost, konec)</span></div>
         <div class="row"><button id="labBeaconMove">✦ Přesunout maják</button><button data-set="">⚙ Všechna nastavení</button></div>
         <div class="row"><button id="labLog">💾 Uložit log hry</button><label class="cb"><input type="checkbox" id="labLogPos"> ukládat polohu</label></div>
         <p class="small">Stáhne soubor s průběhem hry (body, události, předměty, po 10 s zóna a skóre, se zaškrtnutím i poloha). Pošli mi ho a rozeberu, co potřebuje doladit.</p>
@@ -173,10 +173,15 @@ export class LabUI {
     $('labLog').addEventListener('click', () => this.saveLog());
     $('labLogPos').checked = localStorage.getItem('geogame-lab:logPos') !== '0';
     $('labLogPos').addEventListener('change', (e) => localStorage.setItem('geogame-lab:logPos', e.target.checked ? '1' : '0'));
-    $('labCloudFast').addEventListener('click', (e) => {
-      const on = e.target.classList.toggle('on');
-      e.target.textContent = on ? '☢ Zastavit ×20' : '☢ Mraky ×20';
-      document.dispatchEvent(new Event('labcloudfast')); $('menu').close();
+    // Test: the whole game time runs 20× faster (every 250 ms it jumps 19 × 250 ms ahead)
+    $('labFast').addEventListener('click', (e) => {
+      if (this.fastTimer) { clearInterval(this.fastTimer); this.fastTimer = null; }
+      else this.fastTimer = setInterval(() => {
+        if (this.last?.[1].lab.status !== 'running') { clearInterval(this.fastTimer); this.fastTimer = null; $('labFast').textContent = '⏩ Hra ×20'; return; }
+        send({ type: 'lab:timeShift', ms: 19 * 250 });
+      }, 250);
+      e.target.textContent = this.fastTimer ? '⏸ Normální rychlost' : '⏩ Hra ×20';
+      $('menu').close();
     });
     $('labBeaconMove').addEventListener('click', () => { send({ type: 'lab:beaconMove' }); $('menu').close(); });
     $('labStart').addEventListener('click', () => this.begin());
@@ -370,6 +375,7 @@ export class LabUI {
         : `<button class="chip" id="labReroll">🎲 Jiné rozložení · klíč ${esc(L.seed ?? '')}</button>`;
       nextHtml += '<span class="chip">hru zahájíš v ⋯</span>';
     }
+    if (this.fastTimer) nextHtml = '<span class="chip end">⏩ Hra běží ×20 (vypneš v ⋯)</span>' + nextHtml;
     if ($('hudNext').dataset.html !== nextHtml) { $('hudNext').innerHTML = nextHtml; $('hudNext').dataset.html = nextHtml; }
     // "Začátek hry v 15:50": the game starts by itself (the clock waits for
     // 15:50 on every phone). Not if that time is more than 2 hours past.
