@@ -10,7 +10,7 @@ const clock = (t) => new Date(t).toLocaleTimeString('cs-CZ', { hour: '2-digit', 
 export const MECH_LABELS = {
   outage: 'Kletba', journal: 'Deník (indicie jako zápisy)',
   inventory: 'Inventář, předměty a kovárna', boundary: 'Hranice hry', zonetypes: 'Zvláštní zóny (Kovárna, Knihovna, Svatyně, Tržiště, Pekárna, Oltář)',
-  quests: 'Výpravy (30., 40., 50. minuta)', events: 'Náhodná událost', zoneclues: 'Část zón jen jako indicie', forest: 'Les a příšery',
+  quests: 'Výpravy (30., 40., 50. minuta)', events: 'Náhodná událost', zoneclues: 'Část zón jen jako indicie', forest: 'Les a trollové',
 };
 export const MECH_HELP = {
   outage: 'V některé zóně vypukne kletba (⚠ červeně na mapě). Dojdi do ní do vypršení času a chvíli v ní zůstaň, tím ji zlomíš. Když to nestihneš, přijdeš o body.',
