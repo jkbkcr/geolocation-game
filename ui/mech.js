@@ -212,18 +212,27 @@ export class MechUI {
     const ids = ['partWrap', 'powerWrap', 'chapelWrap', 'bakeWrap', 'libWrap', 'marketWrap', 'forgeWrap'];
     let panel = $('zonePanel');
     if (!panel) {
-      $('zonebar').parentElement.insertAdjacentHTML('beforeend', '<div id="zonePanel" hidden></div>');
+      $('zonebar').parentElement.insertAdjacentHTML('beforeend', '<div id="zonePanel" hidden><button id="zpToggle"></button><div id="zpBody"></div></div>');
       panel = $('zonePanel');
+      // Open or small: the player's choice, remembered on the phone
+      $('zpToggle').addEventListener('click', () => {
+        localStorage.setItem('geogame-lab:zonePanel', localStorage.getItem('geogame-lab:zonePanel') === 'min' ? 'open' : 'min');
+        this.placeZonePanel();
+      });
     }
-    const inv = $('inventory'), toPanel = !inv.open, anchor = $('allBox').previousElementSibling;
+    const body = $('zpBody'), inv = $('inventory'), toPanel = !inv.open, anchor = $('allBox').previousElementSibling;
     for (const id of ids) {
-      const el = $(id), want = toPanel ? panel : inv;
-      if (el.parentElement !== want) (toPanel ? panel.appendChild(el) : inv.insertBefore(el, anchor));
+      const el = $(id), want = toPanel ? body : inv;
+      if (el.parentElement !== want) (toPanel ? body.appendChild(el) : inv.insertBefore(el, anchor));
     }
-    panel.hidden = !toPanel || ids.every((id) => $(id).hidden);
-    // Virtual walking (test): keep the joystick free
-    const joy = $('joy');
-    panel.style.bottom = joy && joy.offsetParent ? '170px' : '';
+    const shown = ids.filter((id) => !$(id).hidden);
+    panel.hidden = !toPanel || !shown.length;
+    const min = localStorage.getItem('geogame-lab:zonePanel') === 'min';
+    body.hidden = min; panel.classList.toggle('min', min);
+    const t = shown.map((id) => $(id).querySelector('h3').textContent).join(' · ') + (min ? '  ▾ otevřít' : '  ▴ sbalit');
+    if ($('zpToggle').textContent !== t) $('zpToggle').textContent = t;
+    // Top half of the screen: the notices over the map move below the panel
+    $('zonebar').style.top = panel.hidden ? '' : `${panel.offsetHeight + 16}px`;
   }
 
   marketReady() {

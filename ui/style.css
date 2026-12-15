@@ -187,7 +187,11 @@ body.lab.noclue #hint, body.lab.noclue #investigate { display: none; }
 #mapctl #follow:not(.on) { color: #f0b060; border-color: #c07828; background: #1c1208; }
 #mapctl #follow.on { background: #142014; }
 
-/* Special zone panel over the map (Kovárna, Tržiště, …) while you stand there */
-#zonePanel { position: absolute; left: 8px; right: 64px; bottom: 8px; max-height: 45%; overflow-y: auto; z-index: 5;
-  background: rgba(12,12,12,.95); border: 1px solid #3a3a3a; border-radius: 12px; padding: 4px 12px 10px; }
+/* Special zone panel over the map (Kovárna, Tržiště, …) while you stand there:
+   top half, can be made small (remembered) */
+#zonePanel { position: absolute; left: 8px; right: 64px; top: 8px; max-height: 45%; overflow-y: auto; z-index: 5;
+  background: rgba(12,12,12,.95); border: 1px solid #3a3a3a; border-radius: 12px; padding: 0 12px 8px; }
+#zonePanel #zpToggle { display: block; width: calc(100% + 24px); margin: 0 -12px; text-align: left; background: #1d1d1d; border: 0; border-bottom: 1px solid #333; border-radius: 12px 12px 0 0; padding: 9px 12px; font-weight: 700; color: #e8d8a0; }
 #zonePanel h3 { margin: 8px 0 4px; }
+#zonePanel.min { padding-bottom: 0; }
+#zonePanel.min #zpToggle { border-bottom: 0; border-radius: 12px; }
