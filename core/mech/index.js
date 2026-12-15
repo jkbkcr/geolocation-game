@@ -119,7 +119,6 @@ export function mechAlerts(m) {
     ? `⚠ Opravuješ poruchu: ${Math.round(O.progress * 100)} % – zůstaň v zóně ${O.zoneName}`
     : `⚠ PORUCHA v zóně ${O.zoneName}! Dojdi tam do ${mmss(O.endsInMs)}, jinak −${O.penalty} b.` });
   else if (O?.justFixed) out.push({ kind: 'info', text: '✓ Porucha opravena.' });
-  if (C?.clouds?.length && !C.inside && C.nearM != null && C.nearM < 60) out.push({ kind: 'warn', text: `☢ Mrak zamoření je ${C.nearM} m od tebe` });
   // Rádio: what's coming
   const F2 = m?.forecast;
   if (F2 && O?.next && !O.active && O.next.inMs <= F2 * 60000) out.push({ kind: 'info', text: `📻 Za ${mmss(O.next.inMs)} vypukne porucha v zóně ${O.next.zoneName}` });
