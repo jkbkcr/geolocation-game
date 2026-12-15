@@ -226,7 +226,7 @@ test('review: outage never in the Kaple or a dark zone; clouds come at `at`', as
       if (o.active) { outs++; assert.ok(d?.zone !== o.zone && !safe.includes(o.zone), `outage in busy zone, seed ${seed} min ${m}`); }
     }
   }
-  assert.ok(outs > 0 && clouds > 0);
+  assert.ok(outs > 0 && (clouds > 0 || !g.lab.contamination)); // LES: no clouds
 });
 
 test('new items: backpack limit, battery runs out and recharges, library, market, chapel', async () => {

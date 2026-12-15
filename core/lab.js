@@ -7,7 +7,7 @@ import { MECH_ACTIONS, initialMech, reduceMech, tickMech, mechScore, mechView, m
 
 // 'dark' (zones going dark) is switched off for now (Jakub, 2026-12-13): the code stays,
 // lab.json has no dark config and the switch isn't offered.
-export const MECHANICS = ['fog', 'score', 'beacon', 'boundary', 'outage', 'contamination', 'zonetypes', 'journal', 'paint', 'inventory', 'quests', 'events', 'messages'];
+export const MECHANICS = ['fog', 'score', 'beacon', 'boundary', 'outage', 'zonetypes', 'journal', 'paint', 'inventory', 'quests', 'events', 'forest', 'messages'];
 export const TICK_MAX_MS = 30000; // longer gaps (phone asleep) don't earn zone time
 
 // --- Game clock --------------------------------------------------------
@@ -401,8 +401,8 @@ const isOutside = (state) => on(state, 'boundary') && !!state.lab?.outside;
 // One-off points go into state.lab.log; continuous ones (time in zones) are
 // computed. Every source shows up in the points overview by its `src`.
 export const SRC_LABELS = {
-  zone: 'Navštívené zóny', clue: 'Prozkoumané indicie', beacon: 'Maják', quest: 'Výpravy', event: 'Událost',
-  market: 'Tržiště', outage: 'Poruchy', contamination: 'Zamoření', paint: 'Vybarvené zóny', item: 'Předměty',
+  zone: 'Navštívené zóny', clue: 'Prozkoumané indicie', beacon: 'Maják', quest: 'Výpravy', event: 'Událost', forest: 'Les',
+  market: 'Tržiště', outage: 'Kletby', contamination: 'Zamoření', paint: 'Vybarvené zóny', item: 'Předměty',
 };
 export function addPoints(state, src, pts, label, t) {
   const lab = state.lab ?? initialLab();

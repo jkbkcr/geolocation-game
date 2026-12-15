@@ -19,7 +19,7 @@
 //     forecast: 2       outage and contamination are announced 2 min ahead
 //     contamPays: 2     a contaminated zone pays ×2 (needs noContamination too)
 //     battery: 20       works for 20 minutes of game time, then needs a new
-//                       recharge only in the Rozvodna (zonetypes.js)
+//                       recharge only in the Svatyně (zonetypes.js)
 // lab.json "backpack": 5  at most this many items at once (lab:drop frees one)
 //     hintsInFog: true  clue search circles show through the fog (Svítilna)
 // lab.json "forge": { name, polygon, craftSec, recipes: [{ makes, needs: [ids], start? }] }
@@ -71,11 +71,11 @@ export function giveRandom(state, game, kind, key, t, why) {
 // Fixed outage: the player picks one of the parts (state.lab.partsToPick),
 // only while still in the zone where it was fixed (state.lab.partZone).
 export function reducePickPart(state, game, { id, t }) {
-  const pick = itemDef(game, id)?.kind === 'part' || id === 'battery'; // a part, or a Baterie instead
+  const pick = itemDef(game, id)?.kind === 'part' || id === 'battery'; // a part, or a Krystal instead
   if (!on(state) || !(state.lab.partsToPick > 0) || !pick) return state;
   if (state.lab.partZone && !state.zones?.[state.lab.partZone]?.inside) return state;
   const s = { ...state, lab: { ...state.lab, partsToPick: state.lab.partsToPick - 1 } };
-  return giveItem(s, game, id, t, 'za opravu');
+  return giveItem(s, game, id, t, 'za zlomení kletby');
 }
 
 // Walked out of the zone before picking: the part is lost.
@@ -83,7 +83,7 @@ export function partFence(state, game, t) {
   const L = state.lab;
   if (!(L?.partsToPick > 0) || !L.partZone || state.zones?.[L.partZone]?.inside) return state;
   const s = { ...state, lab: { ...L, partsToPick: 0, partZone: null } };
-  return addPoints(s, 'item', 0, '🔧 Díl za opravu propadl – odešel jsi ze zóny bez výběru', t);
+  return addPoints(s, 'item', 0, '🔧 Díl za zlomení kletby propadl – odešel jsi ze zóny bez výběru', t);
 }
 
 const owned = (state, game) => (state.lab?.items ?? []).map((x, i) => ({ ...itemDef(game, x.id), at: x.t, i, charge: x.charge })).filter((x) => x.id);

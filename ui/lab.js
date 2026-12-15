@@ -39,8 +39,8 @@ const LEGEND = [
   ['?', 'Žlutý čárkovaný kruh = tady někde je indicie. Projdi ho, až najdeš přesné místo, objeví se Prozkoumat.'],
   ['📍', 'Modrý kruh = místo odemčené kódem.'],
   ['✦', 'Oranžový kruh = maják. Stůj v něm, až se přesune. 📡 čárkovaně = kam půjde příště (Detektor), 🧭 šipka na okraji = směr k němu.'],
-  ['📚', 'Ikona před názvem zóny = typ zóny: 📚 Knihovna, ⚡ Rozvodna, 🏪 Tržiště, 🍞 Pekárna, 🕯 Kaple.'],
-  ['⚠', 'Červená blikající zóna = porucha, dojdi ji opravit.'],
+  ['📚', 'Ikona před názvem zóny = typ zóny: 📚 Knihovna, ✨ Svatyně, 🏪 Tržiště, 🍞 Pekárna, 🕯 Kaple.'],
+  ['⚠', 'Červená blikající zóna = kletba, dojdi ji zlomit.'],
   ['☢', 'Žlutozeleně šrafovaná zóna = zamoření, ber body pryč.'],
   ['⚒', 'Oranžová plocha = kovárna.'],
   ['┅', 'Červená čárkovaná čára = hranice hry.'],
@@ -232,7 +232,7 @@ export class LabUI {
         <tr><td>Indicie</td><td class="n">${S.clues} / ${S.cluesTotal}</td></tr>
         <tr><td>Navštívené zóny</td><td class="n">${S.zones} / ${S.zonesTotal}</td></tr>
         ${L.enabled.beacon ? `<tr><td>Chycené majáky</td><td class="n">${S.beacons}</td></tr>` : ''}
-        ${O ? `<tr><td>Poruchy opravené / neopravené</td><td class="n">${O.fixed} / ${O.failed}</td></tr>` : ''}
+        ${O ? `<tr><td>Kletby zlomené / nezlomené</td><td class="n">${O.fixed} / ${O.failed}</td></tr>` : ''}
         ${L.mech?.quests ? `<tr><td>Výpravy</td><td class="n">${L.mech.quests.done} / ${L.mech.quests.total}</td></tr>` : ''}
         ${L.mech?.event ? `<tr><td>Událost této hry</td><td class="n">${esc(L.mech.event.icon ?? '')} ${esc(L.mech.event.name)}</td></tr>` : ''}
       </tbody></table>

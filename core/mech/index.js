@@ -12,6 +12,7 @@ import { attachBoundary, boundaryFence, boundaryView, insideBoundary } from './b
 import { zoneEarns, isPlaying, addPoints } from '../lab.js';
 import { tickEvents, eventsView, visitFactor } from './events.js';
 import { tickQuests, questsView } from './quests.js';
+import { tickForest, forestView, forestPoints, forestPayPoints } from './forest.js';
 
 export { isContaminated, isPointHidden, giveItem, giveRandom, effect, insideBoundary };
 
@@ -46,9 +47,10 @@ export function tickMech(state, game, t, dt) {
   let s = state;
   if (on(s, 'outage')) s = tickOutage(s, game, t, dt);
   if (on(s, 'contamination')) s = tickContamination(s, game, t, dt);
+  if (on(s, 'forest')) s = tickForest(s, game, t, dt);
   if (on(s, 'events')) s = tickEvents(s, game, t);
   if (on(s, 'quests')) s = tickQuests(s, game, t);
-  if (on(s, 'inventory')) s = tickZoneTypes(tickBattery(tickForge(s, game, t, dt), game, dt), game, t, dt); // Pekárna, Rozvodna
+  if (on(s, 'inventory')) s = tickZoneTypes(tickBattery(tickForge(s, game, t, dt), game, dt), game, t, dt); // Pekárna, Svatyně
   // Items (e.g. the sword): zones pay faster; Ochranný oblek: contaminated
   // zones pay more. The extra is kept apart so the overview shows it as its own line.
   if (!on(s, 'score')) return s;
@@ -103,6 +105,10 @@ export function mechScore(state, game, { now }) {
   const bonusMin = Object.values(state.lab?.zoneBonusMs ?? {}).reduce((a, b) => a + b, 0) / 60000;
   const bonus = Math.floor(bonusMin * (game.lab?.points?.perZoneMinute ?? 1));
   if (bonus) items.push({ src: 'item', pts: bonus, label: 'Rychlejší body v zónách' });
+  const fp = on(state, 'forest') ? forestPoints(state, game) : 0;
+  if (fp) items.push({ src: 'forest', pts: fp, label: 'Zranění od příšer' });
+  const fpay = on(state, 'forest') ? forestPayPoints(state, game) : 0;
+  if (fpay) items.push({ src: 'item', pts: fpay, label: 'Lovecká zbroj v Lese' });
   const c = contaminationPoints(state, game);
   if (c) items.push({ src: 'contamination', pts: c, label: 'Čas v zamoření' });
   const sp = suitPoints(state, game);
@@ -124,13 +130,13 @@ export function mechAlerts(m) {
     : C.protected ? { kind: 'warn', text: '😷 Jsi v zamoření – plynová maska tě chrání' }
     : { kind: 'danger', text: `☢ JSI V ZAMOŘENÍ! Ztrácíš ${C.perMinute} b/min – uteč z mraku. (ztraceno ${C.lost} b)` });
   if (O?.active) out.push({ kind: O.progress > 0 ? 'warn' : 'danger', text: O.progress > 0
-    ? `⚠ Opravuješ poruchu: ${Math.round(O.progress * 100)} % – zůstaň v zóně ${O.zoneName}`
-    : `⚠ PORUCHA v zóně ${O.zoneName}! Dojdi tam do ${mmss(O.endsInMs)}, jinak −${O.penalty} b.` });
-  else if (O?.justFixed) out.push({ kind: 'info', text: '✓ Porucha opravena.' });
+    ? `⚠ Lámeš kletbu: ${Math.round(O.progress * 100)} % – zůstaň v zóně ${O.zoneName}`
+    : `⚠ KLETBA v zóně ${O.zoneName}! Dojdi tam do ${mmss(O.endsInMs)}, jinak −${O.penalty} b.` });
+  else if (O?.justFixed) out.push({ kind: 'info', text: '✓ Kletba zlomena.' });
   if (C?.clouds?.length && !C.inside && C.nearM != null && C.nearM < 60) out.push({ kind: 'warn', text: `☢ Mrak zamoření je ${C.nearM} m od tebe` });
   // Rádio: what's coming
   const F2 = m?.forecast;
-  if (F2 && O?.next && !O.active && O.next.inMs <= F2 * 60000) out.push({ kind: 'info', text: `📻 Za ${mmss(O.next.inMs)} vypukne porucha v zóně ${O.next.zoneName}` });
+  if (F2 && O?.next && !O.active && O.next.inMs <= F2 * 60000) out.push({ kind: 'info', text: `📻 Za ${mmss(O.next.inMs)} vypukne kletba v zóně ${O.next.zoneName}` });
   if (F2 && C?.startsInMs > 0 && C.startsInMs <= F2 * 60000) out.push({ kind: 'info', text: `📻 Za ${mmss(C.startsInMs)} se objeví mraky zamoření` });
   // Zone types: what you can do where you stand
   const Z = m?.zoneTypes;
@@ -143,8 +149,8 @@ export function mechAlerts(m) {
     } else if (h.id === 'market') out.push({ kind: 'info', text: `🏪 Tržiště – v Inventáři vyměníš ${Z.market?.give ?? 2} základní předměty za 1` });
     else if (h.id === 'power') {
       const P = Z.power;
-      const fix = P.used ? 'opravu na dálku už jsi využil' : O?.remote ? 'opravuješ poruchu na dálku – zůstaň tu' : O?.canRemote ? 'můžeš opravit poruchu na dálku (tlačítko v Inventáři, jen jednou za hru)' : 'jednou za hru tu můžeš opravit poruchu na dálku';
-      out.push({ kind: 'info', text: `⚡ Rozvodna – ${fix}${P.charging ? ' · nabíjíš předměty s baterií' : ''}` });
+      const fix = P.used ? 'zlomení na dálku už jsi využil' : O?.remote ? 'lámeš kletbu na dálku – zůstaň tu' : O?.canRemote ? 'můžeš zlomit kletbu na dálku (tlačítko v Inventáři, jen jednou za hru)' : 'jednou za hru tu můžeš zlomit kletbu na dálku';
+      out.push({ kind: 'info', text: `✨ Svatyně – ${fix}${P.charging ? ' · nabíjíš předměty s krystalem' : ''}` });
     }
     else if (h.id === 'bakery') out.push({ kind: 'info', text: Z.bakery?.progress != null ? `🍞 Pečeš chléb: ${Math.round(Z.bakery.progress * 100)} % – zůstaň v Pekárně` : `🍞 Pekárna – z mouky tu v Inventáři upečeš chléb (prodáš za ${Z.breadPrice} b)` });
     else if (h.id === 'chapel') out.push({ kind: 'info', text: `🕯 Kaple – bezpečí a skrýš na 1 předmět (${Z.chapel?.bank ? `ukryto: ${Z.chapel.bank.name}` : 'prázdná'})` });
@@ -152,7 +158,15 @@ export function mechAlerts(m) {
   if (Z?.bakery && !Z.bakery.inside && Z.bakery.progress != null) out.push({ kind: 'warn', text: `🍞 Pečení přerušeno – vrať se do Pekárny (${Math.round(Z.bakery.progress * 100)} %)` });
   if ((m?.partsToPick ?? 0) > 0) out.push({ kind: 'warn', text: '🔧 Vyber si díl v Inventáři hned – když odejdeš ze zóny, propadne' });
   if (Z && !Z.library.inside && Z.library.readyInMs > 0) out.push({ kind: 'info', text: `📚 Další recept v Knihovně za ${mmss(Z.library.readyInMs)}` });
-  for (const it of m?.inventory?.items ?? []) if (it.battery && !it.works) out.push({ kind: 'warn', text: `🔋 ${it.name}: vybitá baterie – nabij ji v Rozvodně` });
+  for (const it of m?.inventory?.items ?? []) if (it.battery && !it.works) out.push({ kind: 'warn', text: `🔋 ${it.name}: vyčerpaný krystal – nabij ji v Svatyni` });
+  // Les
+  const L = m?.forest;
+  if (L?.near) out.push(L.near.canKill
+    ? { kind: 'warn', text: `⚔ Bojuješ: ${L.near.icon} ${L.near.name} – ${Math.round(L.near.progress * 100)} %, zůstaň u něj` }
+    : L.near.hidden ? { kind: 'info', text: `🧝 ${L.near.icon} ${L.near.name} tě v kápi nevidí. Na něj potřebuješ lepší meč.` }
+    : { kind: 'danger', text: `${L.near.icon} ${L.near.name} TĚ NAPADL! Ztrácíš ${L.hurtPerMinute} b/min – uteč, na něj potřebuješ lepší meč.` });
+  else if (L?.inside) out.push({ kind: 'info', text: `🌲 Jsi v Lese – vidíš, co se v něm skrývá${L.monsters.length ? ` (${L.monsters.length}× příšera)` : ''}` });
+  else if (L?.startsInMs > 0 && (L.startsInMs <= 60000 || (m?.forecast && L.startsInMs <= m.forecast * 60000))) out.push({ kind: 'info', text: `🌲 Za ${mmss(L.startsInMs)} vyroste Les` });
   // Výprava
   const Q = m?.quests;
   if (Q?.open) out.push({ kind: 'warn', text: `🧭 VÝPRAVA ${Q.open.k + 1}/${Q.open.n}: dojdi na označené místo do ${mmss(Q.open.endsInMs)} (+${Q.open.pts} b)` });
@@ -185,6 +199,7 @@ export function mechView(state, game, now) {
     compass: !!effect(state, game, 'compass'),
     places: game.points.filter((p) => p.unlock && !isPointHidden(state, game, p)).map((p) => ({ id: p.id, title: p.title })),
     quests: on(state, 'quests') ? questsView(state, game, now) : null,
+    forest: on(state, 'forest') ? forestView(state, game, now) : null,
     event: on(state, 'events') ? eventsView(state, game, now) : null,
     forgeAt: (() => { const q = game.lab?.forge?.shape?.points; return q?.length ? { x: q.reduce((a, b) => a + b.x, 0) / q.length, y: q.reduce((a, b) => a + b.y, 0) / q.length } : null; })(),
   };

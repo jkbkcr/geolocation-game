@@ -111,6 +111,7 @@ export class MapView {
     this.drawBeacon();
     this.drawQuest();
     if (this.view?.lab?.enabled.fog) { this.drawFog(); if (this.view.lab.mech?.hintsInFog) this.drawHints(); } // Svítilna
+    this.drawForest();
     if (!this.hideMe()) this.drawTrail();
     this.drawFound();
     this.drawEndPlace();
@@ -346,6 +347,38 @@ export class MapView {
       ctx.fillText('📡', x, y);
     }
     ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // LES: the forest as grid cells. From outside it is solid (you can't see
+  // into it); from inside it is see-through and shows the monsters.
+  drawForest() {
+    const F = this.view?.lab?.mech?.forest;
+    if (!F?.forests?.length || this.view.lab.status !== 'running') return;
+    const { ctx } = this, cell = F.cell ?? 10;
+    ctx.save();
+    for (const k of F.forests) {
+      const r = k.r, x0 = Math.floor((k.x - r) / cell), x1 = Math.ceil((k.x + r) / cell), y0 = Math.floor((k.y - r) / cell), y1 = Math.ceil((k.y + r) / cell);
+      for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) {
+        const cx = (i + 0.5) * cell, cy = (j + 0.5) * cell, d = Math.hypot(cx - k.x, cy - k.y);
+        if (d > r) continue;
+        const [sx, sy] = this.toScreen({ x: i * cell, y: (j + 1) * cell });
+        ctx.fillStyle = (i + j) % 3 ? '#123a1c' : '#0f3017';
+        ctx.globalAlpha = F.inside ? 0.35 : 0.97;
+        ctx.fillRect(sx, sy, cell * this.scale + 0.5, cell * this.scale + 0.5);
+      }
+      if (!F.inside) {
+        const [mx, my] = this.toScreen(k);
+        ctx.globalAlpha = 0.9; ctx.font = 'bold 22px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('🌲', mx, my);
+      }
+    }
+    ctx.globalAlpha = 1;
+    for (const m of F.monsters ?? []) {
+      const [x, y] = this.toScreen(m);
+      ctx.font = '22px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(m.icon, x, y);
+      ctx.font = 'bold 11px system-ui'; ctx.fillStyle = '#e0f0c0'; ctx.fillText(m.name, x, y + 18);
+    }
     ctx.restore();
   }
 

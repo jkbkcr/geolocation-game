@@ -7,7 +7,7 @@
 //                         "libraryCooldownMin": 5, "tradeGive": 2 }
 //   library   Knihovna: once per visit learn one recipe you don't know yet;
 //             after you leave, the next one only after libraryCooldownMin.
-//   power     Rozvodna: once per game repairs the current outage from afar;
+//   power     Svatyně: once per game repairs the current outage from afar;
 //             inside, items with a battery charge up (empty → full in powerChargeMin).
 //   market    Tržiště: swap `tradeGive` base items for one base item you pick;
 //             buy Mouka for one base item or part, sell Chléb for breadPrice points.
@@ -132,10 +132,12 @@ export function breadPrice(state, game, t) {
   const base = !c.breadPer100m || d == null ? c.breadPrice ?? 30 : Math.max(c.breadMin ?? 10, Math.round(d / 100 * c.breadPer100m));
   return base * breadMult(state, game, t ?? state.lab?.lastTick); // Sucho: more
 }
-export function reduceSell(state, game, { t }) {
-  const items = state.lab.items ?? [], i = items.findIndex((x) => x.id === BREAD);
-  if (!on(state) || !insideType(state, game, 'market') || i < 0) return state;
+export function reduceSell(state, game, { t, id = BREAD }) {
+  const items = state.lab.items ?? [], i = items.findIndex((x) => x.id === id);
+  const d = itemDef(game, id);
+  if (!on(state) || !insideType(state, game, 'market') || i < 0 || (id !== BREAD && !(d?.sell > 0))) return state;
   const s = { ...state, lab: { ...state.lab, items: items.filter((_, j) => j !== i) } };
+  if (id !== BREAD) return addPoints(s, 'market', d.sell, `🏪 Prodáno: ${d.icon ?? ''} ${d.name}`, t); // trophies (Les)
   return addPoints(s, 'market', breadPrice(state, game, t), '🏪 Prodán chléb', t);
 }
 export function reduceBake(state, game) {
@@ -143,7 +145,7 @@ export function reduceBake(state, game) {
   return { ...state, lab: { ...state.lab, baking: { ms: 0 } } };
 }
 
-// Lab tick: baking goes on while you're in the bakery; the Rozvodna charges
+// Lab tick: baking goes on while you're in the bakery; the Svatyně charges
 // batteries after powerChargeMin minutes inside (starts again on leaving).
 export function tickZoneTypes(state, game, t, dt) {
   if (!on(state)) return state;
@@ -163,7 +165,7 @@ export function tickZoneTypes(state, game, t, dt) {
   const inPower = insideType(state, game, 'power');
   const need = (cfg(game).powerChargeMin ?? 3) * 60000;
   const items = lab.items ?? [];
-  // Rozvodna: items with a battery charge up bit by bit (empty → full in
+  // Svatyně: items with a battery charge up bit by bit (empty → full in
   // powerChargeMin) and don't drain meanwhile. The only way to recharge.
   if (inPower && items.some((x) => itemDef(game, x.id)?.battery && x.charge < itemDef(game, x.id).battery * 60000)) {
     const full = [];
@@ -174,7 +176,7 @@ export function tickZoneTypes(state, game, t, dt) {
       if (charge >= max) full.push(`${d.icon ?? ''} ${d.name}`.trim());
       return { ...x, charge };
     }) };
-    for (const n of full) lab = addPoints({ ...state, lab }, 'item', 0, `⚡ Nabito v Rozvodně: ${n}`, t).lab;
+    for (const n of full) lab = addPoints({ ...state, lab }, 'item', 0, `✨ Nabito v Svatyni: ${n}`, t).lab;
   }
   return lab === state.lab ? state : { ...state, lab };
 }

@@ -30,7 +30,7 @@ export function waypoints(game) {
 
 // The route of cloud i: a list of waypoints, each at least 60 m from the last.
 const memo = new WeakMap();
-function route(state, game, i) {
+export function route(state, game, i) {
   const m = memo.get(game) ?? new Map(); memo.set(game, m);
   const key = `${gameSeed(state, game)}|${i}`;
   if (!m.has(key)) {
@@ -47,7 +47,7 @@ function route(state, game, i) {
 }
 
 // Where cloud i is after `walked` metres along its route.
-function along(r, walked) {
+export function along(r, walked) {
   for (let k = 0; k + 1 < r.length; k++) {
     const d = dist(r[k], r[k + 1]);
     if (walked <= d) { const f = d ? walked / d : 0; return { x: r[k].x + (r[k + 1].x - r[k].x) * f, y: r[k].y + (r[k + 1].y - r[k].y) * f }; }

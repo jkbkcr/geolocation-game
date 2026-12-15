@@ -8,19 +8,20 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const clock = (t) => new Date(t).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
 
 export const MECH_LABELS = {
-  outage: 'Porucha', contamination: 'Zamoření', journal: 'Deník (indicie jako zápisy)',
-  paint: 'Vybarvování zón', inventory: 'Inventář, předměty a kovárna', boundary: 'Hranice hry', zonetypes: 'Typy zón (Knihovna, Rozvodna, Tržiště, Pekárna, Kaple)',
-  quests: 'Výpravy (30., 40., 50. minuta)', events: 'Náhodná událost',
+  outage: 'Kletba', contamination: 'Zamoření', journal: 'Deník (indicie jako zápisy)',
+  paint: 'Vybarvování zón', inventory: 'Inventář, předměty a kovárna', boundary: 'Hranice hry', zonetypes: 'Typy zón (Knihovna, Svatyně, Tržiště, Pekárna, Kaple)',
+  quests: 'Výpravy (30., 40., 50. minuta)', events: 'Náhodná událost', forest: 'Les a příšery',
 };
 export const MECH_HELP = {
-  outage: 'V některé zóně vypukne porucha (⚠ červeně na mapě). Dojdi do ní do vypršení času a chvíli v ní zůstaň, tím ji opravíš. Když to nestihneš, přijdeš o body.',
+  outage: 'V některé zóně vypukne kletba (⚠ červeně na mapě). Dojdi do ní do vypršení času a chvíli v ní zůstaň, tím ji zlomíš. Když to nestihneš, přijdeš o body.',
   contamination: 'Od 8. minuty se po mapě pomalu posouvají mraky zamoření (☢ žlutozelené čtverečky). Dokud stojíš v mraku, ztrácíš body každou minutu a obrazovka bliká žlutě. Mrak taky maže vybarvené čtverečky zón (když je vybarvíš znovu, body se vrátí). Plynová maska tě ochrání před ztrátou, s Ochranným oblekem v mraku body naopak získáváš. V Kaplí ti mrak neublíží.',
+  forest: 'Od 5. minuty se po mapě pomalu toulá Les 🌲. Zvenku do něj nevidíš; když do něj vstoupíš, uvidíš příšery uvnitř. Vlka zabije Meč, trolla a vlkodlaka až Runový meč: stůj u příšery pár sekund. Za každou dostaneš body a trofej, kterou prodáš na Tržišti. U příšery, na kterou nemáš meč, ztrácíš body – uteč. Elfí kápě tě před příšerami skryje, s Loveckou zbrojí v Lese body získáváš.',
   quests: 'Ve 30. minutě se na mapě objeví místo výpravy 🧭. Máš 4 minuty, abys tam došel. Když to stihneš, ve 40. minutě přijde další a v 50. třetí, každá za víc bodů. Když jednu nestihneš, výpravy končí.',
   events: 'Každá hra má jednu náhodnou událost, kterou vidíš už na začátku (v Přehledu a v pruhu nad mapou, když se blíží): výpadek mapy, zavřené brány, sucho, rozbitý batoh nebo hon na čas.',
   journal: 'Každá prozkoumaná indicie nebo místo se zapíše do Deníku (tlačítko Deník dole). Můžeš si tam psát i vlastní poznámky.',
   paint: 'Na začátku jsou všechny zóny nevybarvené. Vybarvovat můžeš, jen když máš 🖌️ Štětec (nebo Barevný válec): kudy s ním v zóně projdeš, tam se vybarví. Za každý vybarvený kousek dostaneš body (velké zóny dají víc) a za skoro celou vybarvenou zónu bonus. Kolik procent máš, ukazuje 🎨 pod názvem zóny.',
-  inventory: 'Předměty najdeš pod tlačítkem Inventář dole. Získáš je za chycený maják, za prozkoumanou indicii (s 50% šancí) a za opravenou poruchu. Do batohu se vejde 5 věcí. V Kovárně (⚒ na mapě) z nich vykuješ silnější předměty; Plynovou masku a Svítilnu umíš hned, další recepty se naučíš v Knihovně. Svítilna a Rádio běží na baterii (20 min): nabít ji jde jen v Rozvodně (⚡), z prázdné na plnou za 3 min. Za opravenou poruchu si vybereš díl nebo Baterii – hned na místě, odchodem ze zóny propadne.',
-  zonetypes: 'Pět zón má na začátku hry zvláštní typ (ikona u názvu na mapě): 📚 Knihovna – při každé návštěvě se nauč jeden nový recept, po odchodu musíš 5 min počkat na další. ⚡ Rozvodna – jednou za hru tu tlačítkem opravíš poruchu na dálku (kdy, je na tobě); dokud tu jsi, nabíjejí se předměty s baterií (Svítilna, Rádio), z prázdné na plnou za 3 min. 🏪 Tržiště – vyměň 2 základní předměty za 1, kup mouku za 1 základní předmět, prodej chléb za body (čím dál je Pekárna od Tržiště, tím víc). 🍞 Pekárna – z mouky upečeš chléb. 🕯 Kaple – bezpečné místo (mrak tu neškodí, porucha tu nevypukne) a skrýš na 1 předmět. Kovárna ⚒ je pořád na svém místě.',
+  inventory: 'Předměty najdeš pod tlačítkem Inventář dole. Získáš je za chycený maják, za prozkoumanou indicii (s 50% šancí) a za zlomenou kletbu. Do batohu se vejde 5 věcí. V Kovárně (⚒ na mapě) z nich vykuješ silnější předměty; Plynovou masku a Svítilnu umíš hned, další recepty se naučíš v Knihovně. Svítilna a Rádio běží na baterii (20 min): nabít ji jde jen v Svatyni (✨), z prázdné na plnou za 3 min. Za zlomenou kletbu si vybereš díl nebo Krystal – hned na místě, odchodem ze zóny propadne.',
+  zonetypes: 'Pět zón má na začátku hry zvláštní typ (ikona u názvu na mapě): 📚 Knihovna – při každé návštěvě se nauč jeden nový recept, po odchodu musíš 5 min počkat na další. ✨ Svatyně – jednou za hru tu tlačítkem zlomíš kletbu na dálku (kdy, je na tobě); dokud tu jsi, nabíjejí se předměty s krystalem (Svítilna, Rádio), z prázdné na plnou za 3 min. 🏪 Tržiště – vyměň 2 základní předměty za 1, kup mouku za 1 základní předmět, prodej chléb za body (čím dál je Pekárna od Tržiště, tím víc). 🍞 Pekárna – z mouky upečeš chléb. 🕯 Kaple – bezpečné místo (mrak tu neškodí, kletba tu nevypukne) a skrýš na 1 předmět. Kovárna ⚒ je pořád na svém místě.',
   boundary: 'Červená přerušovaná čára je hranice hry. Když ji překročíš, obrazovka tě upozorní a dokud se nevrátíš, nezískáváš body za zóny, maják ani vybarvování. Majáky se objevují jen uvnitř.',
 };
 
@@ -49,8 +50,8 @@ export class MechUI {
     // the inventory is on), tap = the inventory dialog with the forge.
     $('menuBtn').insertAdjacentHTML('beforebegin', '<button id="invBtn" hidden>Inventář<span id="invCount" hidden></span></button>');
     document.body.insertAdjacentHTML('beforeend', `<dialog id="inventory"><h2>Inventář</h2><div id="invList"></div>
-      <div id="partWrap" hidden><h3>🔧 Díl za opravu</h3><div id="partBox"></div></div>
-      <div id="powerWrap" hidden><h3>⚡ Rozvodna</h3><div id="powerBox"></div></div>
+      <div id="partWrap" hidden><h3>🔧 Díl za zlomení kletby</h3><div id="partBox"></div></div>
+      <div id="powerWrap" hidden><h3>✨ Svatyně</h3><div id="powerBox"></div></div>
       <div id="chapelWrap" hidden><h3>🕯 Kaple – skrýš</h3><div id="chapelBox"></div></div>
       <div id="bakeWrap" hidden><h3>🍞 Pekárna</h3><div id="bakeBox"></div></div>
       <div id="libWrap" hidden><h3>📚 Knihovna</h3><div id="libBox"></div></div>
@@ -73,6 +74,8 @@ export class MechUI {
     $('marketBox').addEventListener('click', (e) => {
       if (e.target.closest('#buyFlour')) { const c = $('marketBox').querySelector('[data-give]:checked'); if (c) send({ type: 'lab:buy', give: Number(c.dataset.give) }); return; }
       if (e.target.closest('#sellBread')) { send({ type: 'lab:sell' }); return; }
+      const sell = e.target.closest('[data-sell]');
+      if (sell) { send({ type: 'lab:sell', id: sell.dataset.sell }); return; }
       if (!e.target.closest('#tradeGo')) return;
       const give = [...$('marketBox').querySelectorAll('[data-give]:checked')].map((c) => Number(c.dataset.give));
       send({ type: 'lab:trade', give, get: $('tradeGet').value });
@@ -119,34 +122,34 @@ export class MechUI {
       const html = (I.max != null ? `<p class="small bag ${full ? 'full' : ''}">🎒 Batoh: ${n} / ${I.max}${full ? ' – plný, další předmět propadne. Něco vyhoď nebo vykuj.' : ''}</p>` : '')
         + (n
         ? `<div class="inv">${I.items.map((it) => `<div class="item ${it.works ? '' : 'dead'}"><span class="ic">${esc(it.icon ?? '◆')}</span><b>${esc(it.name)}</b><small>${esc(it.text ?? '')}</small>`
-          + (it.battery ? `<small class="bat">${it.works ? `🔋 ${it.chargeMin} min` : '🪫 vybitá'}</small>` : '')
+          + (it.battery ? `<small class="bat">${it.works ? `🔋 ${it.chargeMin} min` : '🪫 vyčerpaný'}</small>` : '')
           + `<button class="drop" data-drop="${it.i}">Vyhodit</button></div>`).join('')}</div>`
-        : '<p>Zatím nemáš žádný předmět. Získáš je za chycený maják, za prozkoumanou indicii (s 50% šancí) a za opravenou poruchu.</p>')
+        : '<p>Zatím nemáš žádný předmět. Získáš je za chycený maják, za prozkoumanou indicii (s 50% šancí) a za zlomenou kletbu.</p>')
         + (I.zoneRate !== 1 ? `<p class="rate">Za první návštěvu nové zóny teď dostaneš body <b>×${esc(+I.zoneRate.toFixed(2))}</b>.</p>` : '');
       if ($('invList').dataset.html !== html) { $('invList').innerHTML = html; $('invList').dataset.html = html; }
 
-      const ah = ['base', 'part'].map((k) => I.all.filter((it) => (it.kind ?? 'base') === k).map((it) => `<li><span class="ic">${esc(it.icon ?? '◆')}</span><b>${esc(it.name)}</b>${it.count ? ` <span class="have">máš ${it.count}×</span>` : ''}<br><small>${esc(it.text ?? '')}${k === 'part' ? ' Díl dostaneš za opravenou poruchu.' : ''}</small></li>`).join('')).join('');
+      const ah = ['base', 'part'].map((k) => I.all.filter((it) => (it.kind ?? 'base') === k).map((it) => `<li><span class="ic">${esc(it.icon ?? '◆')}</span><b>${esc(it.name)}</b>${it.count ? ` <span class="have">máš ${it.count}×</span>` : ''}<br><small>${esc(it.text ?? '')}${k === 'part' ? ' Díl dostaneš za zlomenou kletbu.' : ''}</small></li>`).join('')).join('');
       const allHtml = `<ul class="allItems">${ah}</ul><p class="small">Základní předměty padají z majáku a z prozkoumaných indicií (s 50% šancí). Vykované předměty a jejich recepty uvidíš v Kovárně.</p>`;
       if ($('allBox').dataset.html !== allHtml) { $('allBox').innerHTML = allHtml; $('allBox').dataset.html = allHtml; }
       // Zone types: Knihovna (learn a recipe), Tržiště (swap base items)
       const Z = M.zoneTypes, inLib = !!Z?.library.inside, mk = Z?.market;
       const bk = Z?.bakery;
       $('invBtn').classList.toggle('forge', !!F?.inside || inLib || !!mk || !!bk?.inside || (M.partsToPick ?? 0) > 0 || !!Z?.chapel?.inside || !!Z?.here?.some((h) => h.id === 'power'));
-      // Díl za opravu: pick one of the parts
+      // Díl za zlomení kletby: pick one of the parts
       $('partWrap').hidden = !(M.partsToPick > 0);
       // A new part to pick: open the Inventář at once (pick before leaving the zone)
       if ((M.partsToPick ?? 0) > (this.lastParts ?? 0) && !$('inventory').open) $('inventory').showModal();
       this.lastParts = M.partsToPick ?? 0;
-      const ph = M.partsToPick > 0 ? `<p class="small">Za opravenou poruchu si vyber jeden díl${M.partsToPick > 1 ? ` (${M.partsToPick}×)` : ''} <b>hned</b> – když odejdeš ze zóny, díl propadne.</p>`
+      const ph = M.partsToPick > 0 ? `<p class="small">Za zlomenou kletbu si vyber jeden díl${M.partsToPick > 1 ? ` (${M.partsToPick}×)` : ''} <b>hned</b> – když odejdeš ze zóny, díl propadne.</p>`
         + I.all.filter((it) => it.kind === 'part' || it.id === 'battery').map((it) => `<button data-part="${esc(it.id)}">${esc(it.icon ?? '')} ${esc(it.name)}</button>`).join('') : '';
       if ($('partBox').dataset.html !== ph) { $('partBox').innerHTML = ph; $('partBox').dataset.html = ph; }
-      // Rozvodna: the one remote repair, when the player chooses
+      // Svatyně: the one remote repair, when the player chooses
       const O2 = M.outage, inPower = !!Z?.here?.some((h) => h.id === 'power');
       $('powerWrap').hidden = !inPower;
-      const pw = !inPower ? '' : Z.power.used ? '<p class="small">Opravu na dálku už jsi v téhle hře využil.</p>'
-        : O2?.remote ? `<p class="small">Opravuješ poruchu v zóně ${esc(O2.zoneName)} na dálku: ${Math.round((O2.progress ?? 0) * 100)} % – zůstaň v Rozvodně.</p>`
-        : O2?.canRemote ? `<p class="small">Porucha v zóně ${esc(O2.zoneName)}. Můžeš ji opravit odsud – ale jen jednou za hru.</p><button id="remoteGo">⚡ Opravit poruchu na dálku</button>`
-        : '<p class="small">Teď není co opravovat. Opravu na dálku můžeš použít jednou za hru, až bude porucha.</p>';
+      const pw = !inPower ? '' : Z.power.used ? '<p class="small">Zlomení na dálku už jsi v téhle hře využil.</p>'
+        : O2?.remote ? `<p class="small">Lámeš kletbu v zóně ${esc(O2.zoneName)} na dálku: ${Math.round((O2.progress ?? 0) * 100)} % – zůstaň v Svatyni.</p>`
+        : O2?.canRemote ? `<p class="small">Kletba v zóně ${esc(O2.zoneName)}. Můžeš ji zlomit odsud – ale jen jednou za hru.</p><button id="remoteGo">✨ Zlomit kletbu na dálku</button>`
+        : '<p class="small">Teď není co opravovat. Zlomení na dálku můžeš použít jednou za hru, až bude kletba.</p>';
       if ($('powerBox').dataset.html !== pw) { $('powerBox').innerHTML = pw; $('powerBox').dataset.html = pw; }
       // Kaple: hide one item
       const ch = Z?.chapel;
@@ -178,6 +181,7 @@ export class MechUI {
         <button id="tradeGo" disabled>Vyměnit ${mk.give} → 1</button>
         <div class="row"><button id="buyFlour" disabled>Koupit 🌾 mouku za 1 předmět</button>
         <button id="sellBread" ${bread ? '' : 'disabled'}>Prodat 🍞 chléb (+${mk.breadPrice} b)</button></div>
+        ${I.items.filter((it) => it.sell > 0).map((it) => `<button data-sell="${esc(it.id)}">Prodat ${esc(it.icon ?? '')} ${esc(it.name)} (+${it.sell} b)</button>`).join('')}
         ${mk.dist ? `<p class="small">Pekárna je ${mk.dist} m daleko – čím dál, tím víc bodů za chléb.</p>` : ''}<div></div>`;
       if ($('marketBox').dataset.html !== mh) { $('marketBox').innerHTML = mh; $('marketBox').dataset.html = mh; this.marketNeed = mk?.give; this.marketReady(); }
 

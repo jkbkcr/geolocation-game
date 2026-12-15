@@ -57,15 +57,6 @@
     "reward": 15,
     "zones": []
   },
-  "contamination": {
-    "at": 8,
-    "count": 2,
-    "radius": 40,
-    "speed": 20,
-    "cell": 10,
-    "perMinute": 60,
-    "suitPerMinute": 8
-  },
   "journal": {},
   "paint": {
     "cell": 8,
@@ -85,8 +76,9 @@
       "codes": [
         "2jdz8l"
       ],
-      "text": "Body za první návštěvu zóny ×2.",
-      "zoneRate": 2
+      "text": "Zabije vlka. Body za první návštěvu zóny ×2.",
+      "zoneRate": 2,
+      "swordPower": 1
     },
     {
       "id": "compass",
@@ -101,13 +93,13 @@
     },
     {
       "id": "rag",
-      "name": "Hadr",
-      "icon": "🧣",
+      "name": "Plátno",
+      "icon": "🧵",
       "kind": "base",
       "codes": [
         "1yvxn67"
       ],
-      "text": "Sám nic neumí. Hodí se do kovárny."
+      "text": "Samo nic neumí. Hodí se do kovárny."
     },
     {
       "id": "rope",
@@ -121,13 +113,13 @@
     },
     {
       "id": "battery",
-      "name": "Baterie",
-      "icon": "🔋",
+      "name": "Krystal",
+      "icon": "💎",
       "kind": "base",
       "codes": [
         "o7nibo"
       ],
-      "text": "Do kovárny. Dá se vybrat i místo dílu za opravenou poruchu."
+      "text": "Do kovárny. Dá se vybrat i místo dílu za zlomenou kletbu."
     },
     {
       "id": "whetstone",
@@ -141,74 +133,75 @@
     },
     {
       "id": "filter",
-      "name": "Filtr",
-      "icon": "🫁",
+      "name": "Bylina",
+      "icon": "🌿",
       "kind": "part",
       "codes": [
         "1d4vyq3"
       ],
-      "text": "Díl za opravenou poruchu. Hodí se do kovárny."
+      "text": "Za zlomenou kletbu. Hodí se do kovárny."
     },
     {
       "id": "bulb",
-      "name": "Žárovka",
-      "icon": "💡",
+      "name": "Svíce",
+      "icon": "🕯️",
       "kind": "part",
       "codes": [
         "14ivcby"
       ],
-      "text": "Díl za opravenou poruchu. Hodí se do kovárny."
+      "text": "Za zlomenou kletbu. Hodí se do kovárny."
     },
     {
       "id": "wire",
-      "name": "Drát",
-      "icon": "🧵",
+      "name": "Stříbrná nit",
+      "icon": "🪡",
       "kind": "part",
       "codes": [
         "1ul0y4h"
       ],
-      "text": "Díl za opravenou poruchu. Hodí se do kovárny."
+      "text": "Za zlomenou kletbu. Hodí se do kovárny."
     },
     {
       "id": "mask",
-      "name": "Plynová maska",
-      "icon": "😷",
+      "name": "Elfí kápě",
+      "icon": "🧝",
       "kind": "crafted",
-      "text": "V mraku zamoření neztrácíš body.",
-      "noContamination": true
+      "text": "Příšery tě nevidí a neublíží ti.",
+      "hidden": true
     },
     {
       "id": "flashlight",
-      "name": "Svítilna",
-      "icon": "🔦",
+      "name": "Zářící kámen",
+      "icon": "🔮",
       "kind": "crafted",
-      "text": "Hledací kruhy indicií vidíš i přes mlhu na celé mapě. Baterie vydrží 20 min.",
+      "text": "Hledací kruhy indicií vidíš i přes mlhu. Krystal vydrží 20 min.",
       "battery": 20,
       "hintsInFog": true
     },
     {
       "id": "tools",
-      "name": "Nářadí",
-      "icon": "🔧",
+      "name": "Kovářské kladivo",
+      "icon": "🔨",
       "kind": "crafted",
-      "text": "Poruchu opravíš za poloviční čas a máš na ni o 2 minuty víc.",
+      "text": "Kletbu zlomíš za poloviční čas a máš na ni o 2 minuty víc.",
       "outageFix": 0.5,
       "outageExtraMin": 2
     },
     {
       "id": "sharpsword",
-      "name": "Ostrý meč",
+      "name": "Runový meč",
       "icon": "⚔️",
       "kind": "crafted",
-      "text": "Body za první návštěvu zóny ×2,5.",
-      "zoneRate": 2.5
+      "text": "Zabije i trolla a vlkodlaka. Body za první návštěvu zóny ×2,5.",
+      "zoneRate": 2.5,
+      "swordPower": 2
     },
     {
       "id": "detector",
-      "name": "Detektor",
-      "icon": "📡",
+      "name": "Věštecké oko",
+      "icon": "👁️",
       "kind": "crafted",
-      "text": "Ukazuje šipku k majáku i místo, kam se maják přesune příště.",
+      "text": "Ukazuje šipku k majáku i místo, kam se přesune příště.",
       "detector": true,
       "compass": true
     },
@@ -236,17 +229,17 @@
     },
     {
       "id": "radio",
-      "name": "Rádio",
-      "icon": "📻",
+      "name": "Havran",
+      "icon": "🐦‍⬛",
       "kind": "crafted",
-      "text": "Poruchu a zamoření ohlásí 2 min předem. Baterie vydrží 20 min.",
+      "text": "Kletbu a Les ohlásí 2 min předem. Krystal vydrží 20 min.",
       "forecast": 2,
       "battery": 20
     },
     {
       "id": "roller",
-      "name": "Barevný válec",
-      "icon": "🎨",
+      "name": "Kouzelný štětec",
+      "icon": "🪄",
       "kind": "crafted",
       "text": "Nově vybarvené čtverečky dávají ×2 body.",
       "paintRate": 2,
@@ -254,12 +247,12 @@
     },
     {
       "id": "suit",
-      "name": "Ochranný oblek",
-      "icon": "🥼",
+      "name": "Lovecká zbroj",
+      "icon": "🛡️",
       "kind": "crafted",
-      "text": "V mraku zamoření neztrácíš body, naopak je získáváš (8 b/min).",
-      "noContamination": true,
-      "contamPays": 2
+      "text": "Příšery tě nevidí a za každou minutu v Lese dostaneš body.",
+      "hidden": true,
+      "forestPays": true
     },
     {
       "id": "flour",
@@ -280,6 +273,30 @@
       "codes": [
         "130a3tc"
       ]
+    },
+    {
+      "id": "pelt",
+      "name": "Vlčí kůže",
+      "icon": "🐾",
+      "kind": "goods",
+      "sell": 15,
+      "text": "Trofej z vlka. Prodáš na Tržišti za 15 b."
+    },
+    {
+      "id": "trolltooth",
+      "name": "Trollí zub",
+      "icon": "🦷",
+      "kind": "goods",
+      "sell": 35,
+      "text": "Trofej z trolla. Prodáš na Tržišti za 35 b."
+    },
+    {
+      "id": "silverfang",
+      "name": "Stříbrný tesák",
+      "icon": "🌙",
+      "kind": "goods",
+      "sell": 60,
+      "text": "Trofej z vlkodlaka. Prodáš na Tržišti za 60 b."
     }
   ],
   "boundary": {
@@ -583,9 +600,9 @@
       },
       {
         "id": "power",
-        "name": "Rozvodna",
-        "icon": "⚡",
-        "text": "Jednou za hru tu můžeš tlačítkem opravit poruchu na dálku (kdy, je na tobě). Dokud tu jsi, nabíjejí se předměty s baterií (z prázdné na plnou za 3 min)."
+        "name": "Svatyně",
+        "icon": "✨",
+        "text": "Jednou za hru tu tlačítkem zlomíš kletbu na dálku. Dokud tu jsi, nabíjejí se krystaly v předmětech (z prázdného na plný za 3 min)."
       },
       {
         "id": "market",
@@ -597,7 +614,7 @@
         "id": "chapel",
         "name": "Kaple",
         "icon": "🕯",
-        "text": "Bezpečné místo (mraky zamoření tu neškodí, porucha tu nevypukne) a skrýš na 1 předmět: ulož ho tu a později si ho vyzvedni.",
+        "text": "Bezpečné místo (kletba tu nevypukne, příšery sem nevkročí) a skrýš na 1 předmět.",
         "safe": true
       },
       {
@@ -680,5 +697,50 @@
         "text": "Body za první návštěvu zóny jsou plné jen prvních 10 minut, potom poloviční."
       }
     ]
-  }
+  },
+  "forest": {
+    "at": 5,
+    "count": 1,
+    "radius": 70,
+    "speed": 10,
+    "cell": 10,
+    "spawnEvery": 2,
+    "lifeMin": 12,
+    "killRadius": 15,
+    "hurtPerMinute": 30,
+    "monsters": [
+      {
+        "id": "wolf",
+        "name": "Vlk",
+        "icon": "🐺",
+        "power": 1,
+        "killSec": 5,
+        "points": 10,
+        "loot": "pelt",
+        "weight": 5
+      },
+      {
+        "id": "troll",
+        "name": "Troll",
+        "icon": "🧌",
+        "power": 2,
+        "killSec": 8,
+        "points": 25,
+        "loot": "trolltooth",
+        "weight": 3
+      },
+      {
+        "id": "werewolf",
+        "name": "Vlkodlak",
+        "icon": "🌕",
+        "power": 2,
+        "killSec": 12,
+        "points": 40,
+        "loot": "silverfang",
+        "weight": 1
+      }
+    ],
+    "payPerMinute": 8
+  },
+  "_les": "LES variant (fantasy). Forest replaces contamination; outage is called Kletba in the UI."
 }

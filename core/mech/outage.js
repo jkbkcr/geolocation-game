@@ -1,4 +1,4 @@
-// Porucha (outage): from time to time a fault breaks out in one zone. The team
+// Kletba (outage): from time to time a fault breaks out in one zone. The team
 // has `deadline` minutes to get there and stay inside for `fixSec` seconds.
 // Fixed in time: +reward. Not fixed: -penalty.
 //
@@ -61,21 +61,21 @@ export function tickOutage(state, game, t, dt) {
   const fixMs = { ...out.fixMs }, result = { ...out.result }, fixedAt = { ...out.fixedAt };
   let s = state;
   if (o.active && !result[o.k]) {
-    // In the zone itself, or from the Rozvodna (zone types)
-    // Rozvodna: only after the player pressed "Opravit na dálku" (lab:remoteFix), once per game
+    // In the zone itself, or from the Svatyně (zone types)
+    // Svatyně: only after the player pressed "Zlomit na dálku" (lab:remoteFix), once per game
     const remote = s.lab.remoteFix === o.k && insideType(s, game, 'power') && !s.lab.powerUsed;
     if (s.zones[o.zone]?.inside || remote) fixMs[o.k] = (fixMs[o.k] ?? 0) + dt;
     if ((fixMs[o.k] ?? 0) >= fixMsNeeded(c, s, game)) {
       result[o.k] = 'fixed'; fixedAt[o.k] = t;
       // logged even with 0 points, so it shows in the Přehled history
-      s = addPoints(s, 'outage', c.reward ?? 0, `Porucha opravena: ${zoneName(game, o.zone)}`, t);
+      s = addPoints(s, 'outage', c.reward ?? 0, `Kletba zlomena: ${zoneName(game, o.zone)}`, t);
       // A spare part for the forge: the player picks one right away, while
       // still in the zone where they fixed it (leaving = the part is lost).
       if (s.lab.enabled?.inventory) {
         const here = s.zones[o.zone]?.inside ? o.zone : zoneOfType(s, game, 'power').find((z) => s.zones[z]?.inside);
         s = { ...s, lab: { ...s.lab, partsToPick: (s.lab.partsToPick ?? 0) + 1, partZone: here } };
       }
-      // Fixed from the Rozvodna (not standing in the zone): its one use is gone
+      // Fixed from the Svatyně (not standing in the zone): its one use is gone
       if (!s.zones[o.zone]?.inside && insideType(s, game, 'power')) s = { ...s, lab: { ...s.lab, powerUsed: true } };
     }
   }
@@ -85,14 +85,14 @@ export function tickOutage(state, game, t, dt) {
   for (let k = checked + 1; k <= lastDone; k++) {
     if (!result[k]) {
       result[k] = 'failed';
-      s = addPoints(s, 'outage', -(c.penalty ?? 10), `Porucha neopravena: ${zoneName(game, outageZone(state, game, k))}`, t);
+      s = addPoints(s, 'outage', -(c.penalty ?? 10), `Kletba nezlomena: ${zoneName(game, outageZone(state, game, k))}`, t);
     }
     checked = k;
   }
   return { ...s, lab: { ...s.lab, outage: { checked, fixMs, result, fixedAt } } };
 }
 
-// Rozvodna: the player chooses to spend the one remote repair on this outage.
+// Svatyně: the player chooses to spend the one remote repair on this outage.
 export function reduceRemoteFix(state, game) {
   const o = outageNow(state, game, state.lab?.lastTick ?? 0);
   if (!o?.active || state.lab.powerUsed || !insideType(state, game, 'power') || state.lab.outage?.result?.[o.k]) return state;
@@ -114,7 +114,7 @@ export function outageView(state, game, now) {
     zone: o.zone, zoneName: o.zone && zoneName(game, o.zone),
     endsInMs: o.endsInMs,
     progress: o.active ? Math.min(1, (out.fixMs[o.k] ?? 0) / fixMsNeeded(c, state, game)) : 0,
-    justFixed: fixed && now - (out.fixedAt?.[o.k] ?? 0) < 8000, // "✓ opravena" shows for 8 s only
+    justFixed: fixed && now - (out.fixedAt?.[o.k] ?? 0) < 8000, // "✓ zlomena" shows for 8 s only
     nextInMs: o.nextInMs,
     fixed: Object.values(out.result).filter((r) => r === 'fixed').length,
     failed: Object.values(out.result).filter((r) => r === 'failed').length,
