@@ -237,6 +237,7 @@ export class LabUI {
     });
     $('hudNext').addEventListener('click', (e) => {
       if (e.target.closest('#hudReroll')) { send({ type: 'lab:reroll' }); return; }
+      if (e.target.closest('#hudStart')) { this.begin(); return; }
       this.allChips = !this.allChips; this.update(...this.last); });
   }
 
@@ -424,7 +425,11 @@ export class LabUI {
     // Before the start: preview of this layout (zones, clues and the event on
     // the map) (🎲 for another one is in the 🎛 panel).
     // Without the 🎛 panel only a button for a new random game (no spoilers).
-    if (!L.started && !document.body.classList.contains('orgopen')) nextHtml += '<button class="chip" id="hudReroll">🎲 Nová hra</button>';
+    // Player mode before the start: nothing from the game (no zone panel, no
+    // notices over the map), only ▶ Zahájit and 🎲 Nová hra. Admin mode = 🎛 open.
+    const blind = !L.started && !document.body.classList.contains('orgopen');
+    document.body.classList.toggle('blind', blind);
+    if (blind) nextHtml += '<button class="chip go" id="hudStart">▶ Zahájit hru</button><button class="chip" id="hudReroll">🎲 Nová hra</button>';
     else if (!L.started) {
       const E = L.mech?.event;
       if (E) nextHtml += `<span class="chip dark">${esc(E.icon ?? '')} ${esc(E.name)} v ${E.startMin}. min</span>`;

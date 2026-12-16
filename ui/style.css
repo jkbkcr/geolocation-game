@@ -221,3 +221,7 @@ dialog > h2 { padding-right: 46px; }
 #hud .clk { font-size: 14px; }
 #labHelpBtn, #orgBtn { padding: 4px 8px; }
 #hudScore { padding-left: 10px; padding-right: 10px; }
+
+/* Before the start without the 🎛 panel: a blind map, nothing from the game */
+body.blind #zonePanel, body.blind #zonebar { display: none !important; }
+#hudNext .chip.go { border-color: #5fd36a; color: #bff0c4; font-weight: 600; }
