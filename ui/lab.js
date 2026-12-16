@@ -471,7 +471,7 @@ export class LabUI {
       if (this.armed && this.realStart()) nextHtml += '<span class="chip go">⏳ Hra začne, až vyjdeš ze Startu</span><button class="chip" id="hudDisarm">✕ Zrušit</button>';
       else nextHtml += far == null ? '<button class="chip go" id="hudStart">▶ Zahájit hru</button>'
         : `<span class="chip">▶ Hru zahájíš ve Startu (${far} m odtud)</span>`;
-      nextHtml += '<button class="chip" id="hudReroll">🎲 Nová hra</button>';
+      nextHtml += `<button class="chip" id="hudReroll">🎲 Nová hra · klíč <b>${esc(String(this.game.lab?.seed || L.seed || '–'))}</b></button>`;
     }
     else if (!L.started) {
       const E = L.mech?.event;
