@@ -42,16 +42,23 @@ test('Knihovna reveals one special zone every 5 min, at most 3 times', () => {
   assert.ok(z.revealed.every((id) => z.byZone[id] && z.byZone[id].id !== 'library'));
 });
 
-test('an explored clue teaches one unknown recipe (when its roll is not an item)', () => {
+test('LES v22: a town clue gives a town material, a clue in the Les a forest one', async () => {
+  const { forestsAt, inForest } = await import('../core/mech/forest.js');
   const g = real();
-  g.lab.clueItemChance = 0;
-  let s = start(g);
-  const before = (s.lab.known ?? []).length;
-  const clue = g.points.find((p) => !p.zoneClue);
-  s = { ...s, investigations: { [clue.id]: { startedAt: 0, revealAt: 1000 } } };
+  let s = reduce(start(g), { type: 'lab:toggle', mechanic: 'forest', on: true, t: 0 }, g);
+  const T = 20 * 60000;
+  const woods = forestsAt(s, g, T).forests;
+  const town = g.points.find((p) => !inForest(woods, p.shape.center));
+  const wild = g.points.find((p) => inForest(woods, p.shape.center));
+  s = { ...s, investigations: { [town.id]: { startedAt: 0, revealAt: 1000 }, ...(wild ? { [wild.id]: { startedAt: 0, revealAt: T - 1000 } } : {}) } };
   s = reduce(s, { type: 'tick', t: 2000 }, g);
-  assert.equal((s.lab.known ?? []).length, before + 1);
-  assert.ok(s.lab.log.some((e) => e.label.includes('recept')));
+  const forestIds = g.lab.items.filter((x) => x.forest).map((x) => x.id);
+  assert.equal(s.lab.items.length, 1);
+  assert.ok(!forestIds.includes(s.lab.items[0].id), 'town clue: town material');
+  if (wild) {
+    s = reduce(s, { type: 'tick', t: T }, g);
+    assert.ok(forestIds.includes(s.lab.items.at(-1).id), 'forest clue: Dřevo or Houba');
+  }
 });
 
 test('Pekárna bakes all the flour one after another', () => {
@@ -98,8 +105,8 @@ test('LES v7: events Zatmění and Lovecký den replace Hon na čas and Zavřen�
   assert.equal(eclipseFog(ecl[0], g, ecl[1].startMs + 1000), 40);
 });
 
-test('LES v15: Bylina, Svíce and Stříbrná nit are plain base items (trade, drops, curse pick)', () => {
+test('LES v22: materials are base items; curse pick list', () => {
   const g = real();
-  for (const id of ['filter', 'bulb', 'wire']) assert.equal(g.lab.items.find((i) => i.id === id).kind, 'base');
-  assert.deepEqual(g.lab.outage.parts, ['filter', 'bulb', 'wire', 'battery']);
+  for (const id of ['battery', 'rope', 'bulb', 'wood', 'mushroom']) assert.equal(g.lab.items.find((i) => i.id === id).kind, 'base');
+  assert.deepEqual(g.lab.outage.parts, ['battery', 'rope', 'bulb']);
 });

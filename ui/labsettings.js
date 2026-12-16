@@ -53,7 +53,7 @@ registerSection({
 registerSection({
   id: 'points', title: 'Indicie na mapě',
   html: ({ G, L }) => `
-    ${field('s_clueItem', 'Indicie: šance na předmět (%)', L.clueItemChance ?? 50, 'jinak indicie naučí nový recept (když už znáš všechny, dá předmět)', 'number')}
+    ${field('s_clueItem', 'Indicie: šance na surovinu (%)', L.clueItemChance ?? 100, 'indicie v Lese dá Dřevo nebo Houbu, ve městě Krystal, Lano nebo Svíci', 'number')}
     ${field('s_radius', 'Poloměr odemčení (m)', G.points[0]?.radius, 'jak blízko musí tým být', 'number')}
     ${field('s_delay', 'Zkoumání trvá (s)', G.settings?.revealDelaySec ?? 10, '', 'number')}
     ${field('s_hint', 'Hledací kruh – poloměr (m)', G.settings?.hintRadius ?? 15, 'čárkovaný kruh na mapě', 'number')}`,
@@ -70,11 +70,10 @@ registerSection({
     ${field('s_ztBreadMin', 'Chléb: nejmenší cena', Z.breadMin ?? 10, '', 'number')}
     ${field('s_ztBread', 'Chléb: pevná cena', Z.breadPrice ?? 30, 'jen když je „bodů za 100 m“ 0', 'number')}
     ${field('s_ztBake', 'Pečení chleba (s)', Z.bakeSec ?? 60, '', 'number')}
-    ${field('s_ztTrade', 'Tržiště: kolik předmětů za 1', Z.tradeGive ?? 2, '', 'number')}
-    ${field('s_ztPower', 'Svatyně: nabití krystalu z prázdného na plný (min)', Z.powerChargeMin ?? 3, '', 'number')}
+    ${field('s_ztTrade', 'Tržiště: kolik surovin za 1', Z.tradeGive ?? 2, '', 'number')}
     ${field('s_ztLibCd', 'Knihovna: kus mapy každých (min)', Z.libraryCooldownMin ?? 5, 'jak často odhalí další zvláštní zónu', 'number')}
     ${field('s_ztLibN', 'Knihovna: nejvýš kusů mapy za hru', Z.libraryFinds ?? 3, '', 'number')}`; },
-  collect: () => ({ lab: { ...clean({ zoneClues: num(v('s_zoneClues')), clueCount: num(v('s_clueCount')) }), zoneTypes: { breadPer100m: num(v('s_ztBread100')) ?? 0, ...clean({ minDist: num(v('s_ztMinDist')), breadMin: num(v('s_ztBreadMin')), breadPrice: num(v('s_ztBread')), bakeSec: num(v('s_ztBake')), tradeGive: num(v('s_ztTrade')), powerChargeMin: num(v('s_ztPower')), libraryCooldownMin: num(v('s_ztLibCd')), libraryFinds: num(v('s_ztLibN')) }) } } }),
+  collect: () => ({ lab: { ...clean({ zoneClues: num(v('s_zoneClues')), clueCount: num(v('s_clueCount')) }), zoneTypes: { breadPer100m: num(v('s_ztBread100')) ?? 0, ...clean({ minDist: num(v('s_ztMinDist')), breadMin: num(v('s_ztBreadMin')), breadPrice: num(v('s_ztBread')), bakeSec: num(v('s_ztBake')), tradeGive: num(v('s_ztTrade')), libraryCooldownMin: num(v('s_ztLibCd')), libraryFinds: num(v('s_ztLibN')) }) } } }),
 });
 
 registerSection({

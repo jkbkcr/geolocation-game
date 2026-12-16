@@ -81,7 +81,7 @@ test('events: one per game, from the seed; drought blocks flour; broken bag limi
   let s = startAll(g, seed);
   const e = gameEvent(s, g);
   const t = e.startMs + 1000;
-  for (let i = 0; i < 5; i++) s = reduce(s, { type: 'lab:give', id: 'rag', t }, g);
+  for (let i = 0; i < 5; i++) s = reduce(s, { type: 'lab:give', id: 'rope', t }, g);
   assert.equal(s.lab.items.length, 3, 'only 3 fit during the event');
 });
 
@@ -136,7 +136,7 @@ test('v58: 6 special zones spread over the map, some zones only clues, broken ba
   let seed = null;
   for (let i = 0; i < 200 && !seed; i++) if (gameEvent(startAll(g, String(2000 + i)), g).id === 'brokenBag') seed = String(2000 + i);
   let s = startAll(g, seed);
-  for (let i = 0; i < 5; i++) s = reduce(s, { type: 'lab:give', id: 'rag', t: 1000 }, g);
+  for (let i = 0; i < 5; i++) s = reduce(s, { type: 'lab:give', id: 'rope', t: 1000 }, g);
   const e = gameEvent(s, g);
   for (let t = e.startMs; t <= e.startMs + 30000; t += 5000) s = reduce(s, { type: 'tick', t }, g);
   assert.equal(s.lab.items.length, 5, 'a minute to choose');

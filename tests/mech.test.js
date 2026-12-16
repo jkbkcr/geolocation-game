@@ -138,15 +138,15 @@ test('fixed outage: the player picks one of the parts', async () => {
 
 test('part pick only while still in the zone where the outage was fixed', async () => {
   const { reducePickPart, partFence } = await import('../core/mech/inventory.js');
-  const g = mk({ items: [{ id: 'filter', kind: 'part' }] });
+  const g = mk({ items: [{ id: 'battery', kind: 'base' }] });
   let s = reduce(start(g), { type: 'lab:toggle', mechanic: 'inventory', on: true, t: 0 }, g);
   s = { ...s, zones: { z1: { inside: true } }, lab: { ...s.lab, partsToPick: 1, partZone: 'z1' } };
   assert.equal(partFence(s, g, 1), s, 'still inside: nothing happens');
   const out = { ...s, zones: { z1: { inside: false } } };
-  assert.equal(reducePickPart(out, g, { id: 'filter', t: 1 }), out, 'outside: no pick');
+  assert.equal(reducePickPart(out, g, { id: 'battery', t: 1 }), out, 'outside: no pick');
   const gone = partFence(out, g, 1);
   assert.equal(gone.lab.partsToPick, 0, 'leaving loses the part');
-  assert.equal(reducePickPart(s, g, { id: 'filter', t: 1 }).lab.items.length, 1, 'inside: pick works');
+  assert.equal(reducePickPart(s, g, { id: 'battery', t: 1 }).lab.items.length, 1, 'inside: pick works');
 });
 
 test('review: outage never in the Oltář or a dark zone', async () => {
@@ -170,83 +170,37 @@ test('review: outage never in the Oltář or a dark zone', async () => {
   assert.ok(outs > 0);
 });
 
-test('new items: backpack limit, battery runs out and recharges, library, market, chapel', async () => {
+test('items: backpack limit, crafting in the forge polygon (zone types off), market trade', async () => {
   const { readFileSync } = await import('node:fs');
   const { loadGame } = await import('../core/game.js');
   const { loadLab } = await import('../core/lab.js');
   const { initialState, reduce } = await import('../core/state.js');
-  const { view } = await import('../core/rules.js');
   const g = loadGame(JSON.parse(readFileSync(new URL('../data/game.json', import.meta.url))));
   loadLab(g, JSON.parse(readFileSync(new URL('../data/lab.json', import.meta.url))));
   let s = reduce(initialState(g), { type: 'lab:toggle', mechanic: 'inventory', on: true, t: 0 }, g);
   s = reduce(s, { type: 'lab:start', t: 0 }, g);
-  for (const c of ['Baterie', 'Žárovka', 'Baterie', 'Lano', 'Hadr', 'Meč']) s = reduce(s, { type: 'lab:give', id: idOf(g, c), t: 1 }, g);
+  for (const c of ['Meč', 'Krystal', 'Dřevo', 'Lano', 'Svíce', 'Houba']) s = reduce(s, { type: 'lab:give', id: idOf(g, c), t: 1 }, g);
   assert.equal(s.lab.items.length, 5, 'backpack holds 5');
   assert.match(s.lab.log.at(-1).label, /Batoh je plný/);
-  // Svítilna (known from the start): craft it in the forge
   // zone types are off here: the fallback fixed forge polygon (zone 0's shape)
   g.lab.forge.shape = g.zones[0].shape;
   const fx = g.zones[0].shape.points.reduce((a, p, _, l) => ({ x: a.x + p.x / l.length, y: a.y + p.y / l.length }), { x: 0, y: 0 });
   const { toLatLon } = await import('../core/geo.js');
-  const ll = toLatLon(g.origin, fx.x, fx.y);
-  s = reduce(s, { type: 'position', fix: { ...ll, accuracy: 5 }, t: 2 }, g);
-  const iFlash = g.lab.forge.recipes.findIndex((r) => r.makes === 'flashlight');
-  s = reduce(s, { type: 'lab:craft', recipe: iFlash, t: 3 }, g);
+  s = reduce(s, { type: 'position', fix: { ...toLatLon(g.origin, fx.x, fx.y), accuracy: 5 }, t: 2 }, g);
+  const iRune = g.lab.forge.recipes.findIndex((r) => r.makes === 'sharpsword');
+  s = reduce(s, { type: 'lab:craft', recipe: iRune, t: 3 }, g);
   for (let t = 5000; t <= 30000; t += 5000) s = reduce(s, { type: 'tick', t }, g);
-  const fl = s.lab.items.findIndex((x) => x.id === 'flashlight');
-  assert.ok(fl >= 0, 'crafted');
-  // Runs out after 20 min
-  for (let t = 35000; t <= 21 * 60000; t += 5000) s = reduce(s, { type: 'tick', t }, g);
-  let v = view(s, g, 21 * 60000);
-  assert.equal(v.lab.mech.inventory.items.find((x) => x.id === 'flashlight').works, false);
-  // Recharge only in the Rozvodna: empty → full in powerChargeMin, bit by bit
-  {
-    const { tickZoneTypes, zoneOfType } = await import('../core/mech/zonetypes.js');
-    let z = reduce(s, { type: 'lab:toggle', mechanic: 'zonetypes', on: true, t: 21 * 60000 }, g);
-    const pz = zoneOfType(z, g, 'power')[0];
-    assert.ok(pz, 'power zone exists'); {
-      z = { ...z, zones: { ...z.zones, [pz]: { ...z.zones[pz], inside: true } } };
-      const fl2 = () => z.lab.items.find((x) => x.id === 'flashlight').charge;
-      const need = (g.lab.zoneTypes.powerChargeMin ?? 3) * 60000;
-      z = tickZoneTypes(z, g, 21 * 60000, need / 2);
-      assert.ok(fl2() > 0 && fl2() < 20 * 60000, 'half way');
-      z = tickZoneTypes(z, g, 21 * 60000, need);
-      assert.equal(fl2(), 20 * 60000, 'full');
-    }
-  }
-  // Zone types on: Rádio is unknown until learnt in the Knihovna
-  s = reduce(s, { type: 'lab:toggle', mechanic: 'zonetypes', on: true, t: 21 * 60000 }, g);
-  v = view(s, g, 21 * 60000 + 2);
-  const iRadio = g.lab.forge.recipes.findIndex((r) => r.makes === 'radio');
-  assert.equal(v.lab.mech.inventory.forge.recipes[iRadio].known, false);
-  assert.equal(v.lab.mech.inventory.forge.recipes.find((r) => r.makes?.id === 'mask').known, true);
+  assert.deepEqual(s.lab.items.map((x) => x.id).sort(), ['bulb', 'rope', 'sharpsword'], 'crafted, ingredients used up');
+  // Market (zone types on): 2 materials for 1
+  s = reduce(s, { type: 'lab:toggle', mechanic: 'zonetypes', on: true, t: 31000 }, g);
   const { zoneOfType } = await import('../core/mech/zonetypes.js');
   const { signedDistance } = await import('../core/geo.js');
-  const go = (typeId, t) => {
-    const z = g.zones.find((x) => x.id === zoneOfType(s, g, typeId)[0]);
-    const cells = cellsOf(z);
-    const c = cells.find((p) => signedDistance(p, z.shape) < -6) ?? cells[0];
-    const ll2 = toLatLon(g.origin, c.x, c.y);
-    for (let k = 0; k < 3; k++) s = reduce(s, { type: 'position', fix: { ...ll2, accuracy: 5 }, t: t + k }, g);
-  };
-  const T = 22 * 60000;
-  go('library', T);
-  s = reduce(s, { type: 'lab:learn', recipe: iRadio, t: T + 10 }, g);
-  assert.ok(s.lab.known.includes(iRadio), 'learnt');
-  const iTools = g.lab.forge.recipes.findIndex((r) => r.makes === 'tools');
-  s = reduce(s, { type: 'lab:learn', recipe: iTools, t: T + 20 }, g);
-  assert.ok(!s.lab.known.includes(iTools), 'one per visit');
-  go('chapel', T + 30000);
-  assert.ok(s.lab.library.readyAt > T, 'cooldown started on leaving');
-  // Market: 2 base items for 1
-  s = reduce(s, { type: 'lab:give', id: idOf(g, 'Hadr'), t: T + 2000 }, g);
-  s = reduce(s, { type: 'lab:give', id: idOf(g, 'Lano'), t: T + 2001 }, g);
-  go('market', T + 60000);
-  const n0 = s.lab.items.length;
-  const give = s.lab.items.map((x, i) => [x.id, i]).filter(([id]) => id === 'rag' || id === 'rope').map(([, i]) => i).slice(0, 2);
-  s = reduce(s, { type: 'lab:trade', give, get: 'compass', t: T + 70000 }, g);
-  assert.equal(s.lab.items.length, n0 - 1);
-  assert.ok(s.lab.items.some((x) => x.id === 'compass'));
+  const z = g.zones.find((x) => x.id === zoneOfType(s, g, 'market')[0]);
+  const c = cellsOf(z).reduce((b, p) => (signedDistance(p, z.shape) < signedDistance(b, z.shape) ? p : b));
+  for (let k = 0; k < 3; k++) s = reduce(s, { type: 'position', fix: { ...toLatLon(g.origin, c.x, c.y), accuracy: 5 }, t: 40000 + k * 1000 }, g);
+  const give = s.lab.items.map((x, i) => [x.id, i]).filter(([id]) => id === 'bulb' || id === 'rope').map(([, i]) => i);
+  s = reduce(s, { type: 'lab:trade', give, get: 'battery', t: 45000 }, g);
+  assert.deepEqual(s.lab.items.map((x) => x.id).sort(), ['battery', 'sharpsword']);
 });
 
 test('market + bakery: buy flour for an item, bake bread, sell it', async () => {
@@ -287,26 +241,21 @@ test('market + bakery: buy flour for an item, bake bread, sell it', async () => 
   assert.equal(view(s, g, 135000).lab.points.total - before, price);
 });
 
-test('explored clues give a base item or a recipe, half and half, once each', async () => {
+test('explored clues give one material each, once', async () => {
   const { readFileSync } = await import('node:fs');
   const { loadGame } = await import('../core/game.js');
   const { loadLab } = await import('../core/lab.js');
   const { initialState, reduce } = await import('../core/state.js');
   const g = loadGame(JSON.parse(readFileSync(new URL('../data/game.json', import.meta.url))));
   loadLab(g, { ...JSON.parse(readFileSync(new URL('../data/lab.json', import.meta.url))), backpack: 99 });
-  let drops = 0;
-  const n = g.points.filter((p) => !p.unlock).length * 20;
-  for (let seed = 1; seed <= 20; seed++) {
+  const n = g.points.filter((p) => !p.unlock).length;
+  for (let seed = 1; seed <= 5; seed++) {
     let s = reduce(initialState(g), { type: 'lab:toggle', mechanic: 'inventory', on: true, t: 0 }, g);
-    s = reduce(s, { type: 'lab:toggle', mechanic: 'zonetypes', on: true, t: 0 }, g);
     s = reduce(s, { type: 'lab:start', t: seed * 1000 }, g);
-    const inv = Object.fromEntries(g.points.filter((p) => !p.unlock).map((p) => [p.id, { startedAt: 0, revealAt: seed * 1000 + 1 }]));
-    s = { ...s, investigations: inv };
+    s = { ...s, investigations: Object.fromEntries(g.points.filter((p) => !p.unlock).map((p) => [p.id, { startedAt: 0, revealAt: seed * 1000 + 1 }])) };
     s = reduce(s, { type: 'tick', t: seed * 1000 + 5000 }, g);
     s = reduce(s, { type: 'tick', t: seed * 1000 + 10000 }, g);
-    drops += s.lab.items.length;
-    // every clue gave exactly one thing: an item or a recipe (or an item once all recipes are known)
-    assert.equal(s.lab.items.length + (s.lab.known ?? []).length, n / 20);
+    assert.equal(s.lab.items.length, n);
+    assert.ok(s.lab.items.every((x) => g.lab.items.find((i) => i.id === x.id).kind === 'base'));
   }
-  assert.ok(drops > n * 0.25 && drops < n * 0.9, `drops ${drops} of ${n}`);
 });

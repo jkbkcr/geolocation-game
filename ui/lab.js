@@ -21,7 +21,7 @@ export const clock = (t) => new Date(t).toLocaleTimeString('cs-CZ', { hour: '2-d
 export const HELP = {
   fog: 'Mapa je černá. Vidíš jen okolí kolem sebe a místa, kudy jsi už prošel.',
   score: 'Body nahoře vpravo (klepni na ně pro přehled): za první návštěvu každé zóny (stačí v ní být 10 s), za indicie, maják, výpravy, zlomené kletby a prodej chleba a trollích trofejí na Tržišti. Posledních 10 minut hry se všechny získané body násobí ×2.',
-  beacon: 'Oranžový kruh ✦ se každých 6 minut přesune jinam (10× za hru). Kdo v něm stojí ve chvíli přesunu, dostane body a základní předmět.',
+  beacon: 'Oranžový kruh ✦ se každých 6 minut přesune jinam (10× za hru). Kdo v něm stojí ve chvíli přesunu, dostane body a surovinu.',
   ...MECH_HELP,
   messages: 'Občas přijde zpráva od vedoucího hry (telefon zavibruje). Nad mapou zmizí sama po 15 s, všechny zprávy s časem najdeš v Přehledu › Události a zprávy.',
 };
@@ -37,11 +37,11 @@ const LEGEND = [
   ['🔵', 'Ty (modrý bod) a světlejší kruh = přesnost GPS. Tlačítko ◎ vpravo: zelené = mapa se pohybuje s tebou, oranžové = mapa stojí (klepni a vrátí se na tebe).'],
   ['▱', 'Slabě obrysovaná plocha = zóna. ✓ = body za první návštěvu už máš.'],
   ['?', 'Žlutý čárkovaný kruh = tady někde je indicie. Projdi ho, až najdeš přesné místo, objeví se Prozkoumat.'],
-  ['✦', 'Oranžový kruh = maják. Stůj v něm, až se přesune. Čárkovaně = kam půjde příště (Věštecké oko), 🧭 šipka na okraji = směr k němu (Kompas).'],
+  ['✦', 'Oranžový kruh = maják. Stůj v něm, až se přesune. Čárkovaně = kam půjde příště a 🧭 šipka na okraji = směr k němu (obojí s Dalekohledem).'],
   ['📚', 'Ikona v zóně = zvláštní zóna: ⚒️ Kovárna, 📚 Knihovna, ✨ Svatyně, 🏪 Tržiště, 🍞 Pekárna, 🕯️ Oltář. Čárkovaný obrys s ikonou = zóna odhalená v Knihovně.'],
   ['┄', 'Před začátkem: oranžová čárkovaná čára = vzdálenost Tržiště–Pekárna a cena chleba.'],
   ['⚠', 'Červená blikající zóna = kletba, dojdi ji zlomit.'],
-  ['🌲', 'Tmavě zelená plocha = Les (před začátkem jen zelený obrys). Zvenku do něj nevidíš a zevnitř nevidíš ven, mapa je pak tmavá. Uvnitř bývá troll 🧌 (číslo = úroveň).'],
+  ['🌲', 'Tmavě zelená plocha = Les (před začátkem jen zelený obrys). Je pod mlhou jako zbytek mapy; zevnitř nevidíš ven, mapa je pak tmavá. Uvnitř bývá troll 🧌 (číslo = úroveň).'],
   ['┅', 'Červená čárkovaná čára = hranice hry.'],
   ['🚩', 'Po konci hry: místo srazu.'],
 ];
@@ -92,12 +92,13 @@ export class LabUI {
       return `<ul class="rules">
         <li>🎯 <b>Cíl:</b> co nejvíc bodů za ${esc(min)} minut. Posledních ${F.minutes ?? 10} minut se body násobí ×${F.mult ?? 2}.</li>
         <li>▱ <b>Zóny:</b> za každou zónu, do které poprvé přijdeš (stačí 10 s): +${PB(P.perZoneVisit ?? 10)}.</li>
-        <li>❓ <b>Indicie</b> (čárkované kruhy): najdi přesné místo a prozkoumej: +${PB(P.perClue ?? 10)} a k tomu buď předmět, nebo nový recept (půl na půl).</li>
-        <li>✦ <b>Maják</b> se každých ${L.beacon?.every ?? 6} min přesune; kdo v něm stojí, dostane +${PB(L.beacon?.points ?? 12)} a předmět.</li>
+        <li>❓ <b>Indicie</b> (čárkované kruhy): najdi přesné místo a prozkoumej: +${PB(P.perClue ?? 10)} a surovinu (indicie v Lese dá Dřevo nebo Houbu, ve městě Krystal, Lano nebo Svíci).</li>
+        <li>✦ <b>Maják</b> se každých ${L.beacon?.every ?? 6} min přesune; kdo v něm stojí, dostane +${PB(L.beacon?.points ?? 12)} a surovinu.</li>
         <li>🧭 <b>Výpravy</b> ve ${(L.quests?.at ?? [30, 40, 50]).join('., ')}. minutě: dojdi na místo do ${L.quests?.windowMin ?? 4} min, jinak výpravy končí.</li>
-        <li>⚠ <b>Kletba</b> (${L.outage?.at ?? 15}., ${(L.outage?.at ?? 15) + (L.outage?.every ?? 15)}. a ${(L.outage?.at ?? 15) + 2 * (L.outage?.every ?? 15)}. minuta): do ${L.outage?.deadline ?? 6} min dojdi do zóny a vydrž tam ${L.outage?.fixSec ?? 40} s: +${PB(L.outage?.reward ?? 15)} a předmět (Bylina, Svíce, Stříbrná nit nebo Krystal). Nestihneš = −${L.outage?.penalty ?? 30} b.</li>
-        <li>🌲 <b>Les</b> se toulá po mapě; zvenku do něj nevidíš, zevnitř ven. Trollové v něm: ${(L.forest?.spawn ?? []).map((x) => `${x.at}. min (${x.level})`).join(', ')}, každý žije ${L.forest?.lifeMin ?? 5} min. Úroveň 1 porazí Meč, 2 a 3 jen Runový meč (stůj u něj pár sekund): dostaneš trofej, body za ni (${(this.game.lab.items ?? []).filter((i) => /^troll/.test(i.id)).map((i) => i.sell).join(' / ')} b) až prodejem na Tržišti. Po boji je meč tupý, naostři ho Brouskem (zůstane ti; funguje i ze skrýše u Oltáře, když tam stojíš). Bez meče, s tupým nebo slabým tě troll zabije a než dojdeš k Oltáři, nemůžeš nic dělat. Elfí kápě tě skryje před úrovní 1, Lovecká zbroj před 2 a 3 (pak s nimi ale nebojuješ).</li>
-        <li>🏛 <b>Zvláštní zóny</b> (barevné s ikonou): ${esc(types)}. Kovárna kuje, Knihovna ti každých 5 min odhalí jednu zvláštní zónu (nejvýš 3×), Svatyně láme kletbu na dálku a nabíjí krystaly, Tržiště a Pekárna = chléb (${L.zoneTypes?.breadPer100m ?? 10} b za každých 100 m mezi nimi) a prodej trofejí, Oltář = bezpečí, oživení a skrýš.</li>
+        <li>⚠ <b>Kletba</b> (${L.outage?.at ?? 15}., ${(L.outage?.at ?? 15) + (L.outage?.every ?? 15)}. a ${(L.outage?.at ?? 15) + 2 * (L.outage?.every ?? 15)}. minuta): do ${L.outage?.deadline ?? 6} min dojdi do zóny a vydrž tam ${L.outage?.fixSec ?? 40} s: +${PB(L.outage?.reward ?? 15)} a surovinu (Krystal, Lano nebo Svíci). Nestihneš = −${L.outage?.penalty ?? 30} b.</li>
+        <li>🌲 <b>Les</b> se toulá po mapě, je pod mlhou a zevnitř nevidíš ven. Trollové v něm: ${(L.forest?.spawn ?? []).map((x) => `${x.at}. min (${x.level})`).join(', ')}, každý žije ${L.forest?.lifeMin ?? 5} min. Úroveň 1 porazí Meč, 2 a 3 jen Runový meč (stůj u něj pár sekund): dostaneš trofej, body za ni (${(this.game.lab.items ?? []).filter((i) => /^troll/.test(i.id)).map((i) => i.sell).join(' / ')} b) až prodejem na Tržišti. Po boji je meč tupý, naostří se sám v Kovárně. Bez meče, s tupým nebo slabým tě troll zabije a než dojdeš k Oltáři, nemůžeš nic dělat. Amulet tě jednou zachrání.</li>
+        <li>🏛 <b>Zvláštní zóny</b> (barevné s ikonou): ${esc(types)}. Kovárna brousí meč, Knihovna ti každých 5 min odhalí jednu zvláštní zónu (nejvýš 3×), Svatyně láme kletbu na dálku, Tržiště a Pekárna = chléb (${L.zoneTypes?.breadPer100m ?? 10} b za každých 100 m mezi nimi) a prodej trofejí, Oltář = bezpečí, oživení a skrýš.</li>
+        <li>🎒 <b>Výroba:</b> všechny recepty znáš. V každé zvláštní zóně vyrobíš jeden předmět: ${(this.game.lab.forge?.recipes ?? []).map((r) => { const it = (this.game.lab.items ?? []).find((i) => i.id === r.makes), z = (L.zoneTypes?.types ?? []).find((x) => x.id === r.zone); return `${esc(it?.icon ?? '')} ${esc(it?.name ?? r.makes)} (${esc(z?.name ?? '')})`; }).join(', ')}. Do batohu se vejde ${L.backpack ?? 5} věcí.</li>
         <li>🌫 <b>Mlha:</b> vidíš ${L.fog?.radius ?? 80} m kolem sebe a kolem své stopy. Za hranicí hry body za zóny ani maják nejsou.</li>
         ${E ? `<li class="ev">${esc(E.icon ?? '❗')} <b>Událost této hry: ${esc(E.name)}</b>${E.startMin ? ` (od ${E.startMin}. minuty)` : ''} – ${esc(E.text)}</li>` : '<li class="ev">❗ <b>Náhodná událost:</b> jedna za hru, mezi 25. a 40. minutou. Kterou tahle hra má, vidíš nad mapou ještě před začátkem.</li>'}
       </ul>`;

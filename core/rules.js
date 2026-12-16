@@ -1,5 +1,7 @@
 // Investigate rules and read-only views of the state (selectors).
 import { isPointLocked, lockReason, labView } from './lab.js';
+import { effect } from './mech/index.js';
+import { dist } from './geo.js';
 import { isPointHidden } from './mech/places.js';
 
 export const RECENT_REVEAL_MS = 60000;
@@ -10,7 +12,15 @@ export function canInvestigate(state, game, pointId, now = 0) {
   if (!point || isPointHidden(state, game, point)) return false;
   if (state.investigations[pointId]) return false;
   if (isPointLocked(state, game, pointId, now)) return false;
-  return !!state.points[pointId]?.inside;
+  return atPoint(state, game, point);
+}
+
+// Standing at the clue: inside its radius, or with a Lupa (lab item effect
+// clueReach) within that many metres of it.
+export function atPoint(state, game, point) {
+  if (state.points[point.id]?.inside) return true;
+  const reach = game.lab && state.lab ? effect(state, game, 'clueReach') : null;
+  return !!reach && !!state.position && dist(state.position, point.shape.center) <= reach;
 }
 
 export function investigationStatus(state, pointId, now) {
@@ -28,7 +38,7 @@ export function view(state, game, now) {
 
   // The point you're standing in, else one still counting down, else one
   // revealed in the last minute (so the text doesn't vanish if you walked on).
-  const here = points.find((p) => state.points[p.id]?.inside);
+  const here = points.find((p) => atPoint(state, game, p));
   const pending = points.find((p) => investigationStatus(state, p.id, now).status === 'pending');
   const recent = points.find((p) => {
     const inv = state.investigations[p.id];

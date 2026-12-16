@@ -505,7 +505,7 @@ export class MapView {
       ctx.fillStyle = '#f0b060'; ctx.font = 'bold 18px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('⚒', x, y);
       ctx.font = 'bold 12px system-ui'; ctx.textBaseline = 'alphabetic';
-      ctx.fillText(L.forge.name ?? 'Kovárna', x, y - 14);
+      ctx.fillText('Kovárna', x, y - 14);
     }
     ctx.restore();
   }

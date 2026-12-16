@@ -44,70 +44,73 @@ test('forest is there from minute 0 (and before the start as a preview) and move
   assert.equal(view(s, g, 6 * 60000).lab.mech.forest.monsters.length, 0, 'hidden from outside');
 });
 
-test('trolls: levels 1–3 at 5…55 min; Meč kills level 1 (trophy only), dull until a Brousek, which stays', () => {
+const centreOf = (s, type) => {
+  const kz = g.zones.find((z) => z.id === zoneTypesMod.zoneOfType(s, g, type)[0]);
+  return kz.shape.points.reduce((a2, p) => ({ x: a2.x + p.x / kz.shape.points.length, y: a2.y + p.y / kz.shape.points.length }), { x: 0, y: 0 });
+};
+const walkTo = (s, c, t0, sec) => { let r = s; for (let t = t0; t <= t0 + sec * 1000; t += 5000) r = reduce(reduce(r, { type: 'position', fix: fix(c), t }, g), { type: 'tick', t }, g); return r; };
+
+test('trolls: levels 1–3 at 5…55 min; Meč kills level 1 (trophy only), dull until you walk into the Kovárna', () => {
   assert.deepEqual(spawnList(g).map((x) => [x.at, x.type.level]), [[5, 1], [15, 1], [25, 1], [35, 2], [45, 2], [55, 3]]);
   let s = begin();
   s = reduce(s, { type: 'lab:give', id: 'sword', t: 1 }, g);
-  s = reduce(s, { type: 'lab:give', id: 'whetstone', t: 1 }, g);
   const t1 = monstersAt(s, g, 6 * 60000)[0];
   s = chase(s, t1.k, 6 * 60000, 10);
   assert.ok(s.lab.forest.killed.includes(t1.k));
   assert.equal(s.lab.log.filter((e) => e.src === 'forest').at(-1).pts, 0, 'no points for the kill itself');
   assert.ok(s.lab.items.some((x) => x.id === 'trolltooth'));
   assert.equal(s.lab.forest.dull, true, 'dull after the fight');
-  s = reduce(s, { type: 'lab:sharpen', t: 7 * 60000 }, g);
-  assert.equal(s.lab.forest.dull, false);
-  assert.ok(s.lab.items.some((x) => x.id === 'whetstone'), 'Brousek stays');
+  s = walkTo(s, centreOf(s, 'forge'), 7 * 60000, 20);
+  assert.equal(s.lab.forest.dull, false, 'the Kovárna sharpens it');
   // the level 2 troll needs the Runový meč: with a Meč you die
   const t2 = monstersAt(s, g, 36 * 60000)[0];
   assert.equal(t2.type.level, 2);
   const d = chase(s, t2.k, 36 * 60000, 3);
   assert.ok(d.lab.dead != null, 'killed by the troll');
-  // dead: no inventory actions, clues locked; the Oltář revives
-  assert.equal(reduce(d, { type: 'lab:sharpen', t: 37 * 60000 }, g), d);
-  const { zoneOfType } = zoneTypesMod;
-  const kz = g.zones.find((z) => z.id === zoneOfType(d, g, 'chapel')[0]);
-  const c = kz.shape.points.reduce((a2, p) => ({ x: a2.x + p.x / kz.shape.points.length, y: a2.y + p.y / kz.shape.points.length }), { x: 0, y: 0 });
-  let r = d;
-  for (let t = 37 * 60000; t <= 37 * 60000 + 20000; t += 5000) r = reduce(reduce(r, { type: 'position', fix: fix(c), t }, g), { type: 'tick', t }, g);
+  // dead: no inventory actions; the Oltář revives
+  assert.equal(reduce(d, { type: 'lab:drop', index: 0, t: 37 * 60000 }, g), d);
+  const r = walkTo(d, centreOf(d, 'chapel'), 37 * 60000, 20);
   assert.equal(r.lab.dead, null, 'revived in the Oltář');
 });
 
-test('Elfí kápě: trolls do not see you', () => {
-  let k = begin();
-  k = reduce(k, { type: 'lab:give', id: 'mask', t: 1 }, g);
-  const t1 = monstersAt(k, g, 6 * 60000)[0];
-  k = chase(k, t1.k, 6 * 60000, 20);
-  assert.equal(k.lab.dead ?? null, null);
-});
-
-test('Brousek hidden in the Oltář sharpens only while you stand in the Oltář', () => {
+test('Amulet saves you once from a troll you cannot beat: it breaks, the troll flees', () => {
   let s = begin();
-  s = reduce(s, { type: 'lab:give', id: 'whetstone', t: 1 }, g);
-  s = { ...s, lab: { ...s.lab, bank: s.lab.items[0], items: [], forest: { ...(s.lab.forest ?? {}), dull: true } } };
-  assert.equal(reduce(s, { type: 'lab:sharpen', t: 2 }, g).lab.forest.dull, true, 'not in the Oltář');
-  const { zoneOfType } = zoneTypesMod;
-  const id = zoneOfType(s, g, 'chapel')[0];
-  const inK = { ...s, zones: { ...s.zones, [id]: { inside: true } } };
-  const r = reduce(inK, { type: 'lab:sharpen', t: 2 }, g);
-  assert.equal(r.lab.forest.dull, false);
-  assert.equal(r.lab.bank.id, 'whetstone', 'stays in the hiding place');
-});
-
-test('Elfí kápě hides you from level 1 only, Lovecká zbroj from 2 and 3; hidden = no fight', async () => {
-  const { hiddenFrom } = await import('../core/mech/forest.js');
-  let s = begin();
-  s = reduce(s, { type: 'lab:give', id: 'mask', t: 1 }, g);
-  assert.ok(hiddenFrom(s, g, 1) && !hiddenFrom(s, g, 2) && !hiddenFrom(s, g, 3));
-  s = reduce(s, { type: 'lab:give', id: 'sword', t: 1 }, g);
+  s = reduce(s, { type: 'lab:give', id: 'amulet', t: 1 }, g);
   const t1 = monstersAt(s, g, 6 * 60000)[0];
-  const r = chase(s, t1.k, 6 * 60000, 10);
-  assert.ok(!r.lab.forest?.killed?.includes(t1.k), 'with the kápě you do not fight');
-  assert.equal(r.lab.dead ?? null, null, 'and you do not die');
-  let z = begin();
-  z = reduce(z, { type: 'lab:give', id: 'suit', t: 1 }, g);
-  assert.ok(!hiddenFrom(z, g, 1) && hiddenFrom(z, g, 2) && hiddenFrom(z, g, 3));
-  const sr = g.lab.forge.recipes.find((x) => x.makes === 'sharpsword');
-  assert.deepEqual(sr.needs, ['sword', 'battery']);
+  s = chase(s, t1.k, 6 * 60000, 10);
+  assert.equal(s.lab.dead ?? null, null, 'alive');
+  assert.ok(!s.lab.items.some((x) => x.id === 'amulet'), 'the amulet broke');
+  assert.ok(s.lab.forest.fled.includes(t1.k) && !monstersAt(s, g, 7 * 60000).some((m) => m.k === t1.k), 'the troll fled');
+  assert.ok(!s.lab.items.some((x) => x.id === 'trolltooth'), 'no trophy');
+  const t2 = monstersAt(s, g, 16 * 60000)[0];
+  assert.ok(chase(s, t2.k, 16 * 60000, 3).lab.dead != null, 'only once');
+});
+
+test('LES v22: one crafted item per special zone, all recipes known, made only in its zone', () => {
+  const R = g.lab.forge.recipes;
+  const zones = g.lab.zoneTypes.types.map((t) => t.id).sort();
+  assert.deepEqual(R.map((r) => r.zone).sort(), zones, 'one recipe per zone type');
+  assert.deepEqual(R.find((x) => x.makes === 'sharpsword').needs, ['sword', 'battery', 'wood']);
+  assert.ok(!g.lab.items.some((x) => ['whetstone', 'mask', 'suit', 'compass'].includes(x.id)), 'old items are gone');
+  let s = begin();
+  for (const id of ['battery', 'rope']) s = reduce(s, { type: 'lab:give', id, t: 1 }, g);
+  const i = R.findIndex((x) => x.makes === 'spyglass');
+  assert.equal(reduce(s, { type: 'lab:craft', recipe: i, t: 2 }, g).lab.crafting ?? null, null, 'not outside the Tržiště');
+  s = walkTo(s, centreOf(s, 'market'), 2, 15);
+  s = reduce(s, { type: 'lab:craft', recipe: i, t: 20000 }, g);
+  assert.ok(s.lab.crafting, 'crafting in the Tržiště');
+  s = walkTo(s, centreOf(s, 'market'), 25000, 30);
+  assert.ok(s.lab.items.some((x) => x.id === 'spyglass') && !s.lab.items.some((x) => x.id === 'battery'));
   assert.equal(g.lab.beacon.every, 6);
+});
+
+test('Mlýnek: 2 flour per material; trade never gives forest materials', () => {
+  let s = begin();
+  for (const id of ['mill', 'rope', 'bulb', 'battery']) s = reduce(s, { type: 'lab:give', id, t: 1 }, g);
+  s = walkTo(s, centreOf(s, 'market'), 2, 15);
+  const b = reduce(s, { type: 'lab:buy', give: 1, t: 20000 }, g);
+  assert.equal(b.lab.items.filter((x) => x.id === 'flour').length, 2);
+  assert.equal(reduce(b, { type: 'lab:trade', give: [1, 2], get: 'wood', t: 21000 }, g), b, 'no Dřevo on the Tržiště');
+  const tr = reduce(b, { type: 'lab:trade', give: [1, 2], get: 'rope', t: 21000 }, g);
+  assert.ok(tr.lab.items.some((x) => x.id === 'rope'));
 });

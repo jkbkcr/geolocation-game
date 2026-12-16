@@ -1,22 +1,21 @@
 // Typy zón (zone types): at the start some zones get a type from the game
 // seed (same key = same layout on every phone, no rotation during the game).
-// The forge stays its own fixed polygon (inventory.js).
+// Each type also is the place where its one crafted item is made
+// (forge.recipes[].zone, inventory.js).
 //
-// lab.json "zoneTypes": { "types": [{ id, name, icon, text, minCells?, safe? }],
+// lab.json "zoneTypes": { "types": [{ id, name, icon, text, safe? }],
 //                         "zones": [] (which zones may get a type; empty = all),
-//                         "libraryCooldownMin": 5, "tradeGive": 2 }
-//   library   Knihovna: once per visit learn one recipe you don't know yet;
-//             after you leave, the next one only after libraryCooldownMin.
-//   power     Svatyně: once per game repairs the current outage from afar;
-//             inside, items with a battery charge up (empty → full in powerChargeMin).
-//   market    Tržiště: swap `tradeGive` base items for one base item you pick;
-//             buy Mouka for one base item or part, sell Chléb for breadPrice points.
+//                         "libraryCooldownMin": 5, "libraryFinds": 3, "tradeGive": 2 }
+//   forge     Kovárna: Runový meč; a dull sword sharpens itself here (forest.js).
+//   library   Knihovna: every libraryCooldownMin inside reveals one special zone (max libraryFinds).
+//   power     Svatyně: once per game breaks the current curse from afar.
+//   market    Tržiště: swap `tradeGive` materials for one you pick (not forest
+//             ones); buy Mouka for one material, sell Chléb and trophies.
 //   bakery    Pekárna: bake Mouka into Chléb (bakeSec, stay inside).
-//   chapel    Oltář: just a safe place: never contaminated, no outage.
-// minCells: only zones with at least this many paint cells (8×8 m) get it.
+//   chapel    Oltář: safe place, revive after death, hiding place for 1 item.
 import { gameRng, gameSeed, addPoints } from '../lab.js';
 import { dist, toLocal } from '../geo.js';
-import { itemDef, giveItem, recipeKnownIdx, backpack } from './inventory.js';
+import { itemDef, giveItem, backpack, effect } from './inventory.js';
 import { droughtNow, breadMult, trophyMult } from './events.js';
 
 const cfg = (game) => game.lab?.zoneTypes;
@@ -67,16 +66,12 @@ export const insideType = (state, game, typeId) => zoneOfType(state, game, typeI
 export const safeZones = (state, game) => Object.entries(zoneTypeMap(state, game)).filter(([, t]) => t.safe).map(([z]) => z);
 
 // --- Knihovna ------------------------------------------------------------
-// state.lab.library = { inside, learned (this visit), readyAt }
-export function libraryFence(state, game, t) {
+// state.lab.library = { inside }
+export function libraryFence(state, game) {
   if (!on(state)) return state;
   const L = state.lab.library ?? {};
   const inside = insideType(state, game, 'library');
-  if (inside === !!L.inside) return state;
-  const cd = (cfg(game).libraryCooldownMin ?? 5) * 60000;
-  // Leaving after learning starts the cooldown
-  const next = inside ? { ...L, inside, learned: false } : { ...L, inside, readyAt: L.learned ? t + cd : L.readyAt };
-  return { ...state, lab: { ...state.lab, library: next } };
+  return inside === !!L.inside ? state : { ...state, lab: { ...state.lab, library: { inside } } };
 }
 // LES: while you are in the Knihovna, every libraryCooldownMin it reveals one
 // more special zone (seeded pick), at most libraryFinds times per game. A
@@ -92,18 +87,6 @@ export function libraryFind(state, game, t) {
   const s = { ...state, lab: { ...state.lab, mapZones: [...found, z], libraryNext: t + (cfg(game).libraryCooldownMin ?? 5) * 60000 } };
   return addPoints(s, 'item', 0, `📚 Kus mapy: ${T.icon ?? ''} ${T.name} (${found.length + 1}/${max})`, t);
 }
-export function canLearn(state, game, t) {
-  const L = state.lab?.library ?? {};
-  return on(state) && !!L.inside && !L.learned && (L.readyAt ?? 0) <= t;
-}
-export function reduceLearn(state, game, { recipe, t }) {
-  const r = game.lab?.forge?.recipes?.[recipe];
-  if (!r || !canLearn(state, game, t) || recipeKnownIdx(state, game, recipe)) return state;
-  const s = { ...state, lab: { ...state.lab, known: [...(state.lab.known ?? []), recipe], library: { ...state.lab.library, learned: true } } };
-  const d = itemDef(game, r.makes);
-  return addPoints(s, 'item', 0, `📚 Nový recept: ${d?.icon ?? ''} ${d?.name ?? r.makes}`, t);
-}
-
 // --- Oltář: skrýš --------------------------------------------------------
 // One item can be left in the Oltář (state.lab.bank) and taken back later,
 // only while you're inside a Oltář. It doesn't count in the backpack.
@@ -124,13 +107,14 @@ export function reduceBank(state, game, { index, t }) {
 }
 
 // --- Tržiště -------------------------------------------------------------
-// Give `tradeGive` base items (indexes into state.lab.items), get one base item.
+// Give `tradeGive` materials (indexes into state.lab.items), get one material
+// (not a forest one: Dřevo and Houba only come from the Les).
 export function reduceTrade(state, game, { give = [], get, t }) {
   const n = cfg(game)?.tradeGive ?? 2;
   const items = state.lab.items ?? [];
   const base = (id) => (itemDef(game, id)?.kind ?? 'base') === 'base' && !!itemDef(game, id);
   const idx = [...new Set(give)];
-  if (!on(state) || !insideType(state, game, 'market') || idx.length !== n || !base(get) || droughtNow(state, game, t)) return state;
+  if (!on(state) || !insideType(state, game, 'market') || idx.length !== n || !base(get) || itemDef(game, get).forest || droughtNow(state, game, t)) return state;
   if (!idx.every((i) => items[i] && base(items[i].id))) return state;
   const s = { ...state, lab: { ...state.lab, items: items.filter((_, i) => !idx.includes(i)) } };
   return giveItem(s, game, get, t, 'tržiště');
@@ -138,13 +122,15 @@ export function reduceTrade(state, game, { give = [], get, t }) {
 
 // Mouka and Chléb (market + bakery)
 const FLOUR = 'flour', BREAD = 'bread';
-// Mouka costs one base item (index into state.lab.items).
+// Mouka costs one material (index into state.lab.items); Mlýnek: flourPer.
 export function reduceBuy(state, game, { give, t }) {
   const items = state.lab.items ?? [], pay = items[give];
   if (!on(state) || !insideType(state, game, 'market') || !itemDef(game, FLOUR) || droughtNow(state, game, t)) return state;
-  if (!pay || !['base', 'part'].includes(itemDef(game, pay.id)?.kind ?? 'base')) return state; // a base item or a part
-  const s = { ...state, lab: { ...state.lab, items: items.filter((_, j) => j !== give) } };
-  return giveItem(s, game, FLOUR, t, `za ${itemDef(game, pay.id).name}`);
+  if (!pay || (itemDef(game, pay.id)?.kind ?? 'base') !== 'base') return state;
+  let s = { ...state, lab: { ...state.lab, items: items.filter((_, j) => j !== give) } };
+  const n = Math.max(1, effect(state, game, 'flourPer') ?? 1);
+  for (let k = 0; k < n; k++) s = giveItem(s, game, FLOUR, t, `za ${itemDef(game, pay.id).name}${n > 1 ? ', Mlýnek' : ''}`);
+  return s;
 }
 // Bread price grows with the distance Tržiště ↔ Pekárna (centre to centre):
 // breadPer100m points per 100 m, at least breadMin. Without breadPer100m the
@@ -185,8 +171,7 @@ export function reduceBake(state, game) {
   return { ...state, lab: { ...state.lab, baking: { ms: 0 } } };
 }
 
-// Lab tick: baking goes on while you're in the bakery; the Svatyně charges
-// batteries after powerChargeMin minutes inside (starts again on leaving).
+// Lab tick: baking goes on while you're in the bakery.
 export function tickZoneTypes(state, game, t, dt) {
   if (!on(state)) return state;
   let lab = state.lab;
@@ -205,22 +190,6 @@ export function tickZoneTypes(state, game, t, dt) {
       }
     }
   }
-  const inPower = insideType(state, game, 'power');
-  const need = (cfg(game).powerChargeMin ?? 3) * 60000;
-  const items = lab.items ?? [];
-  // Svatyně: items with a battery charge up bit by bit (empty → full in
-  // powerChargeMin) and don't drain meanwhile. The only way to recharge.
-  if (inPower && items.some((x) => itemDef(game, x.id)?.battery && x.charge < itemDef(game, x.id).battery * 60000)) {
-    const full = [];
-    lab = { ...lab, items: items.map((x) => {
-      const d = itemDef(game, x.id), max = (d?.battery ?? 0) * 60000;
-      if (!max || x.charge >= max) return x;
-      const charge = Math.min(max, (x.charge ?? 0) + dt + dt * max / need); // + dt undoes this tick's drain
-      if (charge >= max) full.push(`${d.icon ?? ''} ${d.name}`.trim());
-      return { ...x, charge };
-    }) };
-    for (const n of full) lab = addPoints({ ...state, lab }, 'item', 0, `✨ Nabito v Svatyni: ${n}`, t).lab;
-  }
   return lab === state.lab ? state : { ...state, lab };
 }
 
@@ -231,13 +200,13 @@ export function zoneTypesView(state, game, now) {
   return {
     byZone: Object.fromEntries(Object.entries(map).map(([z, t]) => [z, { id: t.id, name: t.name, icon: t.icon, text: t.text, color: t.color }])),
     here,
-    library: { inside: !!L.inside, learned: !!L.learned, readyInMs: Math.max(0, (L.readyAt ?? 0) - now), canLearn: false }, revealed: state.lab?.mapZones ?? [], libraryLeft: Math.max(0, (cfg(game).libraryFinds ?? 3) - (state.lab?.mapZones ?? []).length), libraryNextMs: Math.max(0, (state.lab?.libraryNext ?? 0) - now),
+    library: { inside: !!L.inside }, revealed: state.lab?.mapZones ?? [], libraryLeft: Math.max(0, (cfg(game).libraryFinds ?? 3) - (state.lab?.mapZones ?? []).length), libraryNextMs: Math.max(0, (state.lab?.libraryNext ?? 0) - now),
     market: insideType(state, game, 'market') ? { give: cfg(game).tradeGive ?? 2, breadPrice: breadPrice(state, game, now), dist: Math.round(breadDistance(state, game) ?? 0), drought: droughtNow(state, game, now), trophyMult: trophyMult(state, game, now) } : null,
     breadLine: breadLine(state, game), breadBase: breadPrice(state, game, 0),
     breadPrice: breadPrice(state, game, now), // the Pekárna shows it all the time
-    chapel: { inside: insideType(state, game, 'chapel'), bank: state.lab?.bank ? { ...itemDef(game, state.lab.bank.id), charge: state.lab.bank.charge } : null },
+    chapel: { inside: insideType(state, game, 'chapel'), bank: state.lab?.bank ? itemDef(game, state.lab.bank.id) : null },
     bakery: insideType(state, game, 'bakery') || state.lab?.baking ? { inside: insideType(state, game, 'bakery'), bakeSec: cfg(game).bakeSec ?? 60,
       progress: state.lab?.baking ? Math.min(1, state.lab.baking.ms / ((cfg(game).bakeSec ?? 60) * 1000)) : null, done: state.lab?.baking?.done ?? 0 } : null,
-    power: { used: !!state.lab?.powerUsed, charging: insideType(state, game, 'power') && (state.lab?.items ?? []).some((x) => itemDef(game, x.id)?.battery && x.charge < itemDef(game, x.id).battery * 60000) },
+    power: { used: !!state.lab?.powerUsed },
   };
 }

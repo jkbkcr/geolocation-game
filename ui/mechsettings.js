@@ -123,13 +123,14 @@ registerSection({
 }, { after: 'outage' });
 
 registerSection({
-  id: 'inventory', title: 'Předměty a kovárna',
+  id: 'inventory', title: 'Suroviny, předměty a výroba',
   html: ({ L, field }) => { const name = (id) => { const x = (L.items ?? []).find((i) => i.id === id); return x ? `${escS(x.icon ?? '')} ${escS(x.name)}` : escS(id); };
-    const KIND = { base: 'základní', part: 'díl', crafted: 'z kovárny', goods: 'zboží' };
+    const KIND = { base: 'surovina', crafted: 'vyrobený', goods: 'zboží' };
+    const zn = (id) => { const z = (L.zoneTypes?.types ?? []).find((t) => t.id === id); return z ? `${escS(z.icon ?? '')} ${escS(z.name)}` : '⚒ Kovárna'; };
     return `<p class="small">Jen přehled: předměty a recepty upravujeme spolu u počítače (data/lab.json).</p>
-    <table class="pts"><tbody>${(L.items ?? []).map((it) => `<tr><td>${escS(it.icon ?? '')} <b>${escS(it.name)}</b><br><small>${KIND[it.kind ?? 'base'] ?? ''}</small></td><td>${escS(it.text ?? '')}</td></tr>`).join('')}</tbody></table>
+    <table class="pts"><tbody>${(L.items ?? []).map((it) => `<tr><td>${escS(it.icon ?? '')} <b>${escS(it.name)}</b><br><small>${KIND[it.kind ?? 'base'] ?? ''}${it.forest ? ', jen z lesa' : ''}</small></td><td>${escS(it.text ?? '')}</td></tr>`).join('')}</tbody></table>
     <h4>Recepty</h4>
-    <table class="pts"><tbody>${(L.forge?.recipes ?? []).map((r) => `<tr><td>${name(r.makes)}</td><td>${r.needs.map(name).join(' + ')}</td><td>${r.start ? 'od začátku' : 'z indicie'}</td></tr>`).join('')}</tbody></table>
-    ${field('s_fSec', 'Kování trvá (s)', L.forge?.craftSec ?? 20, 'hráč musí zůstat v kovárně', 'number')}`; },
+    <table class="pts"><tbody>${(L.forge?.recipes ?? []).map((r) => `<tr><td>${name(r.makes)}</td><td>${r.needs.map(name).join(' + ')}</td><td>${zn(r.zone)}</td></tr>`).join('')}</tbody></table>
+    ${field('s_fSec', 'Výroba trvá (s)', L.forge?.craftSec ?? 20, 'hráč musí zůstat v zóně', 'number')}`; },
   collect: ({ num }) => ({ lab: { forge: { craftSec: num($('s_fSec').value) ?? 20 } } }),
 }, { after: 'journal' });

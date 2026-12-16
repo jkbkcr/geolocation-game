@@ -57,10 +57,9 @@
     "reward": 15,
     "zones": [],
     "parts": [
-      "filter",
-      "bulb",
-      "wire",
-      "battery"
+      "battery",
+      "rope",
+      "bulb"
     ]
   },
   "journal": {},
@@ -73,29 +72,18 @@
       "codes": [
         "2jdz8l"
       ],
-      "text": "Porazí trolla 1. úrovně. Po každém boji je tupý: naostři ho Brouskem.",
+      "text": "Porazí trolla 1. úrovně. Po každém boji je tupý: naostří se sám, když vejdeš do Kovárny.",
       "swordPower": 1
     },
     {
-      "id": "compass",
-      "name": "Kompas",
-      "icon": "🧭",
+      "id": "battery",
+      "name": "Krystal",
+      "icon": "💎",
       "kind": "base",
       "codes": [
-        "os2cb1"
+        "3lwarc"
       ],
-      "text": "Na okraji mapy ukazuje šipku k nejbližšímu majáku.",
-      "compass": true
-    },
-    {
-      "id": "rag",
-      "name": "Plátno",
-      "icon": "🧵",
-      "kind": "base",
-      "codes": [
-        "1yvxn67"
-      ],
-      "text": "Samo nic neumí. Hodí se do kovárny."
+      "text": "Surovina. Padá z majáku a z indicií ve městě, dá se vybrat za zlomenou kletbu."
     },
     {
       "id": "rope",
@@ -105,37 +93,7 @@
       "codes": [
         "2pzgy2"
       ],
-      "text": "Samo nic neumí. Hodí se do kovárny."
-    },
-    {
-      "id": "battery",
-      "name": "Krystal",
-      "icon": "💎",
-      "kind": "base",
-      "codes": [
-        "o7nibo"
-      ],
-      "text": "Do kovárny. Dá se vybrat i za zlomenou kletbu."
-    },
-    {
-      "id": "whetstone",
-      "name": "Brousek",
-      "icon": "🪨",
-      "kind": "base",
-      "codes": [
-        "kxc2u7"
-      ],
-      "text": "Naostří tupý meč (Meč i Runový meč) a zůstane ti. Můžeš ho nechat ve skrýši u Oltáře a chodit si tam meč brousit."
-    },
-    {
-      "id": "filter",
-      "name": "Bylina",
-      "icon": "🌿",
-      "kind": "base",
-      "codes": [
-        "1d4vyq3"
-      ],
-      "text": "Padá z majáku a z indicií, dá se vybrat za zlomenou kletbu. Hodí se do kovárny."
+      "text": "Surovina. Padá z majáku a z indicií ve městě, dá se vybrat za zlomenou kletbu."
     },
     {
       "id": "bulb",
@@ -143,102 +101,113 @@
       "icon": "🕯️",
       "kind": "base",
       "codes": [
-        "14ivcby"
+        "1u6x1au"
       ],
-      "text": "Padá z majáku a z indicií, dá se vybrat za zlomenou kletbu. Hodí se do kovárny."
+      "text": "Surovina. Padá z majáku a z indicií ve městě, dá se vybrat za zlomenou kletbu."
     },
     {
-      "id": "wire",
-      "name": "Stříbrná nit",
-      "icon": "🪡",
+      "id": "wood",
+      "name": "Dřevo",
+      "icon": "🪵",
       "kind": "base",
       "codes": [
-        "1ul0y4h"
+        "17yqmyo"
       ],
-      "text": "Padá z majáku a z indicií, dá se vybrat za zlomenou kletbu. Hodí se do kovárny."
+      "text": "Surovina jen z lesa: dá ji indicie, která leží v Lese, když ji prozkoumáš.",
+      "forest": true
     },
     {
-      "id": "mask",
-      "name": "Elfí kápě",
-      "icon": "🧝",
-      "kind": "crafted",
-      "text": "Trollové 1. úrovně tě nevidí. Dokud ji máš, nemůžeš s nimi ale ani bojovat.",
-      "hideLevels": [
-        1
-      ]
-    },
-    {
-      "id": "flashlight",
-      "name": "Zářící kámen",
-      "icon": "🔮",
-      "kind": "crafted",
-      "text": "Hledací kruhy indicií vidíš i přes mlhu. Krystal vydrží 20 min.",
-      "battery": 20,
-      "hintsInFog": true
-    },
-    {
-      "id": "tools",
-      "name": "Kovářské kladivo",
-      "icon": "🔨",
-      "kind": "crafted",
-      "text": "Kletbu zlomíš za poloviční čas a máš na ni o 2 minuty víc.",
-      "outageFix": 0.5,
-      "outageExtraMin": 2
+      "id": "mushroom",
+      "name": "Houba",
+      "icon": "🍄",
+      "kind": "base",
+      "codes": [
+        "bnquyf"
+      ],
+      "text": "Surovina jen z lesa: dá ji indicie, která leží v Lese, když ji prozkoumáš.",
+      "forest": true
     },
     {
       "id": "sharpsword",
       "name": "Runový meč",
       "icon": "⚔️",
       "kind": "crafted",
-      "text": "Porazí trolly všech úrovní. Po každém boji je tupý: naostři ho Brouskem.",
+      "zone": "forge",
+      "codes": [
+        "1x0cg5k"
+      ],
+      "text": "Porazí trolly všech úrovní. Po každém boji je tupý: naostří se sám, když vejdeš do Kovárny.",
       "swordPower": 2
     },
     {
-      "id": "detector",
-      "name": "Věštecké oko",
-      "icon": "👁️",
+      "id": "lens",
+      "name": "Lupa",
+      "icon": "🔍",
       "kind": "crafted",
-      "text": "Ukazuje šipku k majáku i místo, kam se přesune příště.",
-      "detector": true,
-      "compass": true
-    },
-    {
-      "id": "lantern",
-      "name": "Lucerna",
-      "icon": "🏮",
-      "kind": "base",
-      "text": "V mlze vidíš 130 m kolem sebe.",
-      "fogRadius": 130,
+      "zone": "library",
       "codes": [
-        "1pdmaqk"
-      ]
+        "1l1eqvy"
+      ],
+      "text": "Hledací kruhy indicií vidíš i přes mlhu a indicii prozkoumáš už do 15 m od ní.",
+      "hintsInFog": true,
+      "clueReach": 15
     },
     {
-      "id": "radio",
-      "name": "Havran",
-      "icon": "🐦‍⬛",
+      "id": "talisman",
+      "name": "Talisman",
+      "icon": "🧿",
       "kind": "crafted",
-      "text": "Kletbu ohlásí 2 min předem. Krystal vydrží 20 min.",
+      "zone": "power",
+      "codes": [
+        "5ocrd"
+      ],
+      "text": "Kletbu ohlásí 2 min předem a zlomíš ji za poloviční čas.",
       "forecast": 2,
-      "battery": 20
+      "outageFix": 0.5
     },
     {
-      "id": "suit",
-      "name": "Lovecká zbroj",
-      "icon": "🛡️",
+      "id": "spyglass",
+      "name": "Dalekohled",
+      "icon": "🔭",
       "kind": "crafted",
-      "text": "Trollové 2. a 3. úrovně tě nevidí. Dokud ji máš, nemůžeš s nimi ale ani bojovat.",
-      "hideLevels": [
-        2,
-        3
-      ]
+      "zone": "market",
+      "codes": [
+        "13t3b0x"
+      ],
+      "text": "Šipka na okraji mapy ukazuje k majáku a vidíš i místo, kam se přesune příště.",
+      "compass": true,
+      "detector": true
+    },
+    {
+      "id": "mill",
+      "name": "Mlýnek",
+      "icon": "⚙️",
+      "kind": "crafted",
+      "zone": "bakery",
+      "codes": [
+        "13dgd14"
+      ],
+      "text": "Na Tržišti dostaneš za 1 surovinu 2 mouky místo jedné.",
+      "flourPer": 2
+    },
+    {
+      "id": "amulet",
+      "name": "Amulet",
+      "icon": "📿",
+      "kind": "crafted",
+      "zone": "chapel",
+      "codes": [
+        "1muu5fk"
+      ],
+      "text": "Jednou tě zachrání: když narazíš na trolla, na kterého nemáš, amulet se rozpadne a troll uteče.",
+      "savesOnce": true
     },
     {
       "id": "flour",
       "name": "Mouka",
       "icon": "🌾",
       "kind": "goods",
-      "text": "Koupíš na Tržišti za 1 základní předmět. V Pekárně z ní upečeš chléb.",
+      "text": "Koupíš na Tržišti za 1 surovinu. V Pekárně z ní upečeš chléb.",
       "codes": [
         "154nvxt"
       ]
@@ -259,7 +228,7 @@
       "icon": "🦷",
       "kind": "goods",
       "sell": 30,
-      "text": "Trofej z trolla 1. úrovně. Prodáš na Tržišti za 20 b."
+      "text": "Trofej z trolla 1. úrovně. Prodáš na Tržišti."
     },
     {
       "id": "trollhorn",
@@ -267,7 +236,7 @@
       "icon": "🦬",
       "kind": "goods",
       "sell": 65,
-      "text": "Trofej z trolla 2. úrovně. Prodáš na Tržišti za 40 b."
+      "text": "Trofej z trolla 2. úrovně. Prodáš na Tržišti."
     },
     {
       "id": "trollcrown",
@@ -275,7 +244,7 @@
       "icon": "👑",
       "kind": "goods",
       "sell": 130,
-      "text": "Trofej z trolla 3. úrovně. Prodáš na Tržišti za 80 b."
+      "text": "Trofej z trolla 3. úrovně. Prodáš na Tržišti."
     }
   ],
   "boundary": {
@@ -480,65 +449,61 @@
     "warnMargin": 5
   },
   "forge": {
-    "name": "Kovárna",
+    "name": "Výroba",
     "craftSec": 20,
     "recipes": [
-      {
-        "makes": "mask",
-        "needs": [
-          "filter",
-          "rag"
-        ],
-        "start": true
-      },
-      {
-        "makes": "flashlight",
-        "needs": [
-          "battery",
-          "bulb"
-        ],
-        "start": true
-      },
-      {
-        "makes": "tools",
-        "needs": [
-          "wire",
-          "rope"
-        ]
-      },
       {
         "makes": "sharpsword",
         "needs": [
           "sword",
-          "battery"
-        ]
-      },
-      {
-        "makes": "detector",
-        "needs": [
-          "compass",
           "battery",
-          "wire"
-        ]
+          "wood"
+        ],
+        "zone": "forge"
       },
       {
-        "makes": "radio",
+        "makes": "lens",
         "needs": [
-          "wire",
           "battery",
           "bulb"
-        ]
+        ],
+        "zone": "library"
       },
       {
-        "makes": "suit",
+        "makes": "talisman",
         "needs": [
-          "mask",
-          "rag"
-        ]
+          "bulb",
+          "mushroom"
+        ],
+        "zone": "power"
+      },
+      {
+        "makes": "spyglass",
+        "needs": [
+          "battery",
+          "rope"
+        ],
+        "zone": "market"
+      },
+      {
+        "makes": "mill",
+        "needs": [
+          "wood",
+          "rope"
+        ],
+        "zone": "bakery"
+      },
+      {
+        "makes": "amulet",
+        "needs": [
+          "mushroom",
+          "rope"
+        ],
+        "zone": "chapel"
       }
     ]
   },
-  "defaultsVersion": 65,
+  "defaultsVersion": 66,
   "backpack": 5,
   "zoneTypes": {
     "_note": "6 zone types (incl. the Kovárna) placed by the seed at the start, spread over the map (each next one far from the others). No rotation.",
@@ -550,35 +515,35 @@
         "id": "forge",
         "name": "Kovárna",
         "icon": "⚒️",
-        "text": "Tady z předmětů vykováš silnější (20 s, musíš zůstat uvnitř). Vidíš jen recepty, které znáš.",
+        "text": "Tady vykováš Runový meč (Meč + Krystal + Dřevo, 20 s, musíš zůstat uvnitř). Tupý meč se tu naostří sám.",
         "color": "#ff8c2a"
       },
       {
         "id": "library",
         "name": "Knihovna",
         "icon": "📚",
-        "text": "Každých 5 minut tu najdeš kus mapy: odhalí jednu další zvláštní zónu (vidíš ji pak i přes mlhu a les). Nejvýš 3× za hru.",
+        "text": "Každých 5 minut tu najdeš kus mapy: odhalí jednu další zvláštní zónu (vidíš ji pak i přes mlhu a les). Nejvýš 3× za hru. Vyrobíš tu Lupu.",
         "color": "#5aa0ff"
       },
       {
         "id": "power",
         "name": "Svatyně",
         "icon": "✨",
-        "text": "Jednou za hru tu tlačítkem zlomíš kletbu na dálku. Dokud tu jsi, nabíjejí se krystaly v předmětech (z prázdného na plný za 3 min).",
+        "text": "Jednou za hru tu tlačítkem zlomíš kletbu na dálku. Vyrobíš tu Talisman.",
         "color": "#ffe040"
       },
       {
         "id": "market",
         "name": "Tržiště",
         "icon": "🏪",
-        "text": "Vyměň 2 základní předměty za 1 základní. Mouku koupíš za 1 základní předmět. Prodáš tu chléb (cena podle vzdálenosti od Pekárny) a trollí trofeje.",
+        "text": "Vyměň 2 suroviny za 1. Mouku koupíš za 1 surovinu. Prodáš tu chléb (cena podle vzdálenosti od Pekárny) a trollí trofeje. Vyrobíš tu Dalekohled.",
         "color": "#40d090"
       },
       {
         "id": "chapel",
         "name": "Oltář",
         "icon": "🕯️",
-        "text": "Bezpečné místo: kletba tu nevypukne a trollové ti tu neublíží. Když tě troll zabil, tady ožiješ. Skrýš na 1 předmět.",
+        "text": "Bezpečné místo: kletba tu nevypukne a trollové ti tu neublíží. Když tě troll zabil, tady ožiješ. Skrýš na 1 předmět. Vyrobíš tu Amulet.",
         "safe": true,
         "color": "#d080ff"
       },
@@ -586,19 +551,18 @@
         "id": "bakery",
         "name": "Pekárna",
         "icon": "🍞",
-        "text": "Z mouky tu upečeš chléb (40 s za kus, musíš zůstat uvnitř). Cenu chleba vidíš vždy v Inventáři.",
+        "text": "Z mouky tu upečeš chléb (40 s za kus, musíš zůstat uvnitř). Vyrobíš tu Mlýnek.",
         "color": "#e0a860"
       }
     ],
     "breadPrice": 30,
     "bakeSec": 40,
-    "powerChargeMin": 3,
     "breadPer100m": 10,
     "breadMin": 10,
     "minDist": 70,
     "libraryFinds": 3
   },
-  "clueItemChance": 50,
+  "clueItemChance": 100,
   "final": {
     "minutes": 10,
     "mult": 2

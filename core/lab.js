@@ -3,7 +3,7 @@
 // (game.lab is then set). Each mechanic has an on/off switch in state.lab.enabled.
 // All timing is relative to state.lab.startedAt ("Start test game").
 import { toLocal, signedDistance } from './geo.js';
-import { MECH_ACTIONS, initialMech, reduceMech, tickMech, mechScore, mechView, mechAlerts, attachMech, attachMechAfter, giveRandom, giveItem, effect, insideBoundary, isPointHidden, inactiveZones, isZoneActive } from './mech/index.js';
+import { MECH_ACTIONS, initialMech, reduceMech, tickMech, mechScore, mechView, mechAlerts, attachMech, attachMechAfter, giveRandom, giveItem, effect, insideBoundary, isPointHidden, inactiveZones, isZoneActive, forestsAt, inForest } from './mech/index.js';
 
 // 'dark' (zones going dark) is switched off for now (Jakub, 2026-12-13): the code stays,
 // lab.json has no dark config and the switch isn't offered.
@@ -372,33 +372,23 @@ function tickTo(state, game, t) {
   return tickMech(out, game, t, dt); // outage, forest, zone types…
 }
 
-// Explored clue: either a random base item (clueItemChance %, default 50) or
-// a recipe you don't know yet (the rest; an item if you know them all).
-// Once per clue, own seeded roll per clue (doesn't shift other randomness).
+// Explored clue: a random material (clueItemChance %, default 100). A clue
+// lying in the Les at that moment gives a forest material (Dřevo, Houba),
+// any other clue a town one (Krystal, Lano, Svíce). Once per clue, own
+// seeded roll per clue (doesn't shift other randomness).
 function clueDrops(state, game, t) {
   if (!on(state, 'inventory')) return state;
   const done = state.lab.clueDrops ?? [];
   const fresh = game.points.filter((p) => !done.includes(p.id) && state.investigations?.[p.id] && t >= state.investigations[p.id].revealAt);
   if (!fresh.length) return state;
   let s = { ...state, lab: { ...state.lab, clueDrops: [...done, ...fresh.map((p) => p.id)] } };
+  const woods = on(state, 'forest') ? forestsAt(state, game, t).forests : [];
   for (const p of fresh) {
-    const item = gameRng(state, game, `clueDrop:${p.id}`)() * 100 < (game.lab.clueItemChance ?? 50);
-    const learned = item ? s : clueRecipe(s, game, p, t);
-    s = learned !== s ? learned : giveRandom(s, game, 'base', `clueItem:${p.id}`, t, `indicie ${p.title}`);
+    if (gameRng(state, game, `clueDrop:${p.id}`)() * 100 >= (game.lab.clueItemChance ?? 100)) continue;
+    const wild = inForest(woods, p.shape.center);
+    s = giveRandom(s, game, 'base', `clueItem:${p.id}`, t, `indicie ${p.title}${wild ? ' v Lese' : ''}`, wild);
   }
   return s;
-}
-
-// A recipe you don't know yet, picked by the game seed.
-function clueRecipe(state, game, p, t) {
-  const R = game.lab?.forge?.recipes ?? [];
-  if (!on(state, 'zonetypes') || !R.length) return state;
-  const known = state.lab.known ?? [];
-  const left = R.map((r, i) => i).filter((i) => !R[i].start && !known.includes(i));
-  if (!left.length) return state;
-  const i = left[Math.floor(gameRng(state, game, `clueRecipePick:${p.id}`)() * left.length)];
-  const d = (game.lab.items ?? []).find((x) => x.id === R[i].makes);
-  return addPoints({ ...state, lab: { ...state.lab, known: [...known, i] } }, 'item', 0, `📜 Indicie tě naučila recept: ${d?.icon ?? ''} ${d?.name ?? R[i].makes}`, t);
 }
 
 // Does time in this zone earn points now? (Other mechanics add conditions here.)
