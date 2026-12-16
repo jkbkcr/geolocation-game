@@ -113,14 +113,15 @@ export class MapView {
     this.drawQuest();
     const eclipse = this.view?.lab?.mech?.event?.eclipse; // Zatmění: only a small circle, no trail
     const preview = this.view?.lab?.status === 'idle'; // before the start: the whole layout, no fog
-    if ((this.view?.lab?.enabled.fog && !preview) || eclipse) { this.drawFog(eclipse); if (this.view.lab.mech?.hintsInFog && !eclipse) this.drawHints(); } // Svítilna
+    // The forest and its trolls lie UNDER the fog: you uncover them like the rest of the map
     this.drawForest();
+    this.drawMonsters();
+    if ((this.view?.lab?.enabled.fog && !preview) || eclipse) { this.drawFog(eclipse); if (this.view.lab.mech?.hintsInFog && !eclipse) this.drawHints(); } // Svítilna
     this.drawRevealed();
     if (!this.hideMe()) this.drawTrail();
     this.drawFound();
     this.drawEndPlace();
     this.drawForestBlind(); // inside the forest you don't see out
-    this.drawMonsters();
     if (this.hideMe()) this.drawForgeArrow(); else this.drawPosition();
     this.drawCompass();
     this.drawScale();
