@@ -84,7 +84,7 @@ export class LabUI {
     const helpList = () => this.mechanics().map((m) => `<li><b>${esc(label(m))}</b><br>${esc(HELP[m] ?? '')}</li>`).join('');
     // Pravidla v kostce: short rules from the current settings + this game's event
     const rulesHtml = () => {
-      const L = this.game.lab, V = this.last?.[1].lab, E = V?.mech?.event;
+      const L = this.game.lab, V = this.last?.[1].lab, E = V?.started || document.body.classList.contains('orgopen') ? V?.mech?.event : null; // no spoiler before the start (blind map)
       const min = (L.end?.at ?? '+60').toString().replace('+', '');
       const P = L.points ?? {}, F = L.final ?? {}, XM = V?.finalMult ?? 1;
       const PB = (n) => (XM > 1 ? `<span class="x2">${Math.round(n * XM)} b</span>` : `${n} b`);
@@ -175,8 +175,15 @@ export class LabUI {
       </section>`);
     this.renderMechs();
     // --- 🎛 organiser panel (open/closed is remembered) ---
+    // Open panel = the layout preview before the start (blind map otherwise)
+    const orgShow = (open) => {
+      $('orgPanel').hidden = !open; document.body.classList.toggle('orgopen', open);
+      localStorage.setItem('geogame-lab:org', open ? '1' : '0');
+      window.__map?.draw(); if (this.last) this.update(...this.last);
+    };
     $('orgPanel').hidden = localStorage.getItem('geogame-lab:org') !== '1';
-    $('orgBtn').addEventListener('click', () => { $('orgPanel').hidden = !$('orgPanel').hidden; localStorage.setItem('geogame-lab:org', $('orgPanel').hidden ? '0' : '1'); });
+    document.body.classList.toggle('orgopen', !$('orgPanel').hidden);
+    $('orgBtn').addEventListener('click', () => orgShow($('orgPanel').hidden));
     $('orgPause').addEventListener('click', () => send({ type: this.last?.[1].lab.status === 'paused' ? 'lab:resume' : 'lab:pause' }));
     $('orgEnd').addEventListener('click', () => send({ type: 'lab:end' }));
     $('orgStart').addEventListener('click', () => this.begin());
@@ -229,6 +236,7 @@ export class LabUI {
       this.seen.add(this.msgId); this.saveSeen(); this.update(...this.last);
     });
     $('hudNext').addEventListener('click', (e) => {
+      if (e.target.closest('#hudReroll')) { send({ type: 'lab:reroll' }); return; }
       this.allChips = !this.allChips; this.update(...this.last); });
   }
 
@@ -415,7 +423,9 @@ export class LabUI {
     if (L.ended && L.endPlace) nextHtml += `<span class="chip end">🚩 Sraz: <b>${esc(L.endPlace.name)}</b></span>`;
     // Before the start: preview of this layout (zones, clues and the event on
     // the map) (🎲 for another one is in the 🎛 panel).
-    if (!L.started) {
+    // Without the 🎛 panel only a button for a new random game (no spoilers).
+    if (!L.started && !document.body.classList.contains('orgopen')) nextHtml += '<button class="chip" id="hudReroll">🎲 Nová hra</button>';
+    else if (!L.started) {
       const E = L.mech?.event;
       if (E) nextHtml += `<span class="chip dark">${esc(E.icon ?? '')} ${esc(E.name)} v ${E.startMin}. min</span>`;
       const Z = L.mech?.zoneTypes;

@@ -100,6 +100,13 @@ export class MapView {
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
     this.drawBasemap();
     this.drawGrid();
+    // Before the start the layout preview shows only while the 🎛 panel is
+    // open (Jakub); otherwise a blind map: just the streets around you.
+    if (this.view?.lab?.status === 'idle' && !document.body.classList.contains('orgopen')) {
+      if (this.state) { this.drawFog(); this.drawPosition(); }
+      this.drawScale();
+      return;
+    }
     const active = new Set(this.view?.activeZones ?? []);
     const dark = new Set(this.view?.lab?.dark ?? []);
     for (const z of this.game.zones) this.drawZone(z, active.has(z.id), dark.has(z.id));
