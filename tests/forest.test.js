@@ -127,7 +127,7 @@ test('LES v25: the Les never covers the start circle or the start side of the wa
         for (let j = 0; j < G.rows; j++) for (let k = 0; k < G.cols; k++) {
           if (!G.bits[j * G.cols + k]) continue;
           const q = { x: (G.x0 + k + 0.5) * G.cell, y: (G.y0 + j + 0.5) * G.cell };
-          assert.ok(Math.hypot(q.x - c._safe.x, q.y - c._safe.y) > c._safe.r, `forest at the start, seed ${seed} min ${m}`);
+          assert.ok(signedDistance(q, c._safe) > 0, `forest at the start, seed ${seed} min ${m}`);
           assert.ok(signedDistance(q, c._keep) > 0, `forest over the water, seed ${seed} min ${m}`);
         }
       }

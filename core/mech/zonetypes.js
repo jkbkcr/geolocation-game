@@ -34,7 +34,8 @@ export function zoneLayout(state, game) {
   const key = `${gameSeed(state, game)}|${on(state)}|${!!state.lab?.enabled?.zoneclues}`;
   if (!m.has(key)) {
     const rnd = gameRng(state, game, 'zoneTypes');
-    let pool = (c?.zones?.length ? c.zones : game.zones.map((z) => z.id)).filter((id) => game.zones.some((z) => z.id === id));
+    const S = game.lab?.start?.zone; // the start zone stays a plain zone (Jakub)
+    let pool = (c?.zones?.length ? c.zones : game.zones.map((z) => z.id)).filter((id) => id !== S && game.zones.some((z) => z.id === id));
     const P = Object.fromEntries(game.zones.map((z) => [z.id, zpt(game, z)]));
     const types = {}, chosen = [];
     if (on(state)) for (const t of c?.types ?? []) {
@@ -50,7 +51,7 @@ export function zoneLayout(state, game) {
     // Zones that are only a clue this game (lab.zoneClues: how many)
     const inactive = [];
     const n = state.lab?.enabled?.zoneclues ? game.lab?.zoneClues ?? 0 : 0;
-    const rest = game.zones.map((z) => z.id).filter((id) => !types[id] && game.zones.find((z) => z.id === id).point);
+    const rest = game.zones.map((z) => z.id).filter((id) => id !== S && !types[id] && game.zones.find((z) => z.id === id).point);
     const r2 = gameRng(state, game, 'zoneClues');
     while (inactive.length < Math.min(n, rest.length)) { const id = rest[Math.floor(r2() * rest.length)]; if (!inactive.includes(id)) inactive.push(id); }
     m.set(key, { types, inactive });

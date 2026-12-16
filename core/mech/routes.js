@@ -12,7 +12,7 @@ export function waypoints(game) {
   for (const p of game.points) if (!p.zoneClue) pts.push(p.shape.center);
   // The Les doesn't head for the start or the keep-out area (forest.js mask)
   const c = game.lab.forest ?? {}, away = (c.radius ?? 70) * 0.6;
-  const ok = pts.filter((p) => !(c._safe && dist(p, c._safe) < c._safe.r + away) && !(c._keep && signedDistance(p, c._keep) < away));
+  const ok = pts.filter((p) => !(c._safe && signedDistance(p, c._safe) < 15 + away) && !(c._keep && signedDistance(p, c._keep) < away));
   game.lab._cloudPts = ok.length ? ok : pts.length ? pts : [{ x: 0, y: 0 }];
   return game.lab._cloudPts;
 }

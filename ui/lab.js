@@ -7,6 +7,7 @@
 //   🎛 (top right): organiser panel – game key, speed, pause/end/reset, time slider
 //   ⋯ menu › Mechaniky (on/off + ⚙ settings), Testování
 import { MECHANICS, resolveAt } from '../core/lab.js';
+import { signedDistance } from '../core/geo.js';
 import { MECH_LABELS, MECH_HELP } from './mech.js';
 
 const $ = (id) => document.getElementById(id);
@@ -43,6 +44,7 @@ const LEGEND = [
   ['⚠', 'Červená blikající zóna = kletba, dojdi ji zlomit.'],
   ['🌲', 'Tmavě zelená plocha = Les (před začátkem jen zelený obrys). Je pod mlhou jako zbytek mapy; zevnitř nevidíš ven, mapa je pak tmavá. Uvnitř bývá troll 🧌 (číslo = úroveň).'],
   ['┅', 'Červená čárkovaná čára = hranice hry.'],
+  ['🔷', 'Modrá čárkovaná zóna „Start“ = odsud se vyráží. Les se jí vyhýbá.'],
   ['🚩', 'Po konci hry: místo srazu.'],
 ];
 
@@ -90,6 +92,7 @@ export class LabUI {
       const PB = (n) => (XM > 1 ? `<span class="x2">${Math.round(n * XM)} b</span>` : `${n} b`);
       const types = (L.zoneTypes?.types ?? []).map((t) => `${t.icon} ${t.name}`).join(', ');
       return `<ul class="rules">
+        <li>🔷 <b>Start:</b> hra začíná v zóně Start (Hřiště za vodou). Tam zmáčkni ▶ Zahájit hru; hra opravdu začne (mlha, Les, všechno), až ze Startu vyjdeš. Les na Start ani za vodu nikdy nepřijde.</li>
         <li>🎯 <b>Cíl:</b> co nejvíc bodů za ${esc(min)} minut. Posledních ${F.minutes ?? 10} minut se body násobí ×${F.mult ?? 2}.</li>
         <li>▱ <b>Zóny:</b> za každou zónu, do které poprvé přijdeš (stačí 10 s): +${PB(P.perZoneVisit ?? 10)}.</li>
         <li>❓ <b>Indicie</b> (čárkované kruhy): najdi přesné místo a prozkoumej: +${PB(P.perClue ?? 10)} a surovinu (indicie v Lese dá Dřevo nebo Houbu, ve městě Krystal, Lano nebo Svíci).</li>
@@ -148,6 +151,7 @@ export class LabUI {
     // If no mechanic is switched on yet, all of them are.
     this.begin = (auto = false) => {
       if (this.last?.[0].lab?.startedAt != null) return;
+      this.disarm();
       // No mechanic on yet: all of them. Mechanics new in this version: switched on too.
       const known = JSON.parse(localStorage.getItem('geogame-lab:knownMechs') ?? 'null');
       const none = !Object.values(this.last?.[0].lab?.enabled ?? {}).some(Boolean);
@@ -159,10 +163,8 @@ export class LabUI {
       $('labintro').close(); $('menu').close();
     };
     // Player mode with real GPS: only at the start place (the chip says how far)
-    $('labGo').addEventListener('click', () => {
-      if (!document.body.classList.contains('orgopen') && this.startGap(this.last?.[0]) != null) { this.requestGps?.(); $('labintro').close(); return; }
-      this.begin();
-    });
+    $('labGo').addEventListener('click', () => this.tapStart());
+    this.armed = localStorage.getItem('geogame-lab:armed') === '1';
 
     // --- ⋯ menu: game control, mechanics, test tools ---
     $('menu').querySelector('h2').insertAdjacentHTML('afterend', `
@@ -222,7 +224,7 @@ export class LabUI {
       this.seen.clear(); this.saveSeen();
       localStorage.removeItem(`geogame:${this.game.id}:labend`);
       localStorage.removeItem(`geogame:${this.game.id}:dismissed`);
-      send({ type: 'lab:reset' }); $('menu').close();
+      this.disarm(); send({ type: 'lab:reset' }); $('menu').close();
     });
     $('labmenu').addEventListener('change', (e) => {
       if (e.target.dataset.m) send({ type: 'lab:toggle', mechanic: e.target.dataset.m, on: e.target.checked });
@@ -241,23 +243,38 @@ export class LabUI {
     });
     $('hudNext').addEventListener('click', (e) => {
       if (e.target.closest('#hudReroll')) { send({ type: 'lab:reroll' }); return; }
-      if (e.target.closest('#hudStart')) { if (this.startGap(this.last?.[0]) == null) this.begin(); return; }
+      if (e.target.closest('#hudStart')) { this.tapStart(); return; }
+      if (e.target.closest('#hudDisarm')) { this.disarm(); this.update(...this.last); return; }
       this.allChips = !this.allChips; this.update(...this.last); });
   }
 
   mechanics() { return MECHANICS; }
 
-  // Metres still to walk to the start circle, or null when you may start
+  // Real GPS in player mode: the game is played from the start zone
+  // (lab.json start.zone). Virtual / shifted / simulated position: anywhere.
+  realStart() {
+    const mode = new URLSearchParams(location.search).has('sim') ? 'sim' : localStorage.getItem('geogame:loc') ?? 'gps';
+    return mode === 'gps' && !!this.startZone() && !document.body.classList.contains('orgopen');
+  }
+  startZone() { const id = this.game.lab?.start?.zone; return id ? this.game.zones.find((z) => z.id === id) : null; }
+  // Metres still to walk to the start zone, or null when you may start
   // (inside it, no start set, or not real GPS).
   startGap(state) {
-    const S = this.game.lab?.forest?._safe;
-    const mode = new URLSearchParams(location.search).has('sim') ? 'sim' : localStorage.getItem('geogame:loc') ?? 'gps';
-    if (!S || mode !== 'gps') return null;
+    const Z = this.startZone();
+    if (!Z || !this.realStart()) return null;
     const p = state?.position;
     if (!p) return '?';
-    const d = Math.hypot(p.x - S.x, p.y - S.y);
-    return d <= S.r ? null : Math.round(d - S.r);
+    const d = signedDistance(p, Z.shape);
+    return state.zones?.[Z.id]?.inside || d <= 0 ? null : Math.max(1, Math.round(d));
   }
+  // ▶ in player mode with real GPS only "arms" the game: it really starts
+  // (fog, forest, everything) the moment you walk out of the start zone.
+  tapStart() {
+    if (this.startGap(this.last?.[0]) != null) { this.requestGps?.(); $('labintro').close(); return; }
+    if (this.realStart()) { this.armed = true; localStorage.setItem('geogame-lab:armed', '1'); this.requestGps?.(); $('labintro').close(); this.update(...this.last); return; }
+    this.begin();
+  }
+  disarm() { this.armed = false; localStorage.removeItem('geogame-lab:armed'); }
 
   setSpeed(f) {
     this.speed = f;
@@ -449,8 +466,11 @@ export class LabUI {
       // With real GPS the game starts only at the start place (lab.json start);
       // virtual / shifted position or the 🎛 panel: from anywhere.
       const far = this.startGap(state);
-      nextHtml += far == null ? '<button class="chip go" id="hudStart">▶ Zahájit hru</button>'
-        : `<span class="chip">▶ Hru zahájíš na startu (${far} m odtud)</span>`;
+      const Z = this.startZone();
+      if (this.armed && this.realStart() && Z && state.position && !state.zones?.[Z.id]?.inside && signedDistance(state.position, Z.shape) > 5) { this.begin(); return; }
+      if (this.armed && this.realStart()) nextHtml += '<span class="chip go">⏳ Hra začne, až vyjdeš ze Startu</span><button class="chip" id="hudDisarm">✕ Zrušit</button>';
+      else nextHtml += far == null ? '<button class="chip go" id="hudStart">▶ Zahájit hru</button>'
+        : `<span class="chip">▶ Hru zahájíš ve Startu (${far} m odtud)</span>`;
       nextHtml += '<button class="chip" id="hudReroll">🎲 Nová hra</button>';
     }
     else if (!L.started) {

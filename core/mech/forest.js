@@ -105,17 +105,18 @@ export function forestBits(c, seed, at, g) {
   // Never in the keep-out area (the start side of the water) or near the start
   if (c._keep || c._safe) for (let j = 0; j < rows; j++) for (let k = 0; k < cols; k++) {
     const q = { x: (x0 + k + 0.5) * cell, y: (y0 + j + 0.5) * cell };
-    if ((c._safe && dist(q, c._safe) <= c._safe.r) || (c._keep && signedDistance(q, c._keep) <= 0)) bits[j * cols + k] = 0;
+    if ((c._safe && signedDistance(q, c._safe) <= 15) || (c._keep && signedDistance(q, c._keep) <= 0)) bits[j * cols + k] = 0;
   }
   return { x0, y0, cols, rows, cell, bits: Array.from(bits) };
 }
 
-// Called once at load: the start's safe circle and the keep-out polygon in
-// local coordinates (lab.json start, forest.keepOut).
+// Called once at load: the start zone's shape (15 m around it stay free) and
+// the keep-out polygon in local coordinates (lab.json start, forest.keepOut).
 export function attachForest(game) {
   const c = cfg(game), S = game.lab?.start;
   if (!c) return game;
-  if (S?.at) { const p = toLocal(game.origin, S.at[0], S.at[1]); c._safe = { ...p, r: S.radius ?? 60 }; }
+  const z = S?.zone && game.zones.find((x) => x.id === S.zone);
+  if (z) c._safe = z.shape;
   if (c.keepOut?.polygon?.length) c._keep = { type: 'polygon', points: c.keepOut.polygon.map(([lat, lon]) => toLocal(game.origin, lat, lon)) };
   return game;
 }

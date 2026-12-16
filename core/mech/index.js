@@ -73,7 +73,7 @@ function zoneVisits(state, game, t, dt) {
   for (const z of game.zones) if (state.zones[z.id]?.inside) vm[z.id] = (state.lab.visitMs?.[z.id] ?? 0) + dt;
   let s = { ...state, lab: { ...state.lab, visitMs: vm } };
   for (const z of game.zones) {
-    if (s.lab.visited?.[z.id] != null || !isZoneActive(s, game, z.id)) continue;
+    if (s.lab.visited?.[z.id] != null || !isZoneActive(s, game, z.id) || z.id === game.lab?.start?.zone) continue;
     if (!s.zones[z.id]?.inside || (s.lab.visitMs?.[z.id] ?? 0) < (P.visitSec ?? 10) * 1000) continue;
     const pts = P.perZoneVisit;
     s = { ...s, lab: { ...s.lab, visited: { ...(s.lab.visited ?? {}), [z.id]: t } } };

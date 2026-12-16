@@ -237,7 +237,7 @@ test('market + bakery: buy flour for an item, bake bread, sell it', async () => 
   s = reduce(s, { type: 'lab:sell', t: 134000 }, g);
   const { breadPrice, breadDistance } = await import('../core/mech/zonetypes.js');
   const price = breadPrice(s, g);
-  assert.equal(price, Math.max(10, Math.round(breadDistance(s, g) / 100 * 8)), 'price from the distance');
+  assert.equal(price, Math.max(g.lab.zoneTypes.breadMin, Math.round(breadDistance(s, g) / 100 * g.lab.zoneTypes.breadPer100m)), 'price from the distance');
   assert.equal(view(s, g, 135000).lab.points.total - before, price);
 });
 

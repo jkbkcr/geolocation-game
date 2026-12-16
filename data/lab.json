@@ -503,7 +503,7 @@
       }
     ]
   },
-  "defaultsVersion": 67,
+  "defaultsVersion": 68,
   "backpack": 5,
   "zoneTypes": {
     "_note": "6 zone types (incl. the Kovárna) placed by the seed at the start, spread over the map (each next one far from the others). No rotation.",
@@ -790,11 +790,7 @@
   },
   "_les": "LES variant (fantasy): a wandering forest with trolls; outage is called Kletba in the UI. Items, recipes and trolls are edited here (not in the app).",
   "start": {
-    "_note": "Where every game starts (Jakub). A player (not in 🎛 mode, real GPS) can start only within radius m. The Les never comes within radius m.",
-    "at": [
-      49.3206427,
-      13.6981569
-    ],
-    "radius": 60
+    "_note": "Every game starts in this zone (Jakub): never a special zone or a clue, no curse, the Les never comes there. Player mode with real GPS: Zahájit only inside it, the game begins when you leave it.",
+    "zone": "hriste"
   }
 }

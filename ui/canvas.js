@@ -103,7 +103,7 @@ export class MapView {
     // Before the start the layout preview shows only while the 🎛 panel is
     // open (Jakub); otherwise a blind map: just the streets around you.
     if (this.view?.lab?.status === 'idle' && !document.body.classList.contains('orgopen')) {
-      if (this.state) { this.drawFog(); this.drawStart(); this.drawPosition(); }
+      if (this.state) { this.drawStart(); this.drawPosition(); } // no fog yet: it spreads once the game starts
       this.drawScale();
       return;
     }
@@ -612,14 +612,18 @@ export class MapView {
 
   // Start of every game (lab.json start): a safe circle the Les never enters.
   drawStart() {
-    const S = this.game.lab?.forest?._safe;
-    if (!S || !this.view?.lab) return;
-    const { ctx } = this, [x, y] = this.toScreen(S), R = S.r * this.scale;
+    // The start zone (lab.json start.zone): blue dashed outline + "Start"
+    const id = this.game.lab?.start?.zone, Z = id && this.game.zones.find((z) => z.id === id);
+    if (!Z || !this.view?.lab) return;
+    const { ctx } = this;
     ctx.save();
-    ctx.strokeStyle = '#6fb0ff'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]); ctx.globalAlpha = 0.8;
-    ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = '#9cc8ff'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    ctx.fillText('Start', x, y - R - 3);
+    this.shapePath(Z.shape);
+    ctx.fillStyle = 'rgba(111,176,255,0.12)'; ctx.fill();
+    ctx.strokeStyle = '#6fb0ff'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]); ctx.globalAlpha = 0.9; ctx.stroke(); ctx.setLineDash([]);
+    const c = Z.shape.type === 'circle' ? Z.shape.center : centroid(Z.shape.type === 'multi' ? Z.shape.parts[0].points : Z.shape.points);
+    const [x, y] = this.toScreen(c);
+    ctx.fillStyle = '#9cc8ff'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('Start', x, y);
     ctx.restore();
   }
 
