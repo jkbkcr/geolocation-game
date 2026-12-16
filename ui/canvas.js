@@ -103,14 +103,16 @@ export class MapView {
     // Before the start the layout preview shows only while the 🎛 panel is
     // open (Jakub); otherwise a blind map: just the streets around you.
     if (this.view?.lab?.status === 'idle' && !document.body.classList.contains('orgopen')) {
-      if (this.state) { this.drawStart(); this.drawPosition(); } // no fog yet: it spreads once the game starts
+      if (this.state) { this.drawStart(); this.drawPosition(); } // nothing from the game until it starts
       this.drawScale();
       return;
     }
+    // LES v28: no fog. The forest is the fog: solid from outside (you don't
+    // see into it), see-through from inside. Zones stay visible on top of it.
+    this.drawForest();
     const active = new Set(this.view?.activeZones ?? []);
     const dark = new Set(this.view?.lab?.dark ?? []);
     for (const z of this.game.zones) this.drawZone(z, active.has(z.id), dark.has(z.id));
-    this.drawHazards();
     this.drawBreadLine();
     this.drawLabAreas();
     this.drawAttribution();
@@ -119,16 +121,12 @@ export class MapView {
     this.drawBeacon();
     this.drawQuest();
     const eclipse = this.view?.lab?.mech?.event?.eclipse; // Zatmění: only a small circle, no trail
-    const preview = this.view?.lab?.status === 'idle'; // before the start: the whole layout, no fog
-    // The forest and its trolls lie UNDER the fog: you uncover them like the rest of the map
-    this.drawForest();
     this.drawMonsters();
-    if ((this.view?.lab?.enabled.fog && !preview) || eclipse) { this.drawFog(eclipse); if (this.view.lab.mech?.hintsInFog && !eclipse) this.drawHints(); } // Svítilna
-    this.drawRevealed();
+    this.drawHeart();
+    if (eclipse) this.drawFog(eclipse);
     if (!this.hideMe()) this.drawTrail();
     this.drawFound();
     this.drawEndPlace();
-    this.drawForestBlind(); // inside the forest you don't see out
     this.drawStart();
     if (this.hideMe()) this.drawForgeArrow(); else this.drawPosition();
     this.drawCompass();
@@ -243,26 +241,6 @@ export class MapView {
     this.drawLooted(z, ...this.toScreen(sh.type === 'circle' ? sh.center : centroid(sh.points)));
   }
 
-  // Knihovna visited: the special zones show on top of the fog and the forest
-  drawRevealed() {
-    const Z = this.view?.lab?.mech?.zoneTypes;
-    if (!Z?.revealed?.length) return;
-    const { ctx } = this;
-    ctx.save();
-    for (const z of this.game.zones) {
-      const T = Z.byZone?.[z.id];
-      if (!T || !Z.revealed.includes(z.id) || this.view?.lab?.inactive?.includes(z.id)) continue;
-      const col = T.color ?? '#ffb040';
-      this.shapePath(z.shape);
-      ctx.globalAlpha = 0.9; ctx.setLineDash([6, 4]); ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.stroke(); ctx.setLineDash([]);
-      const c = z.shape.type === 'circle' ? z.shape.center : centroid(z.shape.points);
-      const [x, y] = this.toScreen(c);
-      ctx.globalAlpha = 0.85; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(x, y - 6, 15, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.font = '20px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(T.icon, x, y - 6);
-    }
-    ctx.restore();
-  }
-
   // Zone already visited (first-visit points taken): a small ✓
   drawLooted(z, x, y) {
     if (this.state?.lab?.visited?.[z.id] == null) return;
@@ -270,34 +248,6 @@ export class MapView {
     ctx.globalAlpha = 0.9; ctx.font = '15px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = '#9fe08a'; ctx.fillText('✓', x, y); ctx.textBaseline = 'alphabetic'; ctx.globalAlpha = 1;
   }
-
-  // Lab: the zone with a curse (red, blinking ⚠). See core/mech/.
-  drawHazards() {
-    const M = this.view?.lab?.mech;
-    if (!M || this.view.lab.status !== 'running') return;
-    const { ctx } = this;
-    const zone = (id) => this.game.zones.find((z) => z.id === id);
-    const mark = (z, sym, col) => {
-      const c = z.shape.type === 'circle' ? z.shape.center : centroid(z.shape.points);
-      const [x, y] = this.toScreen(c);
-      ctx.globalAlpha = 0.9; ctx.fillStyle = col; ctx.font = 'bold 22px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(sym, x, y); ctx.textBaseline = 'alphabetic';
-    };
-    ctx.save();
-    const O = M.outage;
-    if (O?.active) {
-      const z = zone(O.zone);
-      if (z) {
-        const blink = 0.5 + 0.5 * Math.sin(Date.now() / 250);
-        this.shapePath(z.shape);
-        ctx.globalAlpha = 0.15 + 0.2 * blink; ctx.fillStyle = '#e04020'; ctx.fill();
-        ctx.globalAlpha = 1; ctx.strokeStyle = '#ff5a30'; ctx.lineWidth = 4; ctx.setLineDash([10, 6]); ctx.stroke(); ctx.setLineDash([]);
-        mark(z, '⚠', '#ff7a50');
-      }
-    }
-    ctx.restore();
-  }
-
 
   drawTrail() {
     const { ctx } = this;
@@ -316,8 +266,10 @@ export class MapView {
     const hidden = new Set(this.view?.hidden ?? []);
     ctx.save();
     ctx.setLineDash([6, 6]); ctx.lineWidth = 1.5; ctx.strokeStyle = '#8a7a4a'; ctx.fillStyle = '#8a7a4a';
+    const F = this.view?.lab?.mech?.forest, wood = F?.forests?.[0];
     for (const p of this.game.points) {
       if (!p.hintArea || found.has(p.id) || hidden.has(p.id)) continue;
+      if (wood && !F.seeClues && this.view.lab.status !== 'idle' && inForestOne(wood, p.shape.center)) continue; // lies in the Les: unseen from outside
       const col = '#8a7a4a';
       ctx.strokeStyle = col; ctx.fillStyle = col;
       this.shapePath(p.hintArea);
@@ -330,7 +282,7 @@ export class MapView {
     ctx.restore();
   }
 
-  // Lab: bonus circle that moves on a schedule
+  // Lab: the beacon the Oltář showed you
   drawBeacon() {
     const b = this.view?.lab?.beacon;
     if (!b) return;
@@ -345,21 +297,12 @@ export class MapView {
       ctx.fillStyle = '#c07828'; ctx.font = '16px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('✦', x, y);
     }
-    // Detector: where it goes next (dashed, faint)
-    ctx.setLineDash([4, 5]);
-    for (const c of b.next ?? []) {
-      const [x, y] = this.toScreen(c);
-      ctx.beginPath(); ctx.arc(x, y, b.radius * this.scale, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(200,120,40,.6)'; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.fillStyle = 'rgba(200,120,40,.7)'; ctx.font = '13px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('📡', x, y);
-    }
     ctx.setLineDash([]);
     ctx.restore();
   }
 
   // LES: the forest as grid cells. From outside it is solid (you can't see
-  // into it); from inside it is see-through and shows the monsters.
+  // into it); from inside it is see-through (trolls, clues, Srdce lesa show).
   drawForest() {
     const F = this.view?.lab?.mech?.forest;
     if (!F?.forests?.length || !['running', 'idle', 'paused'].includes(this.view.lab.status)) return; // idle: preview of the start
@@ -370,7 +313,7 @@ export class MapView {
       if (!G) continue;
       const w = G.cell * this.scale + 0.5;
       const preview = this.view.lab.status === 'idle';
-      ctx.globalAlpha = F.inside ? 0.35 : 0.97;
+      ctx.globalAlpha = F.inside ? 0.4 : 0.97;
       // Before the start: only the forest's edge (outline), nothing filled
       if (preview) {
         const on = (i, j) => i >= 0 && j >= 0 && i < G.cols && j < G.rows && G.bits[j * G.cols + i] === 1;
@@ -398,31 +341,24 @@ export class MapView {
     ctx.restore();
   }
 
-  // Inside the forest: everything outside it is dark (you don't see out).
-  drawForestBlind() {
-    const F = this.view?.lab?.mech?.forest;
-    if (!F?.inside || !['running', 'paused'].includes(this.view.lab.status)) return; // not in the preview before the start
-    const { w, h } = this, dpr = devicePixelRatio || 1;
-    if (!this.blind) this.blind = document.createElement('canvas');
-    const f = this.blind;
-    if (f.width !== this.c.width || f.height !== this.c.height) { f.width = this.c.width; f.height = this.c.height; }
-    const g = f.getContext('2d');
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.globalCompositeOperation = 'source-over';
-    g.clearRect(0, 0, w, h);
-    g.fillStyle = 'rgba(0,0,0,0.97)'; g.fillRect(0, 0, w, h);
-    g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
-    for (const k of F.forests) {
-      const G = k.grid;
-      if (!G) continue;
-      const cw = G.cell * this.scale + 0.8;
-      for (let j = 0; j < G.rows; j++) for (let i = 0; i < G.cols; i++) {
-        if (!G.bits[j * G.cols + i]) continue;
-        const [sx, sy] = this.toScreen({ x: (G.x0 + i) * G.cell, y: (G.y0 + j + 1) * G.cell });
-        g.fillRect(sx - 0.4, sy - 0.4, cw, cw);
-      }
+  // Srdce lesa: only seen from inside the forest
+  drawHeart() {
+    const F = this.view?.lab?.mech?.forest, A = F?.heartArea, H = F?.heart;
+    const { ctx } = this;
+    if (A) { // Knihovna's old map: roughly here
+      const [x, y] = this.toScreen(A);
+      ctx.save(); ctx.setLineDash([5, 5]); ctx.strokeStyle = '#5fd36a'; ctx.lineWidth = 2; ctx.globalAlpha = 0.9;
+      ctx.beginPath(); ctx.arc(x, y, A.r * this.scale, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.font = '16px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('💚?', x, y);
+      ctx.restore();
     }
-    this.ctx.save(); this.ctx.setTransform(1, 0, 0, 1, 0, 0); this.ctx.drawImage(f, 0, 0); this.ctx.restore();
+    if (!H) return;
+    const [x, y] = this.toScreen(H);
+    const pulse = 0.5 + 0.5 * Math.sin(Date.now() / 350);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(x, y, 14 + 4 * pulse, 0, Math.PI * 2); ctx.fillStyle = `rgba(90,220,120,${0.15 + 0.2 * pulse})`; ctx.fill();
+    ctx.font = '22px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(H.icon, x, y);
+    ctx.restore();
   }
 
   drawMonsters() {

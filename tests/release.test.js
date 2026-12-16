@@ -1,5 +1,5 @@
 // Release lab-v57: first-visit points, final ×2, quests, events, Oltář bank,
-// optional Rozvodna repair, battery as the outage part.
+// (LES v28: curse and Rozvodna removed).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -11,7 +11,6 @@ import { view } from '../core/rules.js';
 import { questNow } from '../core/mech/quests.js';
 import { gameEvent } from '../core/mech/events.js';
 import { zoneOfType } from '../core/mech/zonetypes.js';
-import { outageZone } from '../core/mech/outage.js';
 
 const real = (lab = {}) => {
   const g = loadGame(JSON.parse(readFileSync(new URL('../data/game.json', import.meta.url))));
@@ -24,7 +23,7 @@ const centre = (z) => z.shape.type === 'multi' ? centre({ shape: z.shape.parts[0
   : z.shape.points.reduce((a, p, _, l) => ({ x: a.x + p.x / l.length, y: a.y + p.y / l.length }), { x: 0, y: 0 });
 const zoneAt = (g, id) => { const z = g.zones.find((x) => x.id === id); return z.point ? { ...require0(g, z.point) } : centre(z); };
 const require0 = (g, [lat, lon]) => { const R = 6371000, la0 = g.origin.lat * Math.PI / 180; return { x: (lon - g.origin.lon) * Math.PI / 180 * R * Math.cos(la0), y: (lat - g.origin.lat) * Math.PI / 180 * R }; };
-const startAll = (g, seed = '1234', mechs = ['score', 'inventory', 'zonetypes', 'quests', 'events', 'outage']) => {
+const startAll = (g, seed = '1234', mechs = ['score', 'inventory', 'zonetypes', 'quests', 'events']) => {
   let s = initialState(g);
   for (const m of mechs) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
   s = reduce(s, { type: 'lab:start', t: 0 }, g);
@@ -85,33 +84,6 @@ test('events: one per game, from the seed; drought blocks flour; broken bag limi
   assert.equal(s.lab.items.length, 3, 'only 3 fit during the event');
 });
 
-test('Oltář hides one item; Rozvodna repairs only on request; battery can be the part', () => {
-  const g = real();
-  let s = startAll(g);
-  const chapel = zoneOfType(s, g, 'chapel')[0], power = zoneOfType(s, g, 'power')[0];
-  s = reduce(s, { type: 'lab:give', id: 'rope', t: 1000 }, g);
-  s = stay(g, s, zoneAt(g, chapel), 2000, 12000);
-  s = reduce(s, { type: 'lab:bank', index: 0, t: 3000 }, g);
-  assert.equal(s.lab.items.length, 0); assert.equal(s.lab.bank.id, 'rope');
-  s = reduce(s, { type: 'lab:bank', index: null, t: 4000 }, g);
-  assert.equal(s.lab.items[0].id, 'rope'); assert.equal(s.lab.bank, null);
-  // Rozvodna: standing there during an outage doesn't fix it by itself
-  const o = g.lab.outage, k0 = o.at * 60000;
-  const oz = outageZone(s, g, 0);
-  const pw = power === oz ? null : power;
-  assert.ok(pw, 'seed 1234: Rozvodna is not the first outage zone');
-  if (pw) {
-    s = stay(g, s, zoneAt(g, pw), k0, k0 + 60000);
-    assert.notEqual(s.lab.outage.result[0], 'fixed', 'no auto repair');
-    s = reduce(s, { type: 'lab:remoteFix', t: k0 + 61000 }, g);
-    s = stay(g, s, zoneAt(g, pw), k0 + 65000, k0 + 65000 + (o.fixSec + 10) * 1000);
-    assert.equal(s.lab.outage.result[0], 'fixed');
-    assert.equal(s.lab.powerUsed, true);
-    s = reduce(s, { type: 'lab:pickPart', id: 'battery', t: k0 + 200000 }, g);
-    assert.ok(s.lab.items.some((x) => x.id === 'battery'), 'battery as the part');
-  }
-});
-
 test('v58: 6 special zones spread over the map, some zones only clues, broken bag forces a drop', async () => {
   const { zoneLayout } = await import('../core/mech/zonetypes.js');
   const { isPointHidden } = await import('../core/mech/places.js');
@@ -126,7 +98,7 @@ test('v58: 6 special zones spread over the map, some zones only clues, broken ba
     let mn = Infinity;
     for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) mn = Math.min(mn, Math.hypot(P[i].x - P[j].x, P[i].y - P[j].y));
     assert.ok(mn >= (g.lab.zoneTypes.minDist ?? 100), `special zones far enough apart (${Math.round(mn)})`);
-    assert.equal(L.inactive.length, g.lab.zoneClues);
+    assert.equal(L.inactive.length, g.zones.filter((z) => z.point && z.id !== g.lab.start.zone).length - 6, 'every ordinary zone sits out (LES v28)');
     assert.ok(L.inactive.every((id) => !L.types[id]));
     const zc = g.points.filter((p) => p.zoneClue);
     assert.ok(zc.filter((p) => !isPointHidden(s, g, p)).every((p) => L.inactive.includes(p.zoneClue)), 'only zones that sit out can be clues');
@@ -136,7 +108,7 @@ test('v58: 6 special zones spread over the map, some zones only clues, broken ba
   let seed = null;
   for (let i = 0; i < 200 && !seed; i++) if (gameEvent(startAll(g, String(2000 + i)), g).id === 'brokenBag') seed = String(2000 + i);
   let s = startAll(g, seed);
-  for (let i = 0; i < 5; i++) s = reduce(s, { type: 'lab:give', id: 'rope', t: 1000 }, g);
+  for (let i = 0; i < 4; i++) s = reduce(s, { type: 'lab:give', id: 'rope', t: 1000 }, g); // + the Meč
   const e = gameEvent(s, g);
   for (let t = e.startMs; t <= e.startMs + 30000; t += 5000) s = reduce(s, { type: 'tick', t }, g);
   assert.equal(s.lab.items.length, 5, 'a minute to choose');

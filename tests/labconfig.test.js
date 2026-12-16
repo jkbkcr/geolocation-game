@@ -21,7 +21,7 @@ test('clues override replaces the whole map', () => {
 test('items, recipes and trolls come only from lab.json (old saved copies ignored)', async () => {
   const { applyOverrides } = await import('../core/labconfig.js');
   const defs = { items: [{ id: 'sword' }, { id: 'rag' }], forge: { craftSec: 20, recipes: [{ makes: 'a' }] }, forest: { radius: 100, spawn: [{ at: 5 }], monsters: [{ id: 't' }] } };
-  const r = applyOverrides({ settings: {}, points: [] }, defs, { lab: { items: [{ id: 'sword', zoneRate: 5 }], forge: { craftSec: 30, recipes: [] }, forest: { radius: 80, monsters: [] }, contamination: { at: 1 } } });
+  const r = applyOverrides({ settings: {}, points: [] }, defs, { lab: { savedWith: 69, items: [{ id: 'sword', zoneRate: 5 }], forge: { craftSec: 30, recipes: [] }, forest: { radius: 80, monsters: [] }, contamination: { at: 1 } } });
   assert.deepEqual(r.lab.items, defs.items);
   assert.deepEqual(r.lab.forge, { craftSec: 30, recipes: [{ makes: 'a' }] });
   assert.deepEqual(r.lab.forest, { radius: 80, spawn: [{ at: 5 }], monsters: [{ id: 't' }] });

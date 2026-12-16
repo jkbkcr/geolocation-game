@@ -61,25 +61,23 @@ registerSection({
 });
 
 registerSection({
-  id: 'zonetypes', title: 'Typy zón (Kovárna, Knihovna, Svatyně, Tržiště, Pekárna, Oltář)',
+  id: 'zonetypes', title: 'Typy zón (Kovárna, Knihovna, Lovecký spolek, Tržiště, Pekárna, Oltář)',
   html: ({ L }) => { const Z = L.zoneTypes ?? {}; return `
     ${field('s_ztMinDist', 'Zvláštní zóny: nejmenší rozestup (m)', Z.minDist ?? 100, 'mezi středy zvláštních zón; jinak se losují náhodně', 'number')}
-    ${field('s_zoneClues', 'Kolik zón vynechat', L.zoneClues ?? 9, 'z 27; vynechané zóny jsou jen indicie (mechanika „Část zón jen jako indicie“)', 'number')}
-    ${field('s_clueCount', 'Kolik indicií použít', L.clueCount ?? 15, 'z míst a vynechaných zón; 0 = všechny', 'number')}
+    ${field('s_zoneClues', 'Kolik obyčejných zón vynechat', L.zoneClues ?? 99, '99 = všechny (na mapě jen Start a zvláštní zóny); vynechané zóny jsou místa pro indicie', 'number')}
+    ${field('s_clueCount', 'Kolik indicií použít', L.clueCount ?? 20, 'z míst a vynechaných zón; 0 = všechny', 'number')}
     ${field('s_ztBread100', 'Chléb: bodů za 100 m', Z.breadPer100m ?? '', 'cena chleba = vzdálenost Tržiště–Pekárna (středy zón); 0 = pevná cena níž', 'number')}
     ${field('s_ztBreadMin', 'Chléb: nejmenší cena', Z.breadMin ?? 10, '', 'number')}
     ${field('s_ztBread', 'Chléb: pevná cena', Z.breadPrice ?? 30, 'jen když je „bodů za 100 m“ 0', 'number')}
     ${field('s_ztBake', 'Pečení chleba (s)', Z.bakeSec ?? 60, '', 'number')}
-    ${field('s_ztTrade', 'Tržiště: kolik surovin za 1', Z.tradeGive ?? 2, '', 'number')}
-    ${field('s_ztLibCd', 'Knihovna: kus mapy každých (min)', Z.libraryCooldownMin ?? 5, 'jak často odhalí další zvláštní zónu', 'number')}
-    ${field('s_ztLibN', 'Knihovna: nejvýš kusů mapy za hru', Z.libraryFinds ?? 3, '', 'number')}`; },
-  collect: () => ({ lab: { ...clean({ zoneClues: num(v('s_zoneClues')), clueCount: num(v('s_clueCount')) }), zoneTypes: { breadPer100m: num(v('s_ztBread100')) ?? 0, ...clean({ minDist: num(v('s_ztMinDist')), breadMin: num(v('s_ztBreadMin')), breadPrice: num(v('s_ztBread')), bakeSec: num(v('s_ztBake')), tradeGive: num(v('s_ztTrade')), libraryCooldownMin: num(v('s_ztLibCd')), libraryFinds: num(v('s_ztLibN')) }) } } }),
+    ${field('s_ztTrade', 'Tržiště: kolik surovin za 1', Z.tradeGive ?? 2, '', 'number')}`; },
+  collect: () => ({ lab: { ...clean({ zoneClues: num(v('s_zoneClues')), clueCount: num(v('s_clueCount')) }), zoneTypes: { breadPer100m: num(v('s_ztBread100')) ?? 0, ...clean({ minDist: num(v('s_ztMinDist')), breadMin: num(v('s_ztBreadMin')), breadPrice: num(v('s_ztBread')), bakeSec: num(v('s_ztBake')), tradeGive: num(v('s_ztTrade')) }) } } }),
 });
 
 registerSection({
   id: 'score', title: 'Body',
   html: ({ L }) => { const P = L.points ?? {}; return `
-    ${field('s_pVisit', 'Za první návštěvu zóny', P.perZoneVisit ?? 10, 'jednorázově za každou zónu, meč není potřeba', 'number')}
+    ${field('s_pVisit', 'Za první návštěvu zvláštní zóny', P.perZoneVisit ?? 10, 'jednorázově za každou', 'number')}
     ${field('s_pVisitSec', 'Návštěva se počítá po (s)', P.visitSec ?? 10, 'jak dlouho musíš být v zóně', 'number')}
     ${field('s_pClue', 'Za prozkoumanou indicii', P.perClue ?? 10, '', 'number')}
     ${field('s_fMin', 'Závěr: posledních (min)', L.final?.minutes ?? 10, 'v té době se získané body násobí', 'number')}
@@ -90,26 +88,18 @@ registerSection({
 
 // (Zhasínání zón: settings section removed while the mechanic is off, 2026-12-13)
 
-registerSection({
-  id: 'fog', title: 'Mlha',
-  html: ({ L }) => `
-    ${field('s_fogR', 'Vidíš kolem sebe (m)', L.fog?.radius ?? 80, '', 'number')}
-    ${field('s_fogT', 'Odkrytá stopa – šířka (m)', L.fog?.trail ?? 40, 'kolik zůstane vidět kolem cesty', 'number')}`,
-  collect: () => ({ lab: { fog: clean({ radius: num(v('s_fogR')), trail: num(v('s_fogT')) }) } }),
-});
 
 registerSection({
-  id: 'beacon', title: 'Maják',
+  id: 'beacon', title: 'Maják z Oltáře',
   html: ({ L }) => { const B = L.beacon ?? {}; return `
-    <p class="small">Maják se objevuje náhodně (podle herního klíče) na ulici nebo cestě uvnitř hranice hry. Bez hranice do zadané vzdálenosti od náměstí.</p>
-    ${field('s_bArea', 'Bez hranice: do vzdálenosti (m)', B.areaRadius ?? 600, 'použije se, jen když je vypnutá Hranice hry', 'number')}
-    ${field('s_bCount', 'Počet majáků naráz', B.count ?? 1, '', 'number')}
-    ${field('s_bAt', 'Objeví se', B.at ?? 0, AT)}
-    ${field('s_bEvery', 'Přesune se každých (min)', B.every ?? 5, 'i desetinné: 0.25 = 15 s (pro testování)', 'number')}
-    ${field('s_bRadius', 'Poloměr (m)', B.radius ?? 25, '', 'number')}
+    <p class="small">Maják ti ukáže Oltář, když do něj vejdeš: místo na ulici uvnitř hranice hry (pořadí podle herního klíče). Máš omezený čas, abys k němu doběhl.</p>
+    ${field('s_bWin', 'Čas na doběhnutí (min)', B.windowMin ?? 5, '', 'number')}
+    ${field('s_bMin', 'Nejméně daleko od tebe (m)', B.minDist ?? 150, '', 'number')}
+    ${field('s_bRadius', 'Poloměr (m)', B.radius ?? 30, '', 'number')}
     ${field('s_bPoints', 'Body za chycení', B.points ?? 20, '', 'number')}
-    ${field('s_bItem', 'Šance na předmět (%)', B.itemChance ?? 50, 'jak často z chyceného majáku padne předmět; stejný klíč = stejné výsledky', 'number')}`; },
-  collect: () => ({ lab: { beacon: { ...clean({ areaRadius: num(v('s_bArea')), count: num(v('s_bCount')), at: parseAt(v('s_bAt')), every: num(v('s_bEvery')), radius: num(v('s_bRadius')), points: num(v('s_bPoints')), itemChance: num(v('s_bItem')) }), seed: null } } }),
+    ${field('s_bItem', 'Šance na surovinu (%)', B.itemChance ?? 100, '', 'number')}
+    ${field('s_bArea', 'Bez hranice: do vzdálenosti (m)', B.areaRadius ?? 600, 'použije se, jen když je vypnutá Hranice hry', 'number')}`; },
+  collect: () => ({ lab: { beacon: { ...clean({ windowMin: num(v('s_bWin')), minDist: num(v('s_bMin')), radius: num(v('s_bRadius')), points: num(v('s_bPoints')), itemChance: num(v('s_bItem')), areaRadius: num(v('s_bArea')) }) } } }),
 });
 
 

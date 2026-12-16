@@ -7,12 +7,12 @@
 //                         "zones": [] (which zones may get a type; empty = all),
 //                         "libraryCooldownMin": 5, "libraryFinds": 3, "tradeGive": 2 }
 //   forge     Kovárna: Runový meč; a dull sword sharpens itself here (forest.js).
-//   library   Knihovna: every libraryCooldownMin inside reveals one special zone (max libraryFinds).
-//   power     Svatyně: once per game breaks the current curse from afar.
+//   library   Knihovna: an old map shows where the Srdce lesa is; Lupa.
+//   hunt      Lovecký spolek: sell trophies from the trolls; Lovecký nůž.
 //   market    Tržiště: swap `tradeGive` materials for one you pick (not forest
-//             ones); buy Mouka for one material, sell Chléb and trophies.
+//             ones); buy Mouka for one material, sell Chléb.
 //   bakery    Pekárna: bake Mouka into Chléb (bakeSec, stay inside).
-//   chapel    Oltář: safe place, revive after death, hiding place for 1 item.
+//   chapel    Oltář: safe place, shows a beacon (beacon.js), revive after death, hiding place for 1 item.
 import { gameRng, gameSeed, addPoints } from '../lab.js';
 import { dist, toLocal } from '../geo.js';
 import { itemDef, giveItem, backpack, effect } from './inventory.js';
@@ -50,7 +50,7 @@ export function zoneLayout(state, game) {
     }
     // Zones that are only a clue this game (lab.zoneClues: how many)
     const inactive = [];
-    const n = state.lab?.enabled?.zoneclues ? game.lab?.zoneClues ?? 0 : 0;
+    const n = state.lab?.enabled?.zoneclues ? game.lab?.zoneClues ?? 0 : 0; // 99 = all of them (LES v28)
     const rest = game.zones.map((z) => z.id).filter((id) => id !== S && !types[id] && game.zones.find((z) => z.id === id).point);
     const r2 = gameRng(state, game, 'zoneClues');
     while (inactive.length < Math.min(n, rest.length)) { const id = rest[Math.floor(r2() * rest.length)]; if (!inactive.includes(id)) inactive.push(id); }
@@ -74,19 +74,12 @@ export function libraryFence(state, game) {
   const inside = insideType(state, game, 'library');
   return inside === !!L.inside ? state : { ...state, lab: { ...state.lab, library: { inside } } };
 }
-// LES: while you are in the Knihovna, every libraryCooldownMin it reveals one
-// more special zone (seeded pick), at most libraryFinds times per game. A
-// revealed zone shows on the map even through the fog and the forest.
+// LES v28 (no fog, every special zone is on the map): the Knihovna holds an
+// old map of the Les. The first time you walk in, it shows where the Srdce
+// lesa is (a circle around it, forest.js forestView heartArea).
 export function libraryFind(state, game, t) {
-  if (!on(state) || !insideType(state, game, 'library')) return state;
-  const found = state.lab.mapZones ?? [], max = cfg(game).libraryFinds ?? 3;
-  if (found.length >= max || (state.lab.libraryNext ?? 0) > t) return state;
-  const left = Object.entries(zoneTypeMap(state, game)).filter(([z, T]) => T.id !== 'library' && !found.includes(z) && isZoneActive(state, game, z)).map(([z]) => z).sort();
-  if (!left.length) return state;
-  const z = left[Math.floor(gameRng(state, game, `library:${found.length}`)() * left.length)];
-  const T = zoneTypeMap(state, game)[z];
-  const s = { ...state, lab: { ...state.lab, mapZones: [...found, z], libraryNext: t + (cfg(game).libraryCooldownMin ?? 5) * 60000 } };
-  return addPoints(s, 'item', 0, `📚 Kus mapy: ${T.icon ?? ''} ${T.name} (${found.length + 1}/${max})`, t);
+  if (!on(state) || state.lab.heartHint != null || !insideType(state, game, 'library') || !state.lab.enabled?.forest) return state;
+  return addPoints({ ...state, lab: { ...state.lab, heartHint: t } }, 'item', 0, '📚 Stará mapa: Srdce lesa je někde v zeleném kruhu', t);
 }
 // --- Oltář: skrýš --------------------------------------------------------
 // One item can be left in the Oltář (state.lab.bank) and taken back later,
@@ -148,7 +141,7 @@ export function breadDistance(state, game) {
   const L = breadLine(state, game);
   return L ? dist(L.a, L.b) : null;
 }
-// Trophy price on the Tržiště (Lovecký den: more)
+// Trophy price in the Lovecký spolek (Lovecký den: more)
 export const sellPrice = (state, game, id, t) => Math.round((itemDef(game, id)?.sell ?? 0) * trophyMult(state, game, t ?? state.lab?.lastTick));
 export function breadPrice(state, game, t) {
   const c = cfg(game) ?? {}, d = breadDistance(state, game);
@@ -160,11 +153,13 @@ export function reduceSell(state, game, { t, index, id }) {
   // by slot (Inventář: tap/drag) or by id; bread or a trophy (Les) with a `sell` price
   const sellable = (x) => x && (x.id === BREAD || itemDef(game, x.id)?.sell > 0);
   const i = index != null ? (sellable(items[index]) ? index : -1) : items.findIndex((x) => x.id === (id ?? BREAD));
-  if (!on(state) || !insideType(state, game, 'market') || i < 0 || !sellable(items[i])) return state;
+  if (!on(state) || i < 0 || !sellable(items[i])) return state;
   id = items[i].id;
+  // Chléb on the Tržiště, trophies in the Lovecký spolek
+  if (!insideType(state, game, id === BREAD ? 'market' : 'hunt')) return state;
   const d = itemDef(game, id);
   const s = { ...state, lab: { ...state.lab, items: items.filter((_, j) => j !== i) } };
-  if (id !== BREAD) return addPoints(s, 'market', sellPrice(state, game, id, t), `🏪 Prodáno: ${d.icon ?? ''} ${d.name}`, t); // trophies (Les)
+  if (id !== BREAD) return addPoints(s, 'market', sellPrice(state, game, id, t), `🏹 Prodáno: ${d.icon ?? ''} ${d.name}`, t); // trophies (Les)
   return addPoints(s, 'market', breadPrice(state, game, t), '🏪 Prodán chléb', t);
 }
 export function reduceBake(state, game) {
@@ -201,13 +196,13 @@ export function zoneTypesView(state, game, now) {
   return {
     byZone: Object.fromEntries(Object.entries(map).map(([z, t]) => [z, { id: t.id, name: t.name, icon: t.icon, text: t.text, color: t.color }])),
     here,
-    library: { inside: !!L.inside }, revealed: state.lab?.mapZones ?? [], libraryLeft: Math.max(0, (cfg(game).libraryFinds ?? 3) - (state.lab?.mapZones ?? []).length), libraryNextMs: Math.max(0, (state.lab?.libraryNext ?? 0) - now),
-    market: insideType(state, game, 'market') ? { give: cfg(game).tradeGive ?? 2, breadPrice: breadPrice(state, game, now), dist: Math.round(breadDistance(state, game) ?? 0), drought: droughtNow(state, game, now), trophyMult: trophyMult(state, game, now) } : null,
+    library: { inside: !!L.inside, heartHint: state.lab?.heartHint != null },
+    market: insideType(state, game, 'market') ? { give: cfg(game).tradeGive ?? 2, breadPrice: breadPrice(state, game, now), dist: Math.round(breadDistance(state, game) ?? 0), drought: droughtNow(state, game, now) } : null,
+    hunt: insideType(state, game, 'hunt') ? { trophyMult: trophyMult(state, game, now) } : null,
     breadLine: breadLine(state, game), breadBase: breadPrice(state, game, 0),
     breadPrice: breadPrice(state, game, now), // the Pekárna shows it all the time
     chapel: { inside: insideType(state, game, 'chapel'), bank: state.lab?.bank ? itemDef(game, state.lab.bank.id) : null },
     bakery: insideType(state, game, 'bakery') || state.lab?.baking ? { inside: insideType(state, game, 'bakery'), bakeSec: cfg(game).bakeSec ?? 60,
       progress: state.lab?.baking ? Math.min(1, state.lab.baking.ms / ((cfg(game).bakeSec ?? 60) * 1000)) : null, done: state.lab?.baking?.done ?? 0 } : null,
-    power: { used: !!state.lab?.powerUsed },
   };
 }

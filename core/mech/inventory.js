@@ -3,15 +3,15 @@
 // lab.json "items": [{ id, name, icon, kind: base|crafted|goods, text,
 //                      codes: [hash], zone?, forest?, ...effects }]
 //   base = raw materials (Krystal, Lano, Svíce; Dřevo and Houba with
-//   forest: true only come from clues lying in the Les) and the Meč. They do
+//   forest: true only come from clues lying in the Les) and the Meč
+//   (start: true = everyone has it from the start, noDrop = never random). They do
 //   nothing on their own. Crafted items (one per special zone, made in that
 //   zone) have the effects, only while the item is in the inventory:
-//     swordPower: 2     Runový meč beats trolls of every level (forest.js)
-//     hintsInFog: true  clue search circles show through the fog (Lupa)
+//     sharpUses: 2      fights before the sword is dull (Meč 1, Runový meč 2; forest.js)
+//     seeForestClues    clues lying in the Les show from outside too (Lupa)
 //     clueReach: 15     a clue can be explored this many m from it (Lupa)
-//     forecast: 2       the curse is announced 2 min ahead (Talisman)
-//     outageFix: 0.5    breaking the curse takes half the time (Talisman)
-//     compass, detector arrow to the beacon + where it moves next (Dalekohled)
+//     trollLoot: true   a beaten troll also drops a forest material (Lovecký nůž)
+//     compass, seeTrolls arrow to the beacon + trolls seen from outside the Les (Dalekohled)
 //     flourPer: 2       flour per material on the Tržiště (Mlýnek)
 //     savesOnce: true   survive one troll you can't beat, then it breaks (Amulet)
 // lab.json "backpack": 5  at most this many items at once (lab:drop frees one)
@@ -55,30 +55,10 @@ export function reduceItemCode(state, game, it, t) {
 // Forest materials (forest: true) only when forest is true, and then only them.
 export function giveRandom(state, game, kind, key, t, why, forest = false) {
   if (!on(state)) return state;
-  const pool = catalog(game).filter((it) => (it.kind ?? 'base') === kind && !!it.forest === forest);
+  const pool = catalog(game).filter((it) => (it.kind ?? 'base') === kind && !!it.forest === forest && !it.noDrop);
   if (!pool.length) return state;
   const it = pool[Math.floor(gameRng(state, game, key)() * pool.length)];
   return giveItem(state, game, it.id, t, why);
-}
-
-// Fixed outage: the player picks one of the parts (state.lab.partsToPick),
-// only while still in the zone where it was fixed (state.lab.partZone).
-// Which items you can pick: lab.outage.parts (all are plain base items now).
-export const curseParts = (game) => game.lab?.outage?.parts ?? ['battery', 'rope', 'bulb'];
-export function reducePickPart(state, game, { id, t }) {
-  const pick = curseParts(game).includes(id) && !!itemDef(game, id);
-  if (!on(state) || !(state.lab.partsToPick > 0) || !pick) return state;
-  if (state.lab.partZone && !state.zones?.[state.lab.partZone]?.inside) return state;
-  const s = { ...state, lab: { ...state.lab, partsToPick: state.lab.partsToPick - 1 } };
-  return giveItem(s, game, id, t, 'za zlomení kletby');
-}
-
-// Walked out of the zone before picking: the part is lost.
-export function partFence(state, game, t) {
-  const L = state.lab;
-  if (!(L?.partsToPick > 0) || !L.partZone || state.zones?.[L.partZone]?.inside) return state;
-  const s = { ...state, lab: { ...L, partsToPick: 0, partZone: null } };
-  return addPoints(s, 'item', 0, '🔧 Díl za zlomení kletby propadl – odešel jsi ze zóny bez výběru', t);
 }
 
 const owned = (state, game) => (state.lab?.items ?? []).map((x, i) => ({ ...itemDef(game, x.id), at: x.t, i })).filter((x) => x.id);
@@ -90,7 +70,7 @@ export function effect(state, game, name) {
   for (const it of owned(state, game)) {
     const v = it[name];
     if (v == null || v === false) continue;
-    if (best == null || (typeof v === 'number' && (name === 'outageFix' ? v < best : v > best))) best = v;
+    if (best == null || (typeof v === 'number' && v > best)) best = v;
   }
   return best;
 }

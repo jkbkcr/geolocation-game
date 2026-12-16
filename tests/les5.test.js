@@ -26,22 +26,6 @@ const start = (g) => {
 const go = (g, s, p, t) => reduce(reduce(s, { type: 'position', fix: { ...toLatLon(g.origin, p.x, p.y), accuracy: 5 }, t }, g), { type: 'tick', t }, g);
 const at = (g, s, type) => { const z = g.zones.find((x) => x.id === zoneOfType(s, g, type)[0]); return local(g, z.point); };
 
-test('Knihovna reveals one special zone every 5 min, at most 3 times', () => {
-  const g = real();
-  let s = start(g);
-  assert.deepEqual(view(s, g, 1000).lab.mech.zoneTypes.revealed, []);
-  const p = at(g, s, 'library');
-  for (let t = 1000; t <= 20000; t += 5000) s = go(g, s, p, t);
-  assert.equal(view(s, g, 21000).lab.mech.zoneTypes.revealed.length, 1, 'one piece right away');
-  for (let t = 25000; t <= 4 * 60000; t += 30000) s = go(g, s, p, t);
-  assert.equal(s.lab.mapZones.length, 1, 'not before 5 min');
-  for (let t = 5 * 60000; t <= 30 * 60000; t += 30000) s = go(g, s, p, t);
-  const z = view(s, g, 30 * 60000).lab.mech.zoneTypes;
-  assert.equal(z.revealed.length, 3, 'at most 3');
-  assert.equal(new Set(z.revealed).size, 3);
-  assert.ok(z.revealed.every((id) => z.byZone[id] && z.byZone[id].id !== 'library'));
-});
-
 test('LES v22: a town clue gives a town material, a clue in the Les a forest one', async () => {
   const { forestsAt, inForest } = await import('../core/mech/forest.js');
   const g = real();
@@ -53,8 +37,8 @@ test('LES v22: a town clue gives a town material, a clue in the Les a forest one
   s = { ...s, investigations: { [town.id]: { startedAt: 0, revealAt: 1000 }, ...(wild ? { [wild.id]: { startedAt: 0, revealAt: T - 1000 } } : {}) } };
   s = reduce(s, { type: 'tick', t: 2000 }, g);
   const forestIds = g.lab.items.filter((x) => x.forest).map((x) => x.id);
-  assert.equal(s.lab.items.length, 1);
-  assert.ok(!forestIds.includes(s.lab.items[0].id), 'town clue: town material');
+  assert.equal(s.lab.items.length, 2, 'the Meč + one material');
+  assert.ok(!forestIds.includes(s.lab.items[1].id), 'town clue: town material');
   if (wild) {
     s = reduce(s, { type: 'tick', t: T }, g);
     assert.ok(forestIds.includes(s.lab.items.at(-1).id), 'forest clue: Dřevo or Houba');
@@ -105,8 +89,3 @@ test('LES v7: events Zatmění and Lovecký den replace Hon na čas and Zavřen�
   assert.equal(eclipseFog(ecl[0], g, ecl[1].startMs + 1000), 40);
 });
 
-test('LES v22: materials are base items; curse pick list', () => {
-  const g = real();
-  for (const id of ['battery', 'rope', 'bulb', 'wood', 'mushroom']) assert.equal(g.lab.items.find((i) => i.id === id).kind, 'base');
-  assert.deepEqual(g.lab.outage.parts, ['battery', 'rope', 'bulb']);
-});

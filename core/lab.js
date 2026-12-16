@@ -7,7 +7,7 @@ import { MECH_ACTIONS, initialMech, reduceMech, tickMech, mechScore, mechView, m
 
 // 'dark' (zones going dark) is switched off for now (Jakub, 2026-12-13): the code stays,
 // lab.json has no dark config and the switch isn't offered.
-export const MECHANICS = ['fog', 'score', 'beacon', 'boundary', 'outage', 'zonetypes', 'journal', 'inventory', 'quests', 'events', 'zoneclues', 'forest', 'messages'];
+export const MECHANICS = ['score', 'beacon', 'boundary', 'zonetypes', 'journal', 'inventory', 'quests', 'events', 'zoneclues', 'forest', 'messages'];
 export const TICK_MAX_MS = 30000; // longer gaps (phone asleep) don't earn zone time
 
 // --- Game clock --------------------------------------------------------
@@ -139,8 +139,7 @@ export function initialLab(enabled = {}) {
     enabled: Object.fromEntries([...new Set([...MECHANICS, ...Object.keys(enabled)])].map((m) => [m, !!enabled[m]])),
     lastTick: null,
     visited: {},       // zone id -> when its first-visit points were paid
-    beaconPeriod: -1,  // last beacon occurrence checked
-    beaconHits: 0,
+    beaconHits: 0,     // beacons caught (core/mech/beacon.js)
     log: [],           // points events: { t, src, pts, label } (see addPoints)
     ...initialMech(),  // outage, notes, items (core/mech/)
   };
@@ -207,15 +206,11 @@ export const isPointLocked = (state, game, pointId, now) => lockReason(state, ga
 
 // --- Beacon ------------------------------------------------------------
 export function beaconAt(state, game, now) {
-  const b = game.lab?.beacon;
-  if (!b || !on(state, 'beacon') || labStatus(state) === 'idle') return null;
-  const o = occurrence({ at: b.at ?? 0, every: b.every ?? b.everyMin }, state, game, now);
-  if (!o || o.k < 0) return null;
-  const n = Math.max(1, Math.round(b.count ?? 1));
-  const centers = Array.from({ length: n }, (_, i) => beaconSpot(state, game, o.k, i));
-  // Detector: where the beacon goes next
-  const next = effect(state, game, 'detector') ? Array.from({ length: n }, (_, i) => beaconSpot(state, game, o.k + 1, i)) : null;
-  return { period: o.k, center: centers[0], centers, next, radius: b.radius, movesInMs: o.nextInMs };
+  // LES v28: the one beacon the Oltář showed you (core/mech/beacon.js)
+  const B = state.lab?.mb, b = game.lab?.beacon;
+  if (!b || !B || !on(state, 'beacon') || labStatus(state) === 'idle') return null;
+  const c = { x: B.x, y: B.y };
+  return { period: B.k, center: c, centers: [c], next: null, radius: b.radius ?? 30, movesInMs: Math.max(0, B.until - now), personal: true };
 }
 
 // Where the beacon stands in occurrence k: a random place on a street/path
@@ -306,7 +301,10 @@ export function reduceLab(state, action, game) {
       // (action.auto) and phones opened a little late keep the shared clock.
       const at = fixed != null && (fixed > t || (action.auto && fixed > t - 2 * 3600000)) ? fixed : t;
       // Keep the seed picked (and previewed) before the start
-      return { ...state, lab: { ...initialLab(lab.enabled), startedAt: at, seed: lab.seed ?? newSeed(at), lastTick: Math.max(t, at) } };
+      let s = { ...state, lab: { ...initialLab(lab.enabled), startedAt: at, seed: lab.seed ?? newSeed(at), lastTick: Math.max(t, at) } };
+      // Items everyone has from the start (LES: the Meč)
+      for (const it of game.lab.items ?? []) if (it.start) s = giveItem(s, game, it.id, at, 'na začátku');
+      return s;
     }
     case 'lab:reroll': // before the start: new random layout (zones, clues, event) to preview
       return lab.startedAt == null ? { ...state, lab: { ...lab, seed: newSeed(t, lab.seed) } } : state;
@@ -343,19 +341,6 @@ function tickTo(state, game, t) {
   const lab = state.lab;
   if (t < lab.startedAt) return state; // waiting for a fixed start time
   const dt = lab.lastTick == null ? 0 : Math.min(Math.max(0, t - Math.max(lab.lastTick, lab.startedAt)), TICK_MAX_MS);
-  // Beacon: when it moves, whoever is inside the old spot scores.
-  let { beaconPeriod, beaconHits } = lab, caught = false;
-  const b = beaconAt(state, game, t);
-  if (b) {
-    if (beaconPeriod >= 0 && b.period > beaconPeriod && state.position) {
-      const p = state.position;
-      const n = b.centers.length;
-      const hit = Array.from({ length: n }, (_, i) => beaconSpot(state, game, beaconPeriod, i))
-        .some((c) => Math.hypot(p.x - c.x, p.y - c.y) <= b.radius + 5);
-      if (hit && t - p.t < 20000 && !isOutside(state) && lab.dead == null) { beaconHits += 1; caught = true; }
-    }
-    beaconPeriod = b.period;
-  }
   // Závěr: when the end is near, remember from which game time points count more.
   let finalGameMs = lab.finalGameMs;
   if (finalGameMs == null && game.lab.final?.minutes > 0 && game.lab.end?.at != null) {
@@ -363,13 +348,9 @@ function tickTo(state, game, t) {
     const g = gameMs(state, t);
     if (o && o.k < 0 && g != null) finalGameMs = g + o.nextInMs - game.lab.final.minutes * 60000;
   }
-  let out = { ...state, lab: { ...lab, lastTick: t, beaconPeriod, beaconHits, finalGameMs, finalMultiplier: game.lab.final?.mult ?? 2 } };
-  if (caught) out = addPoints(out, 'beacon', game.lab.beacon.points ?? 20, 'Chycený maják', t);
-  // Item from the beacon: beacon.itemChance % (default 50). Its own random
-  // number per beacon, so it never shifts beacon places, zones or items.
-  if (caught && gameRng(state, game, `beaconDrop:${beaconPeriod}`)() * 100 < (game.lab.beacon.itemChance ?? 50)) out = giveRandom(out, game, 'base', `beaconItem:${beaconPeriod}`, t, 'maják'); // inventory
+  let out = { ...state, lab: { ...lab, lastTick: t, finalGameMs, finalMultiplier: game.lab.final?.mult ?? 2 } };
   out = clueDrops(out, game, t);
-  return tickMech(out, game, t, dt); // outage, forest, zone types…
+  return tickMech(out, game, t, dt); // beacon, forest, zone types…
 }
 
 // Explored clue: a random material (clueItemChance %, default 100). A clue
@@ -404,7 +385,7 @@ const isOutside = (state) => on(state, 'boundary') && !!state.lab?.outside;
 // computed. Every source shows up in the points overview by its `src`.
 export const SRC_LABELS = {
   zone: 'Navštívené zóny', clue: 'Prozkoumané indicie', beacon: 'Maják', quest: 'Výpravy', event: 'Událost', forest: 'Les',
-  market: 'Tržiště', outage: 'Kletby', item: 'Předměty',
+  market: 'Prodej', item: 'Předměty',
 };
 export function addPoints(state, src, pts, label, t) {
   const lab = state.lab ?? initialLab();

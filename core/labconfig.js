@@ -15,7 +15,10 @@ export function applyOverrides(gameData, labData, overrides = {}) {
   if (g.pointRadius != null) game.points = game.points.map((p) => ({ ...p, radius: g.pointRadius }));
   // Items, recipes and trolls are edited in lab.json only (not in the app):
   // old saved copies of them and of removed mechanics are ignored.
-  const { clues, journal, items: _i, contamination: _c, paint: _p, ...rest } = overrides.lab ?? {};
+  const { clues, journal, items: _i, contamination: _c, paint: _p, outage: _o, fog: _f, ...rest } = overrides.lab ?? {};
+  // LES v28 reshaped these: settings saved before it (savedWith < 69) don't override them
+  if ((rest.savedWith ?? 0) < 69) { delete rest.beacon; delete rest.forest; delete rest.zoneClues; delete rest.clueCount; }
+  if (rest.zoneTypes) rest.zoneTypes = { ...rest.zoneTypes, types: undefined };
   if (rest.forge) rest.forge = { ...rest.forge, recipes: undefined };
   if (rest.forest) rest.forest = { ...rest.forest, monsters: undefined, spawn: undefined };
   // Event types: the list comes from lab.json (removed events never come back

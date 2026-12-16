@@ -1,5 +1,5 @@
 // UI for the lab mechanics in core/mech/: the Deník (journal) dialog with
-// notes, the Inventář with the special zones, vibration on a new curse.
+// notes, the Inventář with the special zones, vibration when a troll is near.
 // Reads view.lab.mech (see core/mech/index.js).
 import { journalText } from '../core/mech/journal.js';
 
@@ -8,20 +8,20 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const clock = (t) => new Date(t).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
 
 export const MECH_LABELS = {
-  outage: 'Kletba', journal: 'Deník (indicie jako zápisy)',
-  inventory: 'Inventář, suroviny a výroba předmětů', boundary: 'Hranice hry', zonetypes: 'Zvláštní zóny (Kovárna, Knihovna, Svatyně, Tržiště, Pekárna, Oltář)',
-  quests: 'Výpravy (30., 40., 50. minuta)', events: 'Náhodná událost', zoneclues: 'Část zón jen jako indicie', forest: 'Les a trollové',
+  journal: 'Deník (indicie jako zápisy)',
+  inventory: 'Inventář, suroviny a výroba předmětů', boundary: 'Hranice hry', zonetypes: 'Zvláštní zóny (Kovárna, Knihovna, Lovecký spolek, Tržiště, Pekárna, Oltář)',
+  quests: 'Výpravy (30., 40., 50. minuta)', events: 'Náhodná událost', zoneclues: 'Obyčejné zóny jen jako indicie', forest: 'Les a trollové',
 };
 export const MECH_HELP = {
-  outage: 'V některé zóně vypukne kletba (⚠ červeně na mapě). Dojdi do ní do vypršení času a chvíli v ní zůstaň, tím ji zlomíš. Když to nestihneš, přijdeš o body.',
-  zoneclues: 'Každou hru se 9 obyčejných zón vynechá: na mapě nejsou a v jejich bodě může být indicie. Z indicií (místa + vynechané zóny) se pak použije jen 15. Proto hra pokaždé vypadá jinak. Rozložení uvidíš před začátkem a tlačítkem 🎲 si můžeš vylosovat jiné.',
-  forest: 'Od začátku hry se po mapě pomalu toulá Les 🌲. Je schovaný pod mlhou jako zbytek mapy a zevnitř nevidíš ven. V 5., 15. a 25. minutě se v něm objeví troll 1. úrovně, ve 35. a 45. troll 2. úrovně a v 55. Trollí král (3. úroveň); každý žije 5 minut a putuje s lesem. Trolla 1. úrovně porazí Meč, silnější jen Runový meč: stůj u něj pár sekund. Za samotné zabití body nejsou, dostaneš trofej a ta má cenu až na Tržišti. Po každém boji je meč tupý: naostří se sám, když vejdeš do Kovárny ⚒. Když na trolla narazíš bez meče, s tupým nebo se slabým, zabije tě: dokud nedojdeš k Oltáři 🕯, nemůžeš nic dělat. Amulet tě jednou zachrání (rozpadne se a troll uteče). Indicie, které zrovna leží v Lese, dávají Dřevo nebo Houbu.',
+  zoneclues: 'Na mapě je jen Start a 6 zvláštních zón. Všechny ostatní zóny a zajímavá místa jsou místa pro indicie a každá hra jich použije 20 (podle klíče). Proto hra pokaždé vypadá jinak. Tlačítkem 🎲 si vylosuješ jinou.',
+  forest: 'Velký Les 🌲 stojí celou hru na jednom místě (podle klíče). Zvenku je tmavý a nevidíš do něj: trolly, indicie ani Srdce lesa. Když jsi uvnitř, vidíš dovnitř i ven. Po cestách v lese běhají trollové: 2 od začátku, další v 15., 30. a 45. minutě, pozdější silnější. Když je troll do 40 m, telefon zavibruje (👣 Slyšíš kroky…). Do 10 m se hned rozhodne boj: s ostrým mečem vyhraješ a dostaneš trofej (prodáš v Loveckém spolku), meč se ztupí. S tupým mečem zemřeš a nic nemůžeš, dokud nedojdeš k Oltáři 🕯. Meč máš od začátku, naostří se sám v Kovárně ⚒. Runový meč vydrží dva souboje. Amulet tě jednou zachrání. V lese je i Srdce lesa 💚 s velkou odměnou a indicie v lese dávají Dřevo nebo Houbu.',
   quests: 'Ve 30. minutě se na mapě objeví místo výpravy 🧭. Máš 4 minuty, abys tam došel. Když to stihneš, ve 40. minutě přijde další a v 50. třetí, každá za víc bodů. Když jednu nestihneš, výpravy končí.',
   events: 'Každá hra má jednu náhodnou událost, kterou vidíš už na začátku (v Přehledu a v pruhu nad mapou, když se blíží): výpadek mapy, zatmění, sucho, lovecký den nebo rozbitý batoh.',
   journal: 'Každá prozkoumaná indicie nebo místo se zapíše do Deníku (tlačítko Deník dole). Můžeš si tam psát i vlastní poznámky.',
-  inventory: 'Předměty najdeš pod tlačítkem Inventář dole. Suroviny (Krystal, Lano, Svíce) dostaneš za chycený maják, za prozkoumanou indicii ve městě a za zlomenou kletbu (vybereš si hned na místě, odchodem ze zóny propadne). Dřevo a Houbu dá jen indicie, která leží v Lese. Suroviny samy nic neumí. Do batohu se vejde 5 věcí. Všechny recepty znáš od začátku, ale každý předmět vyrobíš jen v jeho zvláštní zóně: ⚔️ Runový meč v Kovárně, 🔍 Lupu v Knihovně, 🧿 Talisman ve Svatyni, 🔭 Dalekohled na Tržišti, ⚙️ Mlýnek v Pekárně, 📿 Amulet u Oltáře.',
-  zonetypes: 'Šest zón dostane na začátku hry zvláštní typ (barevné, s ikonou), rozmístěné po celé mapě a pokaždé jinde. V každé vyrobíš jeden předmět. ⚒ Kovárna – Runový meč; tupý meč se tu naostří sám. 📚 Knihovna – každých 5 minut tu najdeš kus mapy, který odhalí jednu zvláštní zónu (i přes mlhu a les), nejvýš 3× za hru; Lupa. ✨ Svatyně – jednou za hru tu tlačítkem zlomíš kletbu na dálku; Talisman. 🏪 Tržiště – vyměň 2 suroviny za 1, kup mouku, prodej chléb (čím dál je Pekárna, tím víc bodů) a trofeje; Dalekohled. 🍞 Pekárna – z mouky upečeš chléb; Mlýnek. 🕯 Oltář – bezpečí, tady ožiješ, když tě zabije troll, a skrýš na 1 předmět; Amulet.',
-  boundary: 'Červená přerušovaná čára je hranice hry. Když ji překročíš, obrazovka tě upozorní a dokud se nevrátíš, nezískáváš body za zóny ani maják. Majáky se objevují jen uvnitř.',
+  inventory: 'Předměty najdeš pod tlačítkem Inventář dole. Meč máš od začátku. Suroviny (Krystal, Lano, Svíce) dostaneš za chycený maják a za prozkoumanou indicii ve městě. Dřevo a Houbu dá jen indicie, která leží v Lese. Suroviny samy nic neumí. Do batohu se vejde 5 věcí. Všechny recepty znáš od začátku, ale každý předmět vyrobíš jen v jeho zvláštní zóně: ⚔️ Runový meč v Kovárně, 🔍 Lupu v Knihovně, 🔪 Lovecký nůž v Loveckém spolku, 🔭 Dalekohled na Tržišti, ⚙️ Mlýnek v Pekárně, 📿 Amulet u Oltáře.',
+  zonetypes: 'Šest zón dostane na začátku hry zvláštní typ (barevné, s ikonou), rozmístěné po celé mapě a pokaždé jinde. V každé vyrobíš jeden předmět. ⚒ Kovárna – naostří meč; Runový meč. 📚 Knihovna – stará mapa ukáže, kde zhruba leží Srdce lesa; Lupa. 🏹 Lovecký spolek – vykoupí trollí trofeje; Lovecký nůž. 🏪 Tržiště – vyměň 2 suroviny za 1, kup mouku, prodej chléb (čím dál je Pekárna, tím víc bodů); Dalekohled. 🍞 Pekárna – z mouky upečeš chléb; Mlýnek. 🕯 Oltář – ukáže ti maják, bezpečí, tady ožiješ, skrýš na 1 předmět; Amulet.',
+  boundary: 'Červená přerušovaná čára je hranice hry. Když ji překročíš, obrazovka tě upozorní a dokud se nevrátíš, nezískáváš body. Majáky se objevují jen uvnitř.',
+  beacon: 'Když přijdeš k Oltáři 🕯, ukáže ti maják ✦ na mapě. Máš 5 minut, abys k němu doběhl: dostaneš body a surovinu. Další maják ti ukáže zase Oltář.',
 };
 
 export class MechUI {
@@ -49,8 +49,7 @@ export class MechUI {
     // the inventory is on), tap = the inventory dialog with the forge.
     $('menuBtn').insertAdjacentHTML('beforebegin', '<button id="invBtn" hidden>Inventář<span id="invCount" hidden></span></button>');
     document.body.insertAdjacentHTML('beforeend', `<dialog id="inventory"><h2>Inventář</h2><div id="invList"></div>
-      <div id="partWrap" hidden><h3>🔧 Předmět za zlomení kletby</h3><div id="partBox"></div></div>
-      <div id="powerWrap" hidden><h3>✨ Svatyně</h3><div id="powerBox"></div></div>
+      <div id="huntWrap" hidden><h3>🏹 Lovecký spolek</h3><div id="huntBox"></div></div>
       <div id="chapelWrap" hidden><h3>🕯 Oltář – skrýš</h3><div id="chapelBox"></div></div>
       <div id="bakeWrap" hidden><h3>🍞 Pekárna</h3><div id="bakeBox"></div></div>
       <div id="libWrap" hidden><h3>📚 Knihovna</h3><div id="libBox"></div></div>
@@ -62,12 +61,10 @@ export class MechUI {
       <button data-close>Zavřít</button></dialog>`);
     $('giveSel').innerHTML = (game.lab?.items ?? []).map((it) => `<option value="${esc(it.id)}">${esc(it.icon ?? '')} ${esc(it.name)}</option>`).join('');
     $('giveGo').addEventListener('click', () => send({ type: 'lab:give', id: $('giveSel').value }));
-    $('powerBox').addEventListener('click', (e) => { if (e.target.closest('#remoteGo')) send({ type: 'lab:remoteFix' }); });
     $('chapelBox').addEventListener('click', (e) => {
       const b = e.target.closest('[data-bank]');
       if (b) send({ type: 'lab:bank', index: b.dataset.bank === 'out' ? null : Number(b.dataset.bank) });
     });
-    $('partBox').addEventListener('click', (e) => { const b = e.target.closest('[data-part]'); if (b) send({ type: 'lab:pickPart', id: b.dataset.part }); });
     $('bakeBox').addEventListener('click', (e) => { if (e.target.closest('#bakeGo')) send({ type: 'lab:bake' }); });
     $('marketBox').addEventListener('click', (e) => {
       const g = e.target.closest('[data-give]'), w = e.target.closest('[data-get]');
@@ -103,8 +100,10 @@ export class MechUI {
 
     // Warning texts are shown by ui/lab.js in the bar over the map
     // (view.lab.alerts); here only the yellow screen edge and vibration.
-    const O = running && M.outage, D = running && M.forest?.dead;
-    if (O?.active && this.lastOutage !== O.id) { this.lastOutage = O.id; navigator.vibrate?.([400, 150, 400, 150, 400]); }
+    const D = running && M.forest?.dead, H = running && M.forest?.heard;
+    // A troll within earshot: buzz once per troll coming near
+    if (H && this.lastHeard !== H.k) navigator.vibrate?.([300, 120, 300, 120, 300]);
+    this.lastHeard = H ? H.k : null;
     // Killed by a troll: the screen goes grey and the phone buzzes once
     document.body.classList.toggle('deadplayer', !!D);
     if (D && !this.wasDead) navigator.vibrate?.([800, 200, 800]);
@@ -131,9 +130,8 @@ export class MechUI {
       // Zone types: Knihovna (learn a recipe), Tržiště (swap base items)
       const Z = M.zoneTypes, inLib = !!Z?.library.inside, mk = Z?.market;
       const bk = Z?.bakery;
-      $('invBtn').classList.toggle('forge', !!F?.inside || inLib || !!mk || !!bk?.inside || (M.partsToPick ?? 0) > 0 || !!Z?.chapel?.inside || !!Z?.here?.some((h) => h.id === 'power'));
-      // Díl za zlomení kletby: pick one of the parts
-      $('partWrap').hidden = !(M.partsToPick > 0);
+      const hu = Z?.hunt;
+      $('invBtn').classList.toggle('forge', !!F?.inside || inLib || !!mk || !!bk?.inside || !!hu || !!Z?.chapel?.inside);
       // Rozbitý batoh: open the Inventář once so the player throws things away
       const bag = M.event?.bag;
       if (bag && bag.have > bag.slots && !this.bagShown && !$('inventory').open) { this.bagShown = true; $('inventory').showModal(); }
@@ -144,25 +142,20 @@ export class MechUI {
         return `<span class="need ${ok ? 'ok' : 'miss'}">${esc(x.icon ?? '')} ${esc(x.name)} ${ok ? '✓' : '✗'}</span>`; }).join('')}</div>`; };
       const tile = (it, attrs, on, extra = '') => `<button class="tile ${on ? 'on' : ''}" ${attrs}><span class="ic">${esc(it.icon ?? '◆')}</span><span>${esc(it.name)}</span>${extra}</button>`;
       const bar = (f) => `<div class="bar"><i style="width:${Math.round(f * 100)}%"></i></div>`;
-      const ph = M.partsToPick > 0 ? `<p class="small">Vyber si jeden předmět za kletbu${M.partsToPick > 1 ? ` (${M.partsToPick}×)` : ''} <b>hned</b> – když odejdeš ze zóny, propadne.</p>`
-        + `<div class="tiles">${I.all.filter((it) => (this.game.lab?.outage?.parts ?? ['battery', 'rope', 'bulb']).includes(it.id)).map((it) => tile(it, `data-part="${esc(it.id)}"`, false)).join('')}</div>` : '';
-      if ($('partBox').dataset.html !== ph) { $('partBox').innerHTML = ph; $('partBox').dataset.html = ph; }
-      // Svatyně: the one remote repair, when the player chooses
-      const O2 = M.outage, inPower = !!Z?.here?.some((h) => h.id === 'power');
-      $('powerWrap').hidden = !inPower;
-      const pw = !inPower ? '' : `<div class="cards">
-        <div class="card"><div class="ci">🔧</div><b>Oprava na dálku</b><small>jednou za hru</small>${Z.power.used ? '<p class="small">Už jsi ji využil.</p>'
-          : O2?.remote ? `<p class="small">Opravuješ ${esc(O2.zoneName)} – zůstaň tu.</p>${bar(O2.progress ?? 0)}`
-          : O2?.canRemote ? `<p class="small">Kletba: ${esc(O2.zoneName)}</p><button id="remoteGo">✨ Zlomit</button>`
-          : '<p class="small">Teď tu není kletba.</p>'}</div></div>`;
-      if ($('powerBox').dataset.html !== pw) { $('powerBox').innerHTML = pw; $('powerBox').dataset.html = pw; }
+      // Lovecký spolek: buys the trophies
+      $('huntWrap').hidden = !hu;
+      const trophies = I.all.filter((it) => it.sell > 0);
+      const hh = !hu ? '' : `<div class="cards">${trophies.map((it) => `<div class="card"><div class="ci">${esc(it.icon ?? '')}</div><b>${esc(it.name)}</b><small>vykoupí za <b>${PB(Math.round(it.sell * (hu.trophyMult ?? 1)))}</b>${(hu.trophyMult ?? 1) > 1 ? ' (lovecký den)' : ''}${it.count ? ` · máš ${it.count}` : ''}</small></div>`).join('')}</div>
+        <p class="small">Trofej prodáš u předmětu v batohu (klepni nebo přetáhni na 💰).</p>`;
+      if ($('huntBox').dataset.html !== hh) { $('huntBox').innerHTML = hh; $('huntBox').dataset.html = hh; }
       // Oltář: hide one item
       const ch = Z?.chapel;
       $('chapelWrap').hidden = !ch?.inside;
       const chh = !ch?.inside ? '' : `<div class="cards"><div class="card"><div class="ci">🕯</div><b>Skrýš</b><small>1 předmět, nezabírá místo v batohu</small>
         ${ch.bank ? `<div class="slot has bankSlot"><span class="ic">${esc(ch.bank.icon ?? '')}</span><b>${esc(ch.bank.name)}</b></div><button data-bank="out" ${full ? 'disabled' : ''}>Vzít zpět${full ? ' (batoh plný)' : ''}</button>`
           : '<div class="slot bankSlot" data-target="bank"></div><p class="small">Přetáhni sem předmět z batohu nebo na něm klepni a zvol 🕯 Schovat.</p>'}</div>
-        <div class="card"><div class="ci">🛡</div><b>Bezpečí</b><small>příšery ti tu neublíží, kletba tu nevypukne</small></div></div>`;
+        <div class="card"><div class="ci">✦</div><b>Maják</b><small>${M.altarBeacon?.active ? `běž k němu: ${M.altarBeacon.dist ?? '?'} m, zbývá ${Math.ceil(M.altarBeacon.endsInMs / 60000)} min` : 'ukáže se ti, když sem přijdeš'}</small></div>
+        <div class="card"><div class="ci">🛡</div><b>Bezpečí</b><small>trollové ti tu neublíží; tady ožiješ</small></div></div>`;
       if ($('chapelBox').dataset.html !== chh) { $('chapelBox').innerHTML = chh; $('chapelBox').dataset.html = chh; }
       // Pekárna: bake flour into bread
       $('bakeWrap').hidden = !bk;
@@ -172,10 +165,7 @@ export class MechUI {
           : `<button id="bakeGo" class="big" ${flour && bk.inside ? '' : 'disabled'}>${flour > 1 ? `Upéct všechnu mouku (${flour}×)` : 'Upéct chléb'}${flour ? '' : ' (nemáš mouku – kup ji na Tržišti)'}</button>`);
       if ($('bakeBox').dataset.html !== bh) { $('bakeBox').innerHTML = bh; $('bakeBox').dataset.html = bh; }
       $('libWrap').hidden = !inLib;
-      const types = Object.values(Z?.byZone ?? {});
-      const found = Object.entries(Z?.byZone ?? {}).filter(([z]) => Z.revealed?.includes(z)).map(([, T]) => T);
-      const lh = !inLib ? '' : `<p class="small">Každých 5 minut tu najdeš kus mapy, který odhalí jednu zvláštní zónu (vidíš ji pak i přes mlhu a les). ${Z.libraryLeft ? `Zbývá ${Z.libraryLeft}×${Z.libraryNextMs ? `, další za ${Math.ceil(Z.libraryNextMs / 60000)} min (zůstaň tu, nebo se vrať)` : ''}.` : 'Všechny kusy mapy už máš.'}</p>
-        ${found.length ? `<div class="tiles">${found.map((T) => `<div class="tile on"><span class="ic">${esc(T.icon)}</span><span>${esc(T.name)}</span></div>`).join('')}</div>` : ''}`;
+      const lh = !inLib ? '' : `<p class="small">${Z.library.heartHint ? 'Stará mapa Lesa ti ukázala, kde zhruba leží Srdce lesa 💚 (zelený čárkovaný kruh na mapě).' : 'Stará mapa Lesa: ukáže, kde zhruba leží Srdce lesa.'} Vyrobíš tu Lupu.</p>`;
       if ($('libBox').dataset.html !== lh) { $('libBox').innerHTML = lh; $('libBox').dataset.html = lh; }
       $('marketWrap').hidden = !mk;
       const baseOwned = I.items.filter((it) => (it.kind ?? 'base') === 'base');
@@ -201,7 +191,7 @@ export class MechUI {
       const acts = (it) => [
         mk && !mk.drought && (it.kind ?? 'base') === 'base' ? ['flour', '🌾 Vyměnit za mouku'] : null,
         mk && it.id === 'bread' ? ['sell', `💰 Prodat (+${PB(mk.breadPrice)})`] : null,
-        mk && it.sell > 0 ? ['sell', `💰 Prodat trofej (+${PB(Math.round(it.sell * (mk.trophyMult ?? 1)))})`] : null,
+        hu && it.sell > 0 ? ['sell', `💰 Prodat trofej (+${PB(Math.round(it.sell * (hu.trophyMult ?? 1)))})`] : null,
         ch?.inside && !ch.bank ? ['bank', '🕯 Schovat u Oltáře'] : null,
         ['drop', '🗑 Vyhodit'],
       ].filter(Boolean);
@@ -215,15 +205,15 @@ export class MechUI {
             : `<div class="slot" data-slot="${k}"></div>`; }).join('')}</div>`
         + (S ? `<div class="itemAct"><p><b>${esc(S.icon ?? '')} ${esc(S.name)}</b> – ${esc(S.text ?? '')}</p><div class="row">${acts(S).map(([a, l]) => `<button data-act="${a}" data-i="${S.i}">${l}</button>`).join('')}</div></div>`
           : n ? '<p class="small">Klepni na předmět a uvidíš, co s ním můžeš udělat. Přetažením prstem ho přesuneš do jiného slotu, nebo na akci, která se při tažení objeví pod batohem.</p>'
-          : '<p>Zatím nemáš nic. Suroviny získáš za chycený maják, za prozkoumanou indicii a za zlomenou kletbu.</p>')
-        + (M.forest?.dull ? '<p class="rate">⚒ Meč je po boji tupý. Naostří se sám, když vejdeš do Kovárny.</p>' : '')
+          : '<p>Zatím nemáš nic. Suroviny získáš za chycený maják a za prozkoumanou indicii.</p>')
+        + (M.forest?.dull ? '<p class="rate">⚒ Meč je po boji tupý. Naostří se sám, když vejdeš do Kovárny.</p>' : M.forest?.sword?.has ? `<p class="small">🗡 Meč je ostrý${M.forest.sword.left > 1 ? ` (ještě ${M.forest.sword.left} souboje)` : ''}.</p>` : '')
         + (M.forest?.dead ? '<p class="rate">💀 Jsi mrtvý: s předměty nic nezmůžeš, dokud nedojdeš k Oltáři 🕯.</p>' : '')
-        + (n ? `<div class="dropRow">${[['drop', '🗑 Vyhodit'], ...(mk && !mk.drought ? [['flour', '🌾 Mouka']] : []), ...(mk ? [['sell', '💰 Prodat']] : []), ...(ch?.inside && !ch.bank ? [['bank', '🕯 Oltář']] : [])].map(([a, l]) => `<div class="dropT" data-target="${a}">${l}</div>`).join('')}</div>` : '')
+        + (n ? `<div class="dropRow">${[['drop', '🗑 Vyhodit'], ...(mk && !mk.drought ? [['flour', '🌾 Mouka']] : []), ...(mk || hu ? [['sell', '💰 Prodat']] : []), ...(ch?.inside && !ch.bank ? [['bank', '🕯 Oltář']] : [])].map(([a, l]) => `<div class="dropT" data-target="${a}">${l}</div>`).join('')}</div>` : '')
 ;
       for (const box of [$('invList'), $('zpInv')]) if (box && box.dataset.html !== shtml) { box.innerHTML = shtml; box.dataset.html = shtml; }
       this.itemKinds = I.items.map((it) => ({ id: it.id, kind: it.kind ?? 'base' }));
-      // In the market or the chapel the backpack shows in the panel on the map too
-      if ($('zpInv')) $('zpInv').hidden = !(mk || ch?.inside);
+      // In the market, the hunters' lodge or the chapel the backpack shows in the panel on the map too
+      if ($('zpInv')) $('zpInv').hidden = !(mk || hu || ch?.inside);
 
       const showForge = !!F && (F.inside || !!F.crafting);
       $('forgeWrap').hidden = !showForge;
@@ -250,7 +240,7 @@ export class MechUI {
   // small panel right on the map while you stand there, and goes away when
   // you leave. With the Inventář open, the sections are back in it.
   placeZonePanel() {
-    const ids = ['partWrap', 'powerWrap', 'chapelWrap', 'bakeWrap', 'libWrap', 'marketWrap', 'forgeWrap'];
+    const ids = ['huntWrap', 'chapelWrap', 'bakeWrap', 'libWrap', 'marketWrap', 'forgeWrap'];
     let panel = $('zonePanel');
     if (!panel) {
       $('zonebar').parentElement.insertAdjacentHTML('beforeend', '<div id="zonePanel" hidden><button id="zpToggle"></button><div id="zpInv" hidden></div><div id="zpBody"></div></div>');

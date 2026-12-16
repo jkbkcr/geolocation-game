@@ -19,7 +19,7 @@ loadLab(game, {
 const fix = (x, y) => ({ ...toLatLon(game.origin, x, y), accuracy: 5 });
 const all = (s, t) => ['dark', 'score', 'beacon', 'codes'].reduce((s, m) => reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t }, game), s);
 
-test('lab: zone goes dark and locks its clue, beacon pays on move', () => {
+test('lab: zone goes dark and locks its clue', () => {
   let s = all(initialState(game), 0);
   s = reduce(s, { type: 'lab:start', t: 0 }, game);
   // Stand at p1 (-25, 5), inside 'square'
@@ -28,7 +28,6 @@ test('lab: zone goes dark and locks its clue, beacon pays on move', () => {
     s = reduce(s, { type: 'tick', t }, game);
   }
   let v = view(s, game, 90000);
-  assert.equal(v.lab.beaconHits, 1, 'inside the origin beacon when it moved at 1 min');
   assert.equal(v.focus.canInvestigate, true);
   // After 2 min the square is dark: no more zone time, clue locked
   for (let t = 95000; t <= 180000; t += 5000) {
@@ -149,10 +148,6 @@ test('points overview: log + zones + clues; fixed start waits; one seed for all'
   // same seed -> same numbers, whatever the start time
   const a = gameRng(s, g, 'x')(), b = gameRng({ lab: { startedAt: 99 } }, g, 'x')();
   assert.equal(a, b);
-  // three beacons at once, every 30 s
-  s = reduce(s, { type: 'lab:toggle', mechanic: 'beacon', on: true, t: 0 }, g);
-  const v = view(s, g, 40000).lab.beacon;
-  assert.equal(v.centers.length, 3); assert.equal(v.period, 1);
   // fixed start time in the future: waiting, game time 0
   g.lab.startAt = '23:00'; g.lab.dayStartMs = 0;
   const s2 = reduce(initialState(g), { type: 'lab:start', t: 22 * 3600000 }, g);

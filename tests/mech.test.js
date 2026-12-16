@@ -6,7 +6,6 @@ import { loadLab, hashCode } from '../core/lab.js';
 import { toLatLon, signedDistance as signedDistanceT } from '../core/geo.js';
 import { initialState, reduce } from '../core/state.js';
 import { view } from '../core/rules.js';
-import { tickOutage, outageView, outageZone } from '../core/mech/outage.js';
 import { journalEntries, reduceNote } from '../core/mech/journal.js';
 
 const mk = (lab) => {
@@ -30,38 +29,13 @@ const cellsOf = (z) => {
 import { itemForCode } from '../core/mech/inventory.js';
 const idOf = (g, name) => itemForCode(g, name)?.id;
 
-test('outage: fixed when you get there in time, -10 when you do not', () => {
-  const g = mk({ outage: { at: 1, every: 10, deadline: 3, fixSec: 10, penalty: 10 } });
-  let s = start(g);
-  const z0 = outageZone(s, g, 0);
-  s = walk(g, s, far, 0, 59000, (s, t, dt) => tickOutage(s, g, t, dt));
-  assert.equal(outageView(s, g, 60000).active, true);
-  s = walk(g, s, at(g, z0), 60000, 90000, (s, t, dt) => tickOutage(s, g, t, dt));
-  assert.equal(s.lab.outage.result[0], 'fixed');
-  assert.equal(outageView(s, g, 90000).active, false);
-  const fixedT = s.lab.outage.fixedAt[0];
-  assert.equal(outageView(s, g, fixedT + 2000).justFixed, true, '"opravena" shows briefly');
-  assert.equal(outageView(s, g, fixedT + 9000).justFixed, false, '…and then goes away');
-  // second outage at 11 min: stay away until its deadline (14 min) passes
-  s = walk(g, s, far, 95000, 15 * 60000, (s, t, dt) => tickOutage(s, g, t, dt));
-  assert.equal(s.lab.outage.result[1], 'failed');
-  assert.deepEqual(s.lab.log.map((e) => e.pts), [0, -10]); // fix logged (0 b) for the history
-});
-
-test('outage: same seed = same zones, other seed may differ', () => {
-  const a = mk({ outage: { at: 1, every: 10 } }), b = mk({ outage: { at: 1, every: 10 } });
-  const sa = start(a), sb = reduce(initialState(b), { type: 'lab:start', t: 12345 }, b);
-  for (let k = 0; k < 5; k++) assert.equal(outageZone(sa, a, k), outageZone(sb, b, k));
-});
-
-test('integration: tick runs outage, first zone visit pays, journal notes', () => {
+test('integration: first zone visit pays, journal notes', () => {
   const g = mk({
     points: { perZoneVisit: 10, visitSec: 10 },
     items: [{ id: 'sword', name: 'Meč' }],
-    outage: { at: 100, every: 100, deadline: 3 },
   });
   let s = initialState(g);
-  for (const m of ['score', 'outage', 'journal']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
+  for (const m of ['score', 'journal']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
   s = reduce(s, { type: 'lab:start', t: 0 }, g);
   s = reduce(s, { type: 'lab:toggle', mechanic: 'inventory', on: true, t: 0 }, g);
   s = reduce(s, { type: 'lab:give', id: 'sword', t: 0 }, g);
@@ -125,51 +99,6 @@ test('boundary: warning outside (with slack), beacon catch gives a base item', (
   assert.ok(v.lab.alerts.some((a) => a.kind === 'danger'));
 });
 
-test('fixed outage: the player picks one of the parts', async () => {
-  const { reducePickPart } = await import('../core/mech/inventory.js');
-  const g = mk({ items: [{ id: 'filter', kind: 'part' }, { id: 'bulb', kind: 'part' }, { id: 'sword', kind: 'base' }] });
-  let s = reduce(start(g), { type: 'lab:toggle', mechanic: 'inventory', on: true, t: 0 }, g);
-  s = { ...s, lab: { ...s.lab, partsToPick: 1 } };
-  assert.equal(reducePickPart(s, g, { id: 'sword', t: 1 }), s, 'only parts');
-  s = reducePickPart(s, g, { id: 'bulb', t: 1 });
-  assert.deepEqual(s.lab.items.map((x) => x.id), ['bulb']);
-  assert.equal(reducePickPart(s, g, { id: 'filter', t: 2 }), s, 'only one pick per repair');
-});
-
-test('part pick only while still in the zone where the outage was fixed', async () => {
-  const { reducePickPart, partFence } = await import('../core/mech/inventory.js');
-  const g = mk({ items: [{ id: 'battery', kind: 'base' }] });
-  let s = reduce(start(g), { type: 'lab:toggle', mechanic: 'inventory', on: true, t: 0 }, g);
-  s = { ...s, zones: { z1: { inside: true } }, lab: { ...s.lab, partsToPick: 1, partZone: 'z1' } };
-  assert.equal(partFence(s, g, 1), s, 'still inside: nothing happens');
-  const out = { ...s, zones: { z1: { inside: false } } };
-  assert.equal(reducePickPart(out, g, { id: 'battery', t: 1 }), out, 'outside: no pick');
-  const gone = partFence(out, g, 1);
-  assert.equal(gone.lab.partsToPick, 0, 'leaving loses the part');
-  assert.equal(reducePickPart(s, g, { id: 'battery', t: 1 }).lab.items.length, 1, 'inside: pick works');
-});
-
-test('review: outage never in the Oltář or a dark zone', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { loadGame } = await import('../core/game.js');
-  const { loadLab, darkNow, initialLab } = await import('../core/lab.js');
-  const { outageNow } = await import('../core/mech/outage.js');
-  const { safeZones } = await import('../core/mech/zonetypes.js');
-  const g = loadGame(JSON.parse(readFileSync(new URL('../data/game.json', import.meta.url))));
-  loadLab(g, JSON.parse(readFileSync(new URL('../data/lab.json', import.meta.url))));
-  let outs = 0;
-  for (let seed = 1; seed <= 40; seed++) {
-    const st = { zones: {}, lab: { ...initialLab({ dark: true, outage: true, zonetypes: true }), startedAt: seed * 1e7, seed: String(seed) } };
-    const safe = safeZones(st, g);
-    for (let m = 0; m < 60; m += 0.5) {
-      const now = st.lab.startedAt + m * 60000;
-      const o = outageNow(st, g, now), d = darkNow(st, g, now);
-      if (o.active) { outs++; assert.ok(d?.zone !== o.zone && !safe.includes(o.zone), `outage in busy zone, seed ${seed} min ${m}`); }
-    }
-  }
-  assert.ok(outs > 0);
-});
-
 test('items: backpack limit, crafting in the forge polygon (zone types off), market trade', async () => {
   const { readFileSync } = await import('node:fs');
   const { loadGame } = await import('../core/game.js');
@@ -179,7 +108,8 @@ test('items: backpack limit, crafting in the forge polygon (zone types off), mar
   loadLab(g, JSON.parse(readFileSync(new URL('../data/lab.json', import.meta.url))));
   let s = reduce(initialState(g), { type: 'lab:toggle', mechanic: 'inventory', on: true, t: 0 }, g);
   s = reduce(s, { type: 'lab:start', t: 0 }, g);
-  for (const c of ['Meč', 'Krystal', 'Dřevo', 'Lano', 'Svíce', 'Houba']) s = reduce(s, { type: 'lab:give', id: idOf(g, c), t: 1 }, g);
+  assert.deepEqual(s.lab.items.map((x) => x.id), ['sword'], 'everyone starts with the Meč (LES v28)');
+  for (const c of ['Krystal', 'Dřevo', 'Lano', 'Svíce', 'Houba']) s = reduce(s, { type: 'lab:give', id: idOf(g, c), t: 1 }, g);
   assert.equal(s.lab.items.length, 5, 'backpack holds 5');
   assert.match(s.lab.log.at(-1).label, /Batoh je plný/);
   // zone types are off here: the fallback fixed forge polygon (zone 0's shape)
@@ -216,6 +146,7 @@ test('market + bakery: buy flour for an item, bake bread, sell it', async () => 
   let s = initialState(g);
   for (const m of ['inventory', 'zonetypes', 'codes', 'score']) s = reduce(s, { type: 'lab:toggle', mechanic: m, on: true, t: 0 }, g);
   s = reduce(s, { type: 'lab:start', t: 0 }, g);
+  s = reduce(s, { type: 'lab:drop', index: 0, t: 1 }, g); // the Meč from the start
   const go = (typeId, t) => {
     const z = g.zones.find((x) => x.id === zoneOfType(s, g, typeId)[0]);
     const c = cellsOf(z).reduce((b, p) => (signedDistance(p, z.shape) < signedDistance(b, z.shape) ? p : b));
@@ -255,7 +186,7 @@ test('explored clues give one material each, once', async () => {
     s = { ...s, investigations: Object.fromEntries(g.points.filter((p) => !p.unlock).map((p) => [p.id, { startedAt: 0, revealAt: seed * 1000 + 1 }])) };
     s = reduce(s, { type: 'tick', t: seed * 1000 + 5000 }, g);
     s = reduce(s, { type: 'tick', t: seed * 1000 + 10000 }, g);
-    assert.equal(s.lab.items.length, n);
+    assert.equal(s.lab.items.length, n + 1, 'one per clue + the Meč from the start');
     assert.ok(s.lab.items.every((x) => g.lab.items.find((i) => i.id === x.id).kind === 'base'));
   }
 });

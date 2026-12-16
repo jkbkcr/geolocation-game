@@ -1,7 +1,7 @@
 // Lab (test version) UI: only created when the app is opened with ?lab.
 // Layout:
 //   HUD (top): game clock · real clock · total points (tap = overview) · ?
-//   next line: what happens next (zone goes dark, beacon moves, end)
+//   next line: what happens next (beacon runs out, next troll, end)
 //   zone bar (over the map): which zone you're in, points earned there, warnings
 //   bottom tools: Indicie · Kód · Zprávy · ⋯
 //   🎛 (top right): organiser panel – game key, speed, pause/end/reset, time slider
@@ -20,15 +20,13 @@ export const clock = (t) => new Date(t).toLocaleTimeString('cs-CZ', { hour: '2-d
 
 // What each mechanic does (start screen, ? help). Other mechanics add theirs.
 export const HELP = {
-  fog: 'Mapa je černá. Vidíš jen okolí kolem sebe a místa, kudy jsi už prošel.',
-  score: 'Body nahoře vpravo (klepni na ně pro přehled): za první návštěvu každé zóny (stačí v ní být 10 s), za indicie, maják, výpravy, zlomené kletby a prodej chleba a trollích trofejí na Tržišti. Posledních 10 minut hry se všechny získané body násobí ×2.',
-  beacon: 'Oranžový kruh ✦ se každých 6 minut přesune jinam (10× za hru). Kdo v něm stojí ve chvíli přesunu, dostane body a surovinu.',
+  score: 'Body nahoře vpravo (klepni na ně pro přehled): za první návštěvu každé zvláštní zóny (stačí v ní být 10 s), za indicie, maják, výpravy, Srdce lesa a prodej chleba (Tržiště) a trollích trofejí (Lovecký spolek). Posledních 10 minut hry se všechny získané body násobí ×2.',
   ...MECH_HELP,
   messages: 'Občas přijde zpráva od vedoucího hry (telefon zavibruje). Nad mapou zmizí sama po 15 s, všechny zprávy s časem najdeš v Přehledu › Události a zprávy.',
 };
 export const LABELS = {
-  fog: 'Mlha', score: 'Body',
-  beacon: 'Putující maják', ...MECH_LABELS,
+  score: 'Body',
+  beacon: 'Maják z Oltáře', ...MECH_LABELS,
   messages: 'Zprávy od vedoucího',
 };
 const label = (m) => LABELS[m] ?? m;
@@ -38,11 +36,11 @@ const LEGEND = [
   ['🔵', 'Ty (modrý bod) a světlejší kruh = přesnost GPS. Tlačítko ◎ vpravo: zelené = mapa se pohybuje s tebou, oranžové = mapa stojí (klepni a vrátí se na tebe).'],
   ['▱', 'Slabě obrysovaná plocha = zóna. ✓ = body za první návštěvu už máš.'],
   ['?', 'Žlutý čárkovaný kruh = tady někde je indicie. Projdi ho, až najdeš přesné místo, objeví se Prozkoumat.'],
-  ['✦', 'Oranžový kruh = maják. Stůj v něm, až se přesune. Čárkovaně = kam půjde příště a 🧭 šipka na okraji = směr k němu (obojí s Dalekohledem).'],
-  ['📚', 'Ikona v zóně = zvláštní zóna: ⚒️ Kovárna, 📚 Knihovna, ✨ Svatyně, 🏪 Tržiště, 🍞 Pekárna, 🕯️ Oltář. Čárkovaný obrys s ikonou = zóna odhalená v Knihovně.'],
+  ['✦', 'Oranžový kruh = maják, který ti ukázal Oltář. Doběhni k němu včas. 🧭 šipka na okraji = směr k němu (s Dalekohledem).'],
+  ['📚', 'Ikona v zóně = zvláštní zóna: ⚒️ Kovárna, 📚 Knihovna, 🏹 Lovecký spolek, 🏪 Tržiště, 🍞 Pekárna, 🕯️ Oltář.'],
   ['┄', 'Před začátkem: oranžová čárkovaná čára = vzdálenost Tržiště–Pekárna a cena chleba.'],
-  ['⚠', 'Červená blikající zóna = kletba, dojdi ji zlomit.'],
-  ['🌲', 'Tmavě zelená plocha = Les (před začátkem jen zelený obrys). Je pod mlhou jako zbytek mapy; zevnitř nevidíš ven, mapa je pak tmavá. Uvnitř bývá troll 🧌 (číslo = úroveň).'],
+  ['🌲', 'Tmavě zelená plocha = Les. Zvenku do něj nevidíš; když jsi uvnitř, je průhledný a vidíš trolly 🧌 (číslo = úroveň), indicie a Srdce lesa 💚.'],
+  ['💚', 'Zelený čárkovaný kruh 💚? = tady někde je Srdce lesa (ukázala ti ho Knihovna).'],
   ['┅', 'Červená čárkovaná čára = hranice hry.'],
   ['🔷', 'Modrá čárkovaná zóna „Start“ = odsud se vyráží. Les se jí vyhýbá.'],
   ['🚩', 'Po konci hry: místo srazu.'],
@@ -92,17 +90,16 @@ export class LabUI {
       const PB = (n) => (XM > 1 ? `<span class="x2">${Math.round(n * XM)} b</span>` : `${n} b`);
       const types = (L.zoneTypes?.types ?? []).map((t) => `${t.icon} ${t.name}`).join(', ');
       return `<ul class="rules">
-        <li>🔷 <b>Start:</b> hra začíná v zóně Start (Hřiště za vodou). Tam zmáčkni ▶ Zahájit hru; hra opravdu začne (mlha, Les, všechno), až ze Startu vyjdeš. Les na Start ani za vodu nikdy nepřijde.</li>
+        <li>🔷 <b>Start:</b> hra začíná v zóně Start (Hřiště za vodou). Tam zmáčkni ▶ Zahájit hru; hra opravdu začne (Les, zóny, všechno), až ze Startu vyjdeš. Les na Start ani za vodu nikdy nepřijde.</li>
         <li>🎯 <b>Cíl:</b> co nejvíc bodů za ${esc(min)} minut. Posledních ${F.minutes ?? 10} minut se body násobí ×${F.mult ?? 2}.</li>
-        <li>▱ <b>Zóny:</b> za každou zónu, do které poprvé přijdeš (stačí 10 s): +${PB(P.perZoneVisit ?? 10)}.</li>
+        <li>▱ <b>Zvláštní zóny:</b> za každou, do které poprvé přijdeš (stačí 10 s): +${PB(P.perZoneVisit ?? 10)}.</li>
         <li>❓ <b>Indicie</b> (čárkované kruhy): najdi přesné místo a prozkoumej: +${PB(P.perClue ?? 10)} a surovinu (indicie v Lese dá Dřevo nebo Houbu, ve městě Krystal, Lano nebo Svíci).</li>
-        <li>✦ <b>Maják</b> se každých ${L.beacon?.every ?? 6} min přesune; kdo v něm stojí, dostane +${PB(L.beacon?.points ?? 12)} a surovinu.</li>
+        <li>✦ <b>Maják:</b> ukáže ti ho Oltář. Doběhni k němu do ${L.beacon?.windowMin ?? 5} min: +${PB(L.beacon?.points ?? 20)} a surovina. Další ti ukáže zase Oltář.</li>
         <li>🧭 <b>Výpravy</b> ve ${(L.quests?.at ?? [30, 40, 50]).join('., ')}. minutě: dojdi na místo do ${L.quests?.windowMin ?? 4} min, jinak výpravy končí.</li>
-        <li>⚠ <b>Kletba</b> (${L.outage?.at ?? 15}., ${(L.outage?.at ?? 15) + (L.outage?.every ?? 15)}. a ${(L.outage?.at ?? 15) + 2 * (L.outage?.every ?? 15)}. minuta): do ${L.outage?.deadline ?? 6} min dojdi do zóny a vydrž tam ${L.outage?.fixSec ?? 40} s: +${PB(L.outage?.reward ?? 15)} a surovinu (Krystal, Lano nebo Svíci). Nestihneš = −${L.outage?.penalty ?? 30} b.</li>
-        <li>🌲 <b>Les</b> se toulá po mapě, je pod mlhou a zevnitř nevidíš ven. Trollové v něm: ${(L.forest?.spawn ?? []).map((x) => `${x.at}. min (${x.level})`).join(', ')}, každý žije ${L.forest?.lifeMin ?? 5} min. Úroveň 1 porazí Meč, 2 a 3 jen Runový meč (stůj u něj pár sekund): dostaneš trofej, body za ni (${(this.game.lab.items ?? []).filter((i) => /^troll/.test(i.id)).map((i) => i.sell).join(' / ')} b) až prodejem na Tržišti. Po boji je meč tupý, naostří se sám v Kovárně. Bez meče, s tupým nebo slabým tě troll zabije a než dojdeš k Oltáři, nemůžeš nic dělat. Amulet tě jednou zachrání.</li>
-        <li>🏛 <b>Zvláštní zóny</b> (barevné s ikonou): ${esc(types)}. Kovárna brousí meč, Knihovna ti každých 5 min odhalí jednu zvláštní zónu (nejvýš 3×), Svatyně láme kletbu na dálku, Tržiště a Pekárna = chléb (${L.zoneTypes?.breadPer100m ?? 10} b za každých 100 m mezi nimi) a prodej trofejí, Oltář = bezpečí, oživení a skrýš.</li>
+        <li>🌲 <b>Les</b> stojí celou hru na jednom místě. Zvenku do něj nevidíš, uvnitř vidíš dovnitř i ven. Trollové po něm běhají po cestách: ${(L.forest?.spawn ?? []).map((x) => `${x.at}. min (${x.level})`).join(', ')}. Do ${L.forest?.hearRadius ?? 40} m je uslyšíš (telefon zavibruje), do ${L.forest?.killRadius ?? 10} m se hned bojuje. Ostrý meč vyhraje: trofej (${(this.game.lab.items ?? []).filter((i) => /^troll/.test(i.id)).map((i) => i.sell).join(' / ')} b v Loveckém spolku) a meč se ztupí. Tupý meč = smrt, oživíš se u Oltáře. Meč máš od začátku, naostří se v Kovárně, Runový meč vydrží 2 souboje, Amulet tě jednou zachrání. 💚 Srdce lesa: +${PB(L.forest?.heart?.points ?? 100)}.</li>
+        <li>🏛 <b>Zvláštní zóny</b> (barevné s ikonou): ${esc(types)}. Kovárna brousí meč, Knihovna ukáže, kde zhruba je Srdce lesa, Lovecký spolek vykupuje trofeje, Tržiště a Pekárna = chléb (${L.zoneTypes?.breadPer100m ?? 10} b za každých 100 m mezi nimi), Oltář = maják, bezpečí, oživení a skrýš.</li>
         <li>🎒 <b>Výroba:</b> všechny recepty znáš. V každé zvláštní zóně vyrobíš jeden předmět: ${(this.game.lab.forge?.recipes ?? []).map((r) => { const it = (this.game.lab.items ?? []).find((i) => i.id === r.makes), z = (L.zoneTypes?.types ?? []).find((x) => x.id === r.zone); return `${esc(it?.icon ?? '')} ${esc(it?.name ?? r.makes)} (${esc(z?.name ?? '')})`; }).join(', ')}. Do batohu se vejde ${L.backpack ?? 5} věcí.</li>
-        <li>🌫 <b>Mlha:</b> vidíš ${L.fog?.radius ?? 80} m kolem sebe a kolem své stopy. Za hranicí hry body za zóny ani maják nejsou.</li>
+        <li>🚧 Za hranicí hry body nejsou.</li>
         ${E ? `<li class="ev">${esc(E.icon ?? '❗')} <b>Událost této hry: ${esc(E.name)}</b>${E.startMin ? ` (od ${E.startMin}. minuty)` : ''} – ${esc(E.text)}</li>` : '<li class="ev">❗ <b>Náhodná událost:</b> jedna za hru, mezi 25. a 40. minutou. Kterou tahle hra má, vidíš nad mapou ještě před začátkem.</li>'}
       </ul>`;
     };
@@ -306,7 +303,7 @@ export class LabUI {
   }
   msgHtml(m) { return `${m.image ? `<img src="${esc(m.image)}" alt="">` : ''}${m.text ? `<p>${esc(m.text)}</p>` : ''}`; }
 
-  // Události: leader messages + every points event (clues, beacon, codes, outages…), newest first
+  // Události: leader messages + every points event (clues, beacon, trolls…), newest first
   eventsHtml(L) {
     const sign = (n) => (n > 0 ? `+${n}` : n < 0 ? `${n}` : '✓');
     const items = [
@@ -325,7 +322,7 @@ export class LabUI {
   renderEnd() { $('labendBody').innerHTML = this.statsHtml(this.last[1].lab); }
 
   statsHtml(L) {
-    const S = L.stats, O = L.mech?.outage;
+    const S = L.stats, FS = L.mech?.forest;
     return `${L.score != null ? `<p class="total">${L.score} b</p>` : ''}
       <table class="pts stats"><tbody>
         <tr><td>Odehraný čas</td><td class="n">${dur(S.playedMs ?? 0)}</td></tr>
@@ -333,7 +330,7 @@ export class LabUI {
         <tr><td>Indicie</td><td class="n">${S.clues} / ${S.cluesTotal}</td></tr>
         <tr><td>Navštívené zóny</td><td class="n">${S.zones} / ${S.zonesTotal}</td></tr>
         ${L.enabled.beacon ? `<tr><td>Chycené majáky</td><td class="n">${S.beacons}</td></tr>` : ''}
-        ${O ? `<tr><td>Kletby zlomené / nezlomené</td><td class="n">${O.fixed} / ${O.failed}</td></tr>` : ''}
+        ${FS ? `<tr><td>Poražení trollové / smrti</td><td class="n">${FS.killed} / ${FS.deaths}</td></tr><tr><td>Srdce lesa</td><td class="n">${FS.heartFound ? 'nalezeno' : '–'}</td></tr>` : ''}
         ${L.mech?.forest ? `<tr><td>Poražení trollové / smrti</td><td class="n">${L.mech.forest.killed} / ${L.mech.forest.deaths}</td></tr>` : ''}
         ${L.mech?.quests ? `<tr><td>Výpravy</td><td class="n">${L.mech.quests.done} / ${L.mech.quests.total}</td></tr>` : ''}
         ${L.mech?.event ? `<tr><td>Událost této hry</td><td class="n">${esc(L.mech.event.icon ?? '')} ${esc(L.mech.event.name)}</td></tr>` : ''}
@@ -431,7 +428,7 @@ export class LabUI {
     };
     if (L.started && !L.ended) {
       const Lc = this.game.lab;
-      if (L.beacon?.movesInMs != null) chip('beacon', L.beacon.movesInMs, (Lc.beacon?.every ?? 3) * 60000, 'beacon', `✦ Maják se přesune za <b>${dur(L.beacon.movesInMs)}</b>`);
+      if (L.beacon?.movesInMs != null) chip(`beacon${L.beacon.period}`, L.beacon.movesInMs, (Lc.beacon?.windowMin ?? 5) * 60000, 'beacon', `✦ Maják zhasne za <b>${dur(L.beacon.movesInMs)}</b>`);
       const FN = Lc.final;
       if (L.end && L.end.inMs > 0 && FN?.minutes > 0) {
         const toFinal = L.end.inMs - FN.minutes * 60000;
@@ -444,10 +441,7 @@ export class LabUI {
       const E = L.mech?.event;
       if (E?.active && E.endsInMs != null) chip('eventOn', E.endsInMs, E.endsInMs, 'dark', `${esc(E.icon ?? '')} ${esc(E.name)} ještě <b>${dur(E.endsInMs)}</b>`);
       else if (E && E.startsInMs > 0) chip('eventNext', E.startsInMs, el + E.startsInMs, 'dark', `${esc(E.icon ?? '')} ${esc(E.name)} za <b>${dur(E.startsInMs)}</b>`);
-      const O = L.mech?.outage;
-      if (O?.active && O.endsInMs > 0) chip(`curse${O.k ?? ''}`, O.endsInMs, (Lc.outage?.deadline ?? 6) * 60000, 'curse', `⚠ Kletba ${esc(O.zoneName ?? '')}: <b>${dur(O.endsInMs)}</b>`);
       const F = L.mech?.forest;
-      if (F?.startsInMs > 0) chip('forest', F.startsInMs, el + F.startsInMs, 'dark', `🌲 Les vyroste za <b>${dur(F.startsInMs)}</b>`);
       if (F?.next) chip(`troll${F.next.type.level}-${Math.round((el + F.next.inMs) / 60000)}`, F.next.inMs, 10 * 60000, 'dark', `${esc(F.next.type.icon ?? '🧌')} ${esc(F.next.type.name)} (${F.next.type.level}) za <b>${dur(F.next.inMs)}</b>`);
     }
     chips.sort((a, b) => a[0] - b[0]);

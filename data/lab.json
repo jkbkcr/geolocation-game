@@ -6,13 +6,14 @@
     "perClue": 10
   },
   "beacon": {
+    "_note": "Shown when you walk into the Oltář: one spot, windowMin to reach it.",
     "radius": 30,
-    "points": 12,
-    "spots": [],
-    "at": 0,
-    "every": 6,
+    "points": 20,
+    "windowMin": 5,
+    "minDist": 150,
     "areaRadius": 600,
-    "itemChance": 100
+    "itemChance": 100,
+    "spots": []
   },
   "messages": [
     {
@@ -44,24 +45,6 @@
       13.700675
     ]
   },
-  "fog": {
-    "radius": 80,
-    "trail": 40
-  },
-  "outage": {
-    "at": 15,
-    "every": 15,
-    "deadline": 6,
-    "fixSec": 40,
-    "penalty": 30,
-    "reward": 15,
-    "zones": [],
-    "parts": [
-      "battery",
-      "rope",
-      "bulb"
-    ]
-  },
   "journal": {},
   "items": [
     {
@@ -72,8 +55,10 @@
       "codes": [
         "2jdz8l"
       ],
-      "text": "Porazí trolla 1. úrovně. Po každém boji je tupý: naostří se sám, když vejdeš do Kovárny.",
-      "swordPower": 1
+      "text": "Máš ho od začátku. Ostrým mečem porazíš trolla, pak je tupý: naostří se sám, když vejdeš do Kovárny.",
+      "sharpUses": 1,
+      "start": true,
+      "noDrop": true
     },
     {
       "id": "battery",
@@ -83,7 +68,7 @@
       "codes": [
         "3lwarc"
       ],
-      "text": "Surovina. Padá z majáku a z indicií ve městě, dá se vybrat za zlomenou kletbu."
+      "text": "Surovina. Padá z majáku a z indicií ve městě."
     },
     {
       "id": "rope",
@@ -93,7 +78,7 @@
       "codes": [
         "2pzgy2"
       ],
-      "text": "Surovina. Padá z majáku a z indicií ve městě, dá se vybrat za zlomenou kletbu."
+      "text": "Surovina. Padá z majáku a z indicií ve městě."
     },
     {
       "id": "bulb",
@@ -103,7 +88,7 @@
       "codes": [
         "1u6x1au"
       ],
-      "text": "Surovina. Padá z majáku a z indicií ve městě, dá se vybrat za zlomenou kletbu."
+      "text": "Surovina. Padá z majáku a z indicií ve městě."
     },
     {
       "id": "wood",
@@ -136,8 +121,8 @@
       "codes": [
         "1x0cg5k"
       ],
-      "text": "Porazí trolly všech úrovní. Po každém boji je tupý: naostří se sám, když vejdeš do Kovárny.",
-      "swordPower": 2
+      "text": "Vydrží dva souboje s trollem, než se ztupí. Naostří se sám v Kovárně.",
+      "sharpUses": 2
     },
     {
       "id": "lens",
@@ -148,22 +133,9 @@
       "codes": [
         "1l1eqvy"
       ],
-      "text": "Hledací kruhy indicií vidíš i přes mlhu a indicii prozkoumáš už do 15 m od ní.",
-      "hintsInFog": true,
-      "clueReach": 15
-    },
-    {
-      "id": "talisman",
-      "name": "Talisman",
-      "icon": "🧿",
-      "kind": "crafted",
-      "zone": "power",
-      "codes": [
-        "5ocrd"
-      ],
-      "text": "Kletbu ohlásí 2 min předem a zlomíš ji za poloviční čas.",
-      "forecast": 2,
-      "outageFix": 0.5
+      "text": "Indicie v Lese vidíš i zvenku a indicii prozkoumáš už do 15 m od ní.",
+      "clueReach": 15,
+      "seeForestClues": true
     },
     {
       "id": "spyglass",
@@ -174,9 +146,9 @@
       "codes": [
         "13t3b0x"
       ],
-      "text": "Šipka na okraji mapy ukazuje k majáku a vidíš i místo, kam se přesune příště.",
+      "text": "Trolly v Lese vidíš i zvenku a šipka na okraji mapy ukazuje k majáku.",
       "compass": true,
-      "detector": true
+      "seeTrolls": true
     },
     {
       "id": "mill",
@@ -201,6 +173,18 @@
       ],
       "text": "Jednou tě zachrání: když narazíš na trolla, na kterého nemáš, amulet se rozpadne a troll uteče.",
       "savesOnce": true
+    },
+    {
+      "id": "knife",
+      "name": "Lovecký nůž",
+      "icon": "🔪",
+      "kind": "crafted",
+      "zone": "hunt",
+      "codes": [
+        "lpi6ig"
+      ],
+      "text": "Když porazíš trolla, dostaneš kromě trofeje i surovinu z lesa (Dřevo nebo Houbu).",
+      "trollLoot": true
     },
     {
       "id": "flour",
@@ -228,7 +212,7 @@
       "icon": "🦷",
       "kind": "goods",
       "sell": 30,
-      "text": "Trofej z trolla 1. úrovně. Prodáš na Tržišti."
+      "text": "Trofej z trolla 1. úrovně. Prodáš v Loveckém spolku."
     },
     {
       "id": "trollhorn",
@@ -236,7 +220,7 @@
       "icon": "🦬",
       "kind": "goods",
       "sell": 65,
-      "text": "Trofej z trolla 2. úrovně. Prodáš na Tržišti."
+      "text": "Trofej z trolla 2. úrovně. Prodáš v Loveckém spolku."
     },
     {
       "id": "trollcrown",
@@ -244,7 +228,7 @@
       "icon": "👑",
       "kind": "goods",
       "sell": 130,
-      "text": "Trofej z trolla 3. úrovně. Prodáš na Tržišti."
+      "text": "Trofej z trolla 3. úrovně. Prodáš v Loveckém spolku."
     }
   ],
   "boundary": {
@@ -470,14 +454,6 @@
         "zone": "library"
       },
       {
-        "makes": "talisman",
-        "needs": [
-          "bulb",
-          "mushroom"
-        ],
-        "zone": "power"
-      },
-      {
         "makes": "spyglass",
         "needs": [
           "battery",
@@ -500,14 +476,21 @@
           "rope"
         ],
         "zone": "chapel"
+      },
+      {
+        "makes": "knife",
+        "needs": [
+          "rope",
+          "wood"
+        ],
+        "zone": "hunt"
       }
     ]
   },
-  "defaultsVersion": 68,
+  "defaultsVersion": 69,
   "backpack": 5,
   "zoneTypes": {
     "_note": "6 zone types (incl. the Kovárna) placed by the seed at the start, spread over the map (each next one far from the others). No rotation.",
-    "libraryCooldownMin": 5,
     "tradeGive": 2,
     "zones": [],
     "types": [
@@ -522,28 +505,28 @@
         "id": "library",
         "name": "Knihovna",
         "icon": "📚",
-        "text": "Každých 5 minut tu najdeš kus mapy: odhalí jednu další zvláštní zónu (vidíš ji pak i přes mlhu a les). Nejvýš 3× za hru. Vyrobíš tu Lupu.",
+        "text": "Je tu stará mapa Lesa: když sem poprvé přijdeš, ukáže ti, kde zhruba leží Srdce lesa. Vyrobíš tu Lupu.",
         "color": "#5aa0ff"
       },
       {
-        "id": "power",
-        "name": "Svatyně",
-        "icon": "✨",
-        "text": "Jednou za hru tu tlačítkem zlomíš kletbu na dálku. Vyrobíš tu Talisman.",
-        "color": "#ffe040"
+        "id": "hunt",
+        "name": "Lovecký spolek",
+        "icon": "🏹",
+        "text": "Tady prodáš trollí trofeje. Vyrobíš tu Lovecký nůž (Lano + Dřevo).",
+        "color": "#ff6060"
       },
       {
         "id": "market",
         "name": "Tržiště",
         "icon": "🏪",
-        "text": "Vyměň 2 suroviny za 1. Mouku koupíš za 1 surovinu. Prodáš tu chléb (cena podle vzdálenosti od Pekárny) a trollí trofeje. Vyrobíš tu Dalekohled.",
+        "text": "Vyměň 2 suroviny za 1. Mouku koupíš za 1 surovinu. Prodáš tu chléb (cena podle vzdálenosti od Pekárny). Vyrobíš tu Dalekohled.",
         "color": "#40d090"
       },
       {
         "id": "chapel",
         "name": "Oltář",
         "icon": "🕯️",
-        "text": "Bezpečné místo: kletba tu nevypukne a trollové ti tu neublíží. Když tě troll zabil, tady ožiješ. Skrýš na 1 předmět. Vyrobíš tu Amulet.",
+        "text": "Bezpečné místo: trollové ti tu neublíží. Ukáže ti maják (máš 5 minut, abys k němu doběhl). Když tě troll zabil, tady ožiješ. Skrýš na 1 předmět. Vyrobíš tu Amulet.",
         "safe": true,
         "color": "#d080ff"
       },
@@ -559,8 +542,7 @@
     "bakeSec": 40,
     "breadPer100m": 10,
     "breadMin": 10,
-    "minDist": 70,
-    "libraryFinds": 3
+    "minDist": 70
   },
   "clueItemChance": 100,
   "final": {
@@ -629,24 +611,18 @@
       }
     ]
   },
-  "zoneClues": 9,
-  "clueCount": 15,
+  "zoneClues": 99,
+  "clueCount": 20,
   "forest": {
-    "at": 0,
-    "count": 1,
-    "radius": 100,
-    "speed": 15,
+    "radius": 85,
     "cell": 8,
-    "lifeMin": 5,
-    "killRadius": 15,
+    "killRadius": 10,
     "monsters": [
       {
         "level": 1,
         "id": "troll1",
         "name": "Troll",
         "icon": "🧌",
-        "power": 1,
-        "killSec": 5,
         "points": 0,
         "loot": "trolltooth"
       },
@@ -655,8 +631,6 @@
         "id": "troll2",
         "name": "Horský troll",
         "icon": "🧌",
-        "power": 2,
-        "killSec": 8,
         "points": 0,
         "loot": "trollhorn"
       },
@@ -665,40 +639,34 @@
         "id": "troll3",
         "name": "Trollí král",
         "icon": "👹",
-        "power": 2,
-        "killSec": 12,
         "points": 0,
         "loot": "trollcrown"
       }
     ],
     "noiseScale": 30,
     "warp": 1.1,
-    "rough": 0.75,
+    "rough": 0.6,
     "flow": 0.3,
     "smooth": 2,
     "spawn": [
       {
-        "at": 5,
+        "at": 0,
+        "level": 1
+      },
+      {
+        "at": 0,
         "level": 1
       },
       {
         "at": 15,
-        "level": 1
+        "level": 2
       },
       {
-        "at": 25,
-        "level": 1
-      },
-      {
-        "at": 35,
+        "at": 30,
         "level": 2
       },
       {
         "at": 45,
-        "level": 2
-      },
-      {
-        "at": 55,
         "level": 3
       }
     ],
@@ -786,9 +754,19 @@
           13.6838435
         ]
       ]
+    },
+    "arms": 4,
+    "armLen": 150,
+    "armRadius": 45,
+    "hearRadius": 40,
+    "trollSpeed": 2.6,
+    "heart": {
+      "points": 100,
+      "name": "Srdce lesa",
+      "icon": "💚"
     }
   },
-  "_les": "LES variant (fantasy): a wandering forest with trolls; outage is called Kletba in the UI. Items, recipes and trolls are edited here (not in the app).",
+  "_les": "LES variant (fantasy): a static sprawling forest with trolls running on its paths. Items, recipes and trolls are edited here (not in the app).",
   "start": {
     "_note": "Every game starts in this zone (Jakub): never a special zone or a clue, no curse, the Les never comes there. Player mode with real GPS: Zahájit only inside it, the game begins when you leave it.",
     "zone": "hriste"
