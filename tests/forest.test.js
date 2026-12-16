@@ -114,3 +114,23 @@ test('Mlýnek: 2 flour per material; trade never gives forest materials', () => 
   const tr = reduce(b, { type: 'lab:trade', give: [1, 2], get: 'rope', t: 21000 }, g);
   assert.ok(tr.lab.items.some((x) => x.id === 'rope'));
 });
+
+test('LES v25: the Les never covers the start circle or the start side of the water', async () => {
+  const { signedDistance } = await import('../core/geo.js');
+  const c = g.lab.forest;
+  assert.ok(c._safe && c._keep, 'attached');
+  for (const seed of ['1', '22', '333', '4444', '9876']) {
+    const st = { ...initialState(g), lab: { ...initialState(g).lab, seed, startedAt: 0, enabled: { forest: true } } };
+    for (let m = 0; m <= 60; m += 3) {
+      for (const f of forestsAt(st, g, m * 60000).forests) {
+        const G = f.grid;
+        for (let j = 0; j < G.rows; j++) for (let k = 0; k < G.cols; k++) {
+          if (!G.bits[j * G.cols + k]) continue;
+          const q = { x: (G.x0 + k + 0.5) * G.cell, y: (G.y0 + j + 0.5) * G.cell };
+          assert.ok(Math.hypot(q.x - c._safe.x, q.y - c._safe.y) > c._safe.r, `forest at the start, seed ${seed} min ${m}`);
+          assert.ok(signedDistance(q, c._keep) > 0, `forest over the water, seed ${seed} min ${m}`);
+        }
+      }
+    }
+  }
+});

@@ -103,7 +103,7 @@ export class MapView {
     // Before the start the layout preview shows only while the 🎛 panel is
     // open (Jakub); otherwise a blind map: just the streets around you.
     if (this.view?.lab?.status === 'idle' && !document.body.classList.contains('orgopen')) {
-      if (this.state) { this.drawFog(); this.drawPosition(); }
+      if (this.state) { this.drawFog(); this.drawStart(); this.drawPosition(); }
       this.drawScale();
       return;
     }
@@ -129,6 +129,7 @@ export class MapView {
     this.drawFound();
     this.drawEndPlace();
     this.drawForestBlind(); // inside the forest you don't see out
+    this.drawStart();
     if (this.hideMe()) this.drawForgeArrow(); else this.drawPosition();
     this.drawCompass();
     this.drawScale();
@@ -607,6 +608,19 @@ export class MapView {
     }
     ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2);
     ctx.fillStyle = '#6a8cb0'; ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.stroke();
+  }
+
+  // Start of every game (lab.json start): a safe circle the Les never enters.
+  drawStart() {
+    const S = this.game.lab?.forest?._safe;
+    if (!S || !this.view?.lab) return;
+    const { ctx } = this, [x, y] = this.toScreen(S), R = S.r * this.scale;
+    ctx.save();
+    ctx.strokeStyle = '#6fb0ff'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]); ctx.globalAlpha = 0.8;
+    ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#9cc8ff'; ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText('Start', x, y - R - 3);
+    ctx.restore();
   }
 
   drawScale() {

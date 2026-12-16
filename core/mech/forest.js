@@ -11,7 +11,7 @@
 //   "monsters": [{ "level": 1, "id": "troll1", "name": "Troll", "icon": "🧌", "power": 1, "killSec": 5, "loot": "trolltooth" }, …] }
 // Sword power = strongest item effect `swordPower` (Meč 1, Runový meč 2).
 import { gameRng, gameMs, addPoints } from '../lab.js';
-import { dist } from '../geo.js';
+import { dist, toLocal, signedDistance } from '../geo.js';
 import { route, along } from './routes.js';
 import { effect, giveItem, itemDef } from './inventory.js';
 import { safeZones, insideType, zoneOfType } from './zonetypes.js';
@@ -102,7 +102,22 @@ export function forestBits(c, seed, at, g) {
     }
     bits = nb;
   }
+  // Never in the keep-out area (the start side of the water) or near the start
+  if (c._keep || c._safe) for (let j = 0; j < rows; j++) for (let k = 0; k < cols; k++) {
+    const q = { x: (x0 + k + 0.5) * cell, y: (y0 + j + 0.5) * cell };
+    if ((c._safe && dist(q, c._safe) <= c._safe.r) || (c._keep && signedDistance(q, c._keep) <= 0)) bits[j * cols + k] = 0;
+  }
   return { x0, y0, cols, rows, cell, bits: Array.from(bits) };
+}
+
+// Called once at load: the start's safe circle and the keep-out polygon in
+// local coordinates (lab.json start, forest.keepOut).
+export function attachForest(game) {
+  const c = cfg(game), S = game.lab?.start;
+  if (!c) return game;
+  if (S?.at) { const p = toLocal(game.origin, S.at[0], S.at[1]); c._safe = { ...p, r: S.radius ?? 60 }; }
+  if (c.keepOut?.polygon?.length) c._keep = { type: 'polygon', points: c.keepOut.polygon.map(([lat, lon]) => toLocal(game.origin, lat, lon)) };
+  return game;
 }
 export function inForestOne(f, p) {
   const G = f.grid;

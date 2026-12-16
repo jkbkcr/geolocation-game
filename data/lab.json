@@ -503,7 +503,7 @@
       }
     ]
   },
-  "defaultsVersion": 66,
+  "defaultsVersion": 67,
   "backpack": 5,
   "zoneTypes": {
     "_note": "6 zone types (incl. the Kovárna) placed by the seed at the start, spread over the map (each next one far from the others). No rotation.",
@@ -701,7 +701,100 @@
         "at": 55,
         "level": 3
       }
-    ]
+    ],
+    "keepOut": {
+      "_note": "The Les never grows here: west of the mill race by the start (the start side of the water).",
+      "polygon": [
+        [
+          49.3290939,
+          13.6968473
+        ],
+        [
+          49.3227537,
+          13.6968473
+        ],
+        [
+          49.3226503,
+          13.6971094
+        ],
+        [
+          49.3225513,
+          13.6974267
+        ],
+        [
+          49.322331,
+          13.697682
+        ],
+        [
+          49.3221646,
+          13.6977924
+        ],
+        [
+          49.3220117,
+          13.6978958
+        ],
+        [
+          49.3217689,
+          13.6978613
+        ],
+        [
+          49.3215756,
+          13.6979096
+        ],
+        [
+          49.3213507,
+          13.6980338
+        ],
+        [
+          49.3209056,
+          13.6983994
+        ],
+        [
+          49.3206942,
+          13.6984753
+        ],
+        [
+          49.3204244,
+          13.6985995
+        ],
+        [
+          49.3201411,
+          13.6987581
+        ],
+        [
+          49.3199523,
+          13.6989513
+        ],
+        [
+          49.3198174,
+          13.699179
+        ],
+        [
+          49.3197005,
+          13.6994894
+        ],
+        [
+          49.3129061,
+          13.6994894
+        ],
+        [
+          49.3129061,
+          13.6838435
+        ],
+        [
+          49.3290939,
+          13.6838435
+        ]
+      ]
+    }
   },
-  "_les": "LES variant (fantasy): a wandering forest with trolls; outage is called Kletba in the UI. Items, recipes and trolls are edited here (not in the app)."
+  "_les": "LES variant (fantasy): a wandering forest with trolls; outage is called Kletba in the UI. Items, recipes and trolls are edited here (not in the app).",
+  "start": {
+    "_note": "Where every game starts (Jakub). A player (not in 🎛 mode, real GPS) can start only within radius m. The Les never comes within radius m.",
+    "at": [
+      49.3206427,
+      13.6981569
+    ],
+    "radius": 60
+  }
 }

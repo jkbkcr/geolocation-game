@@ -158,7 +158,11 @@ export class LabUI {
       this.requestGps?.();   // inside the tap, so Chrome shows its location question
       $('labintro').close(); $('menu').close();
     };
-    $('labGo').addEventListener('click', () => this.begin());
+    // Player mode with real GPS: only at the start place (the chip says how far)
+    $('labGo').addEventListener('click', () => {
+      if (!document.body.classList.contains('orgopen') && this.startGap(this.last?.[0]) != null) { this.requestGps?.(); $('labintro').close(); return; }
+      this.begin();
+    });
 
     // --- ⋯ menu: game control, mechanics, test tools ---
     $('menu').querySelector('h2').insertAdjacentHTML('afterend', `
@@ -237,11 +241,23 @@ export class LabUI {
     });
     $('hudNext').addEventListener('click', (e) => {
       if (e.target.closest('#hudReroll')) { send({ type: 'lab:reroll' }); return; }
-      if (e.target.closest('#hudStart')) { this.begin(); return; }
+      if (e.target.closest('#hudStart')) { if (this.startGap(this.last?.[0]) == null) this.begin(); return; }
       this.allChips = !this.allChips; this.update(...this.last); });
   }
 
   mechanics() { return MECHANICS; }
+
+  // Metres still to walk to the start circle, or null when you may start
+  // (inside it, no start set, or not real GPS).
+  startGap(state) {
+    const S = this.game.lab?.forest?._safe;
+    const mode = new URLSearchParams(location.search).has('sim') ? 'sim' : localStorage.getItem('geogame:loc') ?? 'gps';
+    if (!S || mode !== 'gps') return null;
+    const p = state?.position;
+    if (!p) return '?';
+    const d = Math.hypot(p.x - S.x, p.y - S.y);
+    return d <= S.r ? null : Math.round(d - S.r);
+  }
 
   setSpeed(f) {
     this.speed = f;
@@ -429,7 +445,14 @@ export class LabUI {
     // notices over the map), only ▶ Zahájit and 🎲 Nová hra. Admin mode = 🎛 open.
     const blind = !L.started && !document.body.classList.contains('orgopen');
     document.body.classList.toggle('blind', blind);
-    if (blind) nextHtml += '<button class="chip go" id="hudStart">▶ Zahájit hru</button><button class="chip" id="hudReroll">🎲 Nová hra</button>';
+    if (blind) {
+      // With real GPS the game starts only at the start place (lab.json start);
+      // virtual / shifted position or the 🎛 panel: from anywhere.
+      const far = this.startGap(state);
+      nextHtml += far == null ? '<button class="chip go" id="hudStart">▶ Zahájit hru</button>'
+        : `<span class="chip">▶ Hru zahájíš na startu (${far} m odtud)</span>`;
+      nextHtml += '<button class="chip" id="hudReroll">🎲 Nová hra</button>';
+    }
     else if (!L.started) {
       const E = L.mech?.event;
       if (E) nextHtml += `<span class="chip dark">${esc(E.icon ?? '')} ${esc(E.name)} v ${E.startMin}. min</span>`;

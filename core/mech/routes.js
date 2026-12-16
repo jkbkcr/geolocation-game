@@ -2,7 +2,7 @@
 // points and clue spots), built together so several forests never run into
 // each other. Same seed = same routes on every phone.
 import { gameRng, gameSeed } from '../lab.js';
-import { toLocal, dist } from '../geo.js';
+import { toLocal, dist, signedDistance } from '../geo.js';
 
 // Candidate waypoints: zone points (or centres) and clue spots.
 export function waypoints(game) {
@@ -10,7 +10,10 @@ export function waypoints(game) {
   const pts = [];
   for (const z of game.zones) if (z.point) pts.push(toLocal(game.origin, z.point[0], z.point[1]));
   for (const p of game.points) if (!p.zoneClue) pts.push(p.shape.center);
-  game.lab._cloudPts = pts.length ? pts : [{ x: 0, y: 0 }];
+  // The Les doesn't head for the start or the keep-out area (forest.js mask)
+  const c = game.lab.forest ?? {}, away = (c.radius ?? 70) * 0.6;
+  const ok = pts.filter((p) => !(c._safe && dist(p, c._safe) < c._safe.r + away) && !(c._keep && signedDistance(p, c._keep) < away));
+  game.lab._cloudPts = ok.length ? ok : pts.length ? pts : [{ x: 0, y: 0 }];
   return game.lab._cloudPts;
 }
 

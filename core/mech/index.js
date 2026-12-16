@@ -11,7 +11,7 @@ import { attachBoundary, boundaryFence, boundaryView, insideBoundary } from './b
 import { zoneEarns, isPlaying, addPoints } from '../lab.js';
 import { tickEvents, eventsView } from './events.js';
 import { tickQuests, questsView } from './quests.js';
-import { tickForest, forestView, forestsAt, inForest } from './forest.js';
+import { tickForest, forestView, forestsAt, inForest, attachForest } from './forest.js';
 
 export { inactiveZones, isZoneActive, isPointHidden, giveItem, giveRandom, effect, insideBoundary, forestsAt, inForest };
 
@@ -20,7 +20,7 @@ export function attachMech(game, data) {
   attachZoneClues(game);
 }
 export function attachMechAfter(game) {
-  attachForge(game); attachBoundary(game);
+  attachForge(game); attachBoundary(game); attachForest(game);
 }
 export const MECH_ACTIONS = ['lab:note', 'lab:noteDelete', 'lab:craft', 'lab:drop', 'lab:trade', 'lab:buy', 'lab:sell', 'lab:bake', 'lab:pickPart', 'lab:bank', 'lab:remoteFix', 'lab:moveItem'];
 export const initialMech = () => ({ outage: initialOutage(), notes: [], items: [], got: {}, inForge: false, crafting: null, outside: false, outsideCount: 0 });
