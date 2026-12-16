@@ -64,13 +64,10 @@ export class LabUI {
         <button id="orgBtn" aria-label="Ovládání hry">🎛</button>
       </div>
       <div id="orgPanel" hidden>
-        <div class="row"><b id="orgState"></b></div>
-        <div class="row"><label class="f"><span>Herní klíč</span><input id="orgSeed" inputmode="numeric" size="6"></label><button id="orgSeedGo">Použít</button><button id="orgReroll">🎲</button></div>
-        <p class="small" id="orgSeedNote"></p>
+        <div class="row"><span class="small">Klíč</span><input id="orgSeed" inputmode="numeric" size="6"><button id="orgSeedGo">Použít</button><button id="orgReroll">🎲</button></div>
         <div class="row"><button id="orgStart">▶ Zahájit</button><button id="orgPause">Pauza</button><button id="orgEnd">Ukončit</button><button id="orgReset">Vynulovat</button></div>
-        <div class="row"><span class="small">Rychlost</span>${[1, 5, 20, 60].map((f) => `<button data-speed="${f}">×${f}</button>`).join('')}</div>
-        <div class="row orgTime"><span class="small">Čas hry</span><input type="range" id="orgTime" min="0" max="60" step="1" value="0"><b id="orgTimeVal">0. min</b></div>
-        <p class="small">Posuvník skočí na danou minutu (stejný klíč). Dopředu čas jen poskočí, dozadu se hra spustí znovu od začátku a přeskočí na tu minutu (co jsi mezitím udělal, se ztratí).</p>
+        <div class="row">${[1, 5, 20, 60].map((f) => `<button data-speed="${f}">×${f}</button>`).join('')}</div>
+        <div class="row orgTime"><input type="range" id="orgTime" min="0" max="60" step="1" value="0"><b id="orgTimeVal">0. min</b></div>
       </div>
       <div id="hudNext"></div>`);
     // One top row: GPS source and accuracy move into the HUD (zone name and
@@ -350,7 +347,6 @@ export class LabUI {
     $('labState').textContent = (L.waitingMs ? `Hra začne v ${clock(now + L.waitingMs)} (za ${dur(L.waitingMs)}).` : ST[L.status])
       + (L.started && !L.waitingMs ? ` Herní čas ${dur(L.elapsedMs)}.` : '') + (L.seed ? ` Herní klíč: ${L.seed}.` : '');
     // 🎛 panel
-    $('orgState').textContent = $('labState').textContent;
     $('orgStart').disabled = L.started;
     $('orgReset').disabled = !L.started;
     $('orgPause').textContent = L.status === 'paused' ? 'Pokračovat' : 'Pauza';
@@ -359,8 +355,6 @@ export class LabUI {
     $('orgReroll').disabled = L.started || !!this.game.lab?.seed;
     if (document.activeElement !== $('orgSeed')) $('orgSeed').value = this.game.lab?.seed ?? L.seed ?? '';
     $('orgSeedGo').disabled = !!this.game.lab?.seed;
-    $('orgSeedNote').textContent = this.game.lab?.seed ? 'Klíč je pevně nastavený v ⚙ Nastavení › Hra, tady ho změnit nejde.'
-      : L.started ? 'Nový klíč spustí hru znovu od začátku.' : 'Stejný klíč = stejné rozložení na všech telefonech.';
     const endMin = Number(String(this.game.lab?.end?.at ?? '+60').replace('+', '')) || 60;
     $('orgTime').max = endMin;
     if (!this.sliding) { const m = Math.floor((L.elapsedMs ?? 0) / 60000); $('orgTime').value = m; $('orgTimeVal').textContent = `${m}. min`; }
