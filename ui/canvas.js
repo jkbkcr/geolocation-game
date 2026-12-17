@@ -317,8 +317,15 @@ export class MapView {
       const w = G.cell * this.scale + 0.5;
       const preview = this.view.lab.status === 'idle';
       ctx.globalAlpha = F.inside || this.admin() ? 0.4 : 0.97;
-      // Before the start: only the forest's edge (outline), nothing filled
-      if (preview) {
+      // Fill (not before the start), then always a bright edge (Jakub: keep the edge visible)
+      if (!preview) for (let j = 0; j < G.rows; j++) for (let i = 0; i < G.cols; i++) {
+        if (!G.bits[j * G.cols + i]) continue;
+        const gx = G.x0 + i, gy = G.y0 + j;
+        const [sx, sy] = this.toScreen({ x: gx * G.cell, y: (gy + 1) * G.cell });
+        ctx.fillStyle = (((gx * 73856093) ^ (gy * 19349663)) >>> 0) % 7 < 3 ? '#0f3017' : '#123a1c';
+        ctx.fillRect(sx, sy, w, w);
+      }
+      {
         const on = (i, j) => i >= 0 && j >= 0 && i < G.cols && j < G.rows && G.bits[j * G.cols + i] === 1;
         ctx.beginPath();
         for (let j = 0; j < G.rows; j++) for (let i = 0; i < G.cols; i++) {
@@ -331,14 +338,6 @@ export class MapView {
           if (!on(i, j + 1)) seg({ x: x0, y: y1 }, { x: x1, y: y1 });
         }
         ctx.globalAlpha = 0.95; ctx.strokeStyle = '#5fd36a'; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.stroke();
-      } else for (let j = 0; j < G.rows; j++) for (let i = 0; i < G.cols; i++) {
-        if (!G.bits[j * G.cols + i]) continue;
-        const gx = G.x0 + i, gy = G.y0 + j;
-        // edge cells lighter: the forest looks like it has a canopy edge
-        const edge = !G.bits[j * G.cols + i - 1] || !G.bits[j * G.cols + i + 1] || !G.bits[(j - 1) * G.cols + i] || !G.bits[(j + 1) * G.cols + i];
-        const [sx, sy] = this.toScreen({ x: gx * G.cell, y: (gy + 1) * G.cell });
-        ctx.fillStyle = edge ? '#1d5226' : (((gx * 73856093) ^ (gy * 19349663)) >>> 0) % 7 < 3 ? '#0f3017' : '#123a1c';
-        ctx.fillRect(sx, sy, w, w);
       }
     }
     ctx.restore();
