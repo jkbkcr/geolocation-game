@@ -94,6 +94,9 @@ export class MapView {
   // Event "Výpadek mapy": your own position isn't shown.
   hideMe() { return !!this.view?.lab?.mech?.event?.hideMe; }
 
+  // Admin mode (🎛 panel open): Jakub sees into the forest
+  admin() { return document.body.classList.contains('orgopen'); }
+
   draw() {
     const { ctx, w, h } = this;
     if (!w) return;
@@ -269,7 +272,7 @@ export class MapView {
     const F = this.view?.lab?.mech?.forest, wood = F?.forests?.[0];
     for (const p of this.game.points) {
       if (!p.hintArea || found.has(p.id) || hidden.has(p.id)) continue;
-      if (wood && !F.seeClues && this.view.lab.status !== 'idle' && inForestOne(wood, p.shape.center)) continue; // lies in the Les: unseen from outside
+      if (wood && !F.seeClues && !this.admin() && this.view.lab.status !== 'idle' && inForestOne(wood, p.shape.center)) continue; // lies in the Les: unseen from outside
       const col = '#8a7a4a';
       ctx.strokeStyle = col; ctx.fillStyle = col;
       this.shapePath(p.hintArea);
@@ -313,7 +316,7 @@ export class MapView {
       if (!G) continue;
       const w = G.cell * this.scale + 0.5;
       const preview = this.view.lab.status === 'idle';
-      ctx.globalAlpha = F.inside ? 0.4 : 0.97;
+      ctx.globalAlpha = F.inside || this.admin() ? 0.4 : 0.97;
       // Before the start: only the forest's edge (outline), nothing filled
       if (preview) {
         const on = (i, j) => i >= 0 && j >= 0 && i < G.cols && j < G.rows && G.bits[j * G.cols + i] === 1;
@@ -343,7 +346,7 @@ export class MapView {
 
   // Srdce lesa: only seen from inside the forest
   drawHeart() {
-    const F = this.view?.lab?.mech?.forest, A = F?.heartArea, H = F?.heart;
+    const F = this.view?.lab?.mech?.forest, A = F?.heartArea, H = this.admin() ? F?.adminHeart : F?.heart;
     const { ctx } = this;
     if (A) { // Knihovna's old map: roughly here
       const [x, y] = this.toScreen(A);
@@ -363,10 +366,11 @@ export class MapView {
 
   drawMonsters() {
     const F = this.view?.lab?.mech?.forest;
-    if (!F?.monsters?.length) return;
+    const list = this.admin() ? F?.adminMonsters : F?.monsters;
+    if (!list?.length) return;
     const { ctx } = this;
     ctx.save();
-    for (const m of F.monsters) {
+    for (const m of list) {
       const [x, y] = this.toScreen(m);
       ctx.font = '22px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(m.icon, x, y);
       ctx.font = 'bold 11px system-ui'; ctx.fillStyle = '#e0f0c0'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;

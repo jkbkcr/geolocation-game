@@ -19,7 +19,7 @@ import { gameRng, gameMs, gameSeed, addPoints } from '../lab.js';
 import { dist, toLocal, signedDistance } from '../geo.js';
 import { waypoints, along } from './routes.js';
 import { effect, giveItem, giveRandom, itemDef } from './inventory.js';
-import { safeZones, insideType, zoneOfType, zoneTypeMap } from './zonetypes.js';
+import { safeZones, insideType, zoneOfType } from './zonetypes.js';
 
 const cfg = (game) => game.lab?.forest;
 
@@ -131,7 +131,7 @@ function world(state, game) {
   const c = cfg(game);
   const m = memo.get(game) ?? new Map(); memo.set(game, m);
   const roads = game.lab.roadSegs?.length ?? 0;
-  const key = `${gameSeed(state, game)}|${Object.keys(zoneTypeMap(state, game)).join()}|${roads}|${JSON.stringify({ ...c, _safe: 0, _keep: 0, _bound: 0, monsters: 0, keepOut: 0 })}`;
+  const key = `${gameSeed(state, game)}|${roads}|${JSON.stringify({ ...c, _safe: 0, _keep: 0, _bound: 0, monsters: 0, keepOut: 0 })}`;
   if (m.has(key)) return m.get(key);
   if (m.size > 6) m.clear();
   const rnd = gameRng(state, game, 'forest');
@@ -139,8 +139,7 @@ function world(state, game) {
   const at = pts[Math.floor(rnd() * pts.length)] ?? { x: 0, y: 0 };
   const seed = Math.floor(rnd() * 1e6);
   const lobes = forestLobes(c, seed, at);
-  const avoid = Object.keys(zoneTypeMap(state, game)).map((id) => game.zones.find((z) => z.id === id)?.shape).filter(Boolean);
-  const grid = forestBits(c, seed, lobes, avoid);
+  const grid = forestBits(c, seed, lobes); // may swallow special zones (Jakub)
   const f = { x: at.x, y: at.y, r: c.radius ?? 85, i: 0, grid, lobes };
   const net = network(game, f);
   const W = { forest: f, net, routes: new Map(), heart: null };
@@ -313,6 +312,9 @@ export function forestView(state, game, now) {
     forests, inside, cell: c.cell ?? 8,
     monsters: seeTrolls ? monsters.map((m) => ({ x: m.x, y: m.y, icon: m.type.icon, name: m.type.name, level: m.type.level, k: m.k })) : [],
     heart: inside && H && F.heart == null ? { x: H.x, y: H.y, icon: c.heart?.icon ?? '💚' } : null,
+    // Everything inside, for the admin mode (🎛 open: Jakub sees into the forest)
+    adminMonsters: monsters.map((m) => ({ x: m.x, y: m.y, icon: m.type.icon, name: m.type.name, level: m.type.level, k: m.k })),
+    adminHeart: H && F.heart == null ? { x: H.x, y: H.y, icon: c.heart?.icon ?? '💚' } : null,
     heartFound: F.heart != null,
     // Knihovna's old map: a circle around the Srdce lesa (seen from outside too)
     heartArea: H && F.heart == null && state.lab?.heartHint != null ? (() => {
